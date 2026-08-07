@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { enemies } from "../src/data/enemies";
+
+describe("common hunting catalog", () => {
+  it("contains the eight common enemies in the intended order", () => {
+    const common = enemies.filter((enemy) => enemy.kind === "common");
+    expect(common).toHaveLength(8);
+    expect(common.map((enemy) => enemy.id)).toEqual([
+      "common-slime",
+      "goblin-scout",
+      "horn-rabbit",
+      "giant-bat",
+      "forest-wolf",
+      "skeleton-soldier",
+      "lizardman-scout",
+      "orc-soldier",
+    ]);
+    expect(common.every((enemy) => enemy.repeatable && enemy.canFlee)).toBe(true);
+    expect(common.every((enemy) => Object.values(enemy.baseStats).every((value) => value.gt(0)))).toBe(true);
+  });
+
+  it("connects the final common hunt to the Leader Wolf", () => {
+    expect(enemies.find((enemy) => enemy.id === "orc-soldier")?.nextEnemyId).toBe("leader-wolf");
+    expect(enemies.find((enemy) => enemy.id === "leader-wolf")?.recommendedLevel).toBe(8);
+  });
+});
