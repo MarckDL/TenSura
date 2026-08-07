@@ -95,6 +95,19 @@ const parseDecimal = (value: unknown, allowNegative = false) => {
 const validStringArray = (value: unknown, catalog: Record<string, unknown>): string[] =>
   Array.isArray(value) ? [...new Set(value.filter((entry): entry is string => typeof entry === "string" && Boolean(catalog[entry])))] : [];
 
+const validLoadout = (value: unknown, actionType: "active" | "passive" | "spirit", ownedIds: Set<string>, limit: number): string[] => {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((entry): entry is string => {
+    const skill = typeof entry === "string" ? skillsById[entry] : undefined;
+    return Boolean(skill && ownedIds.has(entry) && skill.actionType === actionType);
+  }))].slice(0, limit);
+};
+
+const validPositiveNumberRecord = (value: unknown): Record<string, number> => {
+  if (!value || typeof value !== "object") return {};
+  return Object.fromEntries(Object.entries(value).filter(([, amount]) => typeof amount === "number" && Number.isInteger(amount) && amount > 0));
+};
+
 const validatePlayer = (raw: unknown): PlayerState | null => {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Partial<PersistedPlayerState>;
@@ -137,9 +150,18 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
   if (source.materials && typeof source.materials === "object") {
     for (const [material, value] of Object.entries(source.materials)) {
       const amount = parseDecimal(value);
-      if (amount) materials[material] = amount;
+      if (amount?.gt(0)) materials[material] = amount;
     }
   }
+
+  const skillIds = validStringArray(source.skillIds, skillsById);
+  const intrinsicSkillIds = validStringArray(source.intrinsicSkillIds, skillsById);
+  const ownedSkillIds = new Set([...skillIds, ...intrinsicSkillIds]);
+  const activeSkillLoadoutIds = validLoadout(source.activeSkillLoadoutIds, "active", ownedSkillIds, 4);
+  const passiveSkillLoadoutIds = validLoadout(source.passiveSkillLoadoutIds, "passive", ownedSkillIds, 2);
+  const spiritCandidate = typeof source.spiritSkillLoadoutId === "string" ? skillsById[source.spiritSkillLoadoutId] : undefined;
+  const skillPractice = validPositiveNumberRecord(source.skillPractice);
+  const skillFragments = validPositiveNumberRecord(source.skillFragments);
 
   return {
     raceId: source.raceId,
@@ -156,9 +178,16 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     passiveEp,
     skillEp,
     ep,
-    skillIds: validStringArray(source.skillIds, skillsById),
-    intrinsicSkillIds: validStringArray(source.intrinsicSkillIds, skillsById),
+    skillIds,
+    intrinsicSkillIds,
+    activeSkillLoadoutIds,
+    passiveSkillLoadoutIds,
+    spiritSkillLoadoutId: spiritCandidate && ownedSkillIds.has(spiritCandidate.id) && spiritCandidate.actionType === "spirit" ? spiritCandidate.id : null,
     evolutionHistory: validStringArray(source.evolutionHistory, evolutionsById),
+    skillPractice,
+    skillFragments,
+    capturedSkillIds: validStringArray(source.capturedSkillIds, skillsById),
+    skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],
   };
 };

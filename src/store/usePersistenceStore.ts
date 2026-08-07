@@ -132,6 +132,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
           const result = processOfflineHunt(enemy, elapsedSeconds, {
             getPlayer: () => usePlayerStore.getState().player,
             grantRewards: (rewards) => usePlayerStore.getState().grantCombatRewards(rewards),
+            grantPractice: (enemyId) => usePlayerStore.getState().grantSkillPractice(enemyId),
           });
           lastOfflineSummary = {
             ...result.summary,
@@ -201,4 +202,3 @@ export const setupAutoSave = (): (() => void) => {
     unsubscribers.forEach((unsubscribe) => unsubscribe());
   };
 };
-

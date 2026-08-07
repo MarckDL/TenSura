@@ -1,7 +1,7 @@
 import type { SkillDefinition } from "../types/game";
 import { decimal } from "../utils/decimal";
 
-type SkillOptions = Partial<Pick<SkillDefinition, "actionType" | "mpCost" | "cooldownTurns" | "power" | "element" | "combatEffect">>;
+type SkillOptions = Partial<Pick<SkillDefinition, "actionType" | "mpCost" | "cooldownTurns" | "power" | "element" | "combatEffect" | "runtimeEffectId" | "effectDescription" | "acquisitionDescription" | "testScenario">>;
 type SkillInput = Omit<SkillDefinition, "epBonus" | keyof SkillOptions> & SkillOptions & { epBonus?: number };
 
 const skill = (definition: SkillInput): SkillDefinition => ({
@@ -11,6 +11,9 @@ const skill = (definition: SkillInput): SkillDefinition => ({
   cooldownTurns: definition.cooldownTurns ?? 0,
   power: decimal(definition.power ?? 0),
   epBonus: decimal(definition.epBonus ?? 0),
+  effectDescription: definition.effectDescription ?? definition.description,
+  acquisitionDescription: definition.acquisitionDescription ?? "Se obtiene mediante el flujo de contenido correspondiente.",
+  testScenario: definition.testScenario ?? "Probar esta habilidad contra el muñeco de entrenamiento.",
 });
 
 const support = (
@@ -95,6 +98,11 @@ export const skills: SkillDefinition[] = [
   unique("fighter", "Fighter", "Optimiza técnicas de combate físico.", ["strength", "agility"]),
   unique("fusionist", "Fusionist", "Facilita fusiones entre habilidades compatibles.", ["fusion", "magic"], { quizEligible: true, baseWeight: 2, origin: "reincarnation" }),
   unique("gluttony", "Gluttony", "Evolución de una habilidad de consumo y análisis.", ["predator", "hunger"], { origin: "evolution" }),
+  unique("raphael", "Raphael", "Analisis avanzado, prediccion y optimizacion de habilidades.", ["magic", "spirit", "adaptable"], { origin: "evolution", actionType: "passive" }),
+  unique("battle-master", "Battle Master", "Combina tecnica, fuerza y precision en combate fisico.", ["strength", "agility"], { origin: "fusion" }),
+  unique("flame-immunity", "Inmunidad a las Llamas", "Anula completamente el dano de fuego.", ["fire", "elemental"], { origin: "fusion", actionType: "passive" }),
+  unique("advanced-analysis", "Advanced Analysis", "Fusiona analisis, calculo y observacion en un unico proceso.", ["magic", "spirit"], { origin: "fusion", actionType: "passive" }),
+  unique("devouring-core", "Devouring Core", "Nucleo especializado en consumir y almacenar habilidades.", ["predator", "hunger", "fusion"], { origin: "fusion" }),
   unique("godly-craftsman", "Godly Craftsman", "Forja objetos de rango excepcional.", ["craft", "stone"], { origin: "evolution" }),
   unique("gourmand", "Gourmand", "Obtiene beneficios al consumir materiales especiales.", ["predator", "hunger"]),
   unique("gourmet", "Gourmet", "Analiza y transforma propiedades de alimentos y recursos.", ["craft", "adaptable"]),
@@ -173,9 +181,26 @@ export const skills: SkillDefinition[] = [
     "predator": { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 2, power: decimal(20), element: "magic", combatEffect: { kind: "analysis" } },
     "pain-nullification": { implemented: true, actionType: "passive", combatEffect: { kind: "control-immunity" } },
     "black-ray": { implemented: true, actionType: "active", mpCost: decimal(20), cooldownTurns: 2, power: decimal(25), element: "dark" },
-    cloning: { implemented: true, actionType: "active", cooldownTurns: 4, power: decimal(0) },
+    cloning: { implemented: true, actionType: "active", mpCost: decimal(30), cooldownTurns: 5, power: decimal(0), runtimeEffectId: "cloning" },
+    "flame-breath": { implemented: true, actionType: "active", mpCost: decimal(10), cooldownTurns: 2, power: decimal(30), element: "fire", runtimeEffectId: "flame-breath" },
+    "ultrasonic-waves": { implemented: true, actionType: "active", mpCost: decimal(12), cooldownTurns: 2, power: decimal(25), element: "magic", combatEffect: { kind: "status", statusId: "slow", durationTurns: 2 }, runtimeEffectId: "ultrasonic-waves" },
+    healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 3, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.15 }, runtimeEffectId: "healer" },
+    guardian: { implemented: true, actionType: "passive", combatEffect: { kind: "damage-modifier", percent: 0.2 }, runtimeEffectId: "guardian" },
+    "body-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.15 }, runtimeEffectId: "body-armor" },
+    "scale-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.2 }, runtimeEffectId: "scale-armor" },
+    "magic-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "magic", percent: 0.3 }, runtimeEffectId: "magic-resistance" },
+    "dragon-skin": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.5 }, runtimeEffectId: "dragon-skin" },
+    "elemental-body": { implemented: true, combatEffect: { kind: "resistance", element: "fire", percent: 0.2 }, runtimeEffectId: "elemental-body" },
+    "thought-communication": { implemented: true, actionType: "spirit", mpCost: decimal(8), cooldownTurns: 1, runtimeEffectId: "thought-communication" },
+    "spirit-communication": { implemented: true, actionType: "spirit", mpCost: decimal(8), cooldownTurns: 1, runtimeEffectId: "spirit-communication" },
+    "goblin-vitality": { implemented: true, combatEffect: { kind: "stat-buff", stat: "hp", percent: 0.1 }, runtimeEffectId: "goblin-vitality" },
+    "human-adaptability": { implemented: true, combatEffect: { kind: "utility", utilityId: "adaptability", value: 0.05 }, runtimeEffectId: "human-adaptability" },
+    "undead-body": { implemented: true, combatEffect: { kind: "utility", utilityId: "poison-immunity" }, runtimeEffectId: "undead-body" },
   };
-  return { ...definition, ...(configured[definition.id] ?? {}) };
+  const defaults: Partial<SkillDefinition> = definition.actionType === "active"
+    ? { mpCost: decimal(10), cooldownTurns: 2, power: decimal(20), element: definition.compatibilityTags.includes("fire") ? "fire" : definition.compatibilityTags.includes("dark") || definition.compatibilityTags.includes("shadow") ? "dark" : definition.compatibilityTags.includes("magic") || definition.compatibilityTags.includes("spirit") ? "magic" : "physical" }
+    : {};
+  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(configured[definition.id] ?? {}) };
 });
 
 export const skillsById = Object.fromEntries(

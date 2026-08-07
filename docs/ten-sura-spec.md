@@ -65,3 +65,34 @@ EPFinal = EPStats + equipmentEp + passiveEp + skillEp
 - El progreso offline representa 60 combates por hora, con un máximo acumulable de 8 horas.
 - Las recompensas offline reutilizan el simulador de combate, aplican niveles durante el procesamiento y se detienen ante una derrota.
 - Los jefes, el crafting, la sincronización en nube y las recompensas offline ilimitadas quedan fuera del alcance.
+
+## Sprint 10
+
+- Se implementan siete recetas fijas que consumen materiales y Almas.
+- Las recetas se desbloquean mediante enemigo derrotado y nivel del jugador.
+- Se implementa una tienda de cinco ofertas de equipo con stock ilimitado y precios fijos en Almas.
+- Los materiales pueden venderse por precios unitarios fijos.
+- Las operaciones inválidas no modifican el estado del jugador.
+- Los objetos comprados y fabricados usan el mismo sistema de equipamiento, estadísticas y EP.
+- El inventario conserva el origen del objeto: enemigo, receta o tienda.
+- No se incluyen moneda secundaria, venta de equipo, mercado, descuentos, stock aleatorio ni mejora de objetos.
+
+## Sprint 11
+
+- Todas las habilidades existentes del catalogo se marcan como implementadas y tienen un efecto funcional de combate, analisis, crafting o recompensas.
+- El loadout permite 4 habilidades activas, 2 pasivas y 1 habilidad de espiritu.
+- El ataque basico siempre esta disponible y las habilidades se validan por posesion y tipo de accion.
+- Se anaden estados temporales, resistencias acumulables hasta 90%, inmunidades y soporte para clones.
+- AntiMagicField bloquea habilidades magicas y desactiva temporalmente resistencias magicas pasivas.
+- Vender la ultima unidad de un material elimina su entrada del inventario y evita que se muestre como poseida.
+- Las evoluciones de habilidades quedan para un sprint posterior.
+
+## Sprint 12
+
+- El Codex muestra efecto, adquisicion y escenario de prueba para cada habilidad.
+- El banco de pruebas simula habilidades sin modificar recompensas ni progreso.
+- La practica de cacerias entrega progreso determinista para aprender habilidades.
+- Depredador analiza y captura habilidades elegibles; Gluttony amplia la captura.
+- Fusionist y Degenerate habilitan el laboratorio de fusion y descomposicion.
+- Se implementan las evoluciones Predator → Gluttony y Great Sage → Raphael.
+- Crafting, venta, evolucion y fusion eliminan materiales agotados del inventario.

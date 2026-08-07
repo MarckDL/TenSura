@@ -1,6 +1,6 @@
 import { allRaces } from "../../data/allRaces";
 import { skillsById } from "../../data/skills";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { enemiesById } from "../../data/enemies";
 import { itemsById } from "../../data/items";
 import type { StatKey } from "../../types/game";
@@ -11,6 +11,14 @@ import { formatDecimal } from "../../utils/decimal";
 import { experienceToNextLevel, statsForLevel } from "../../utils/progression";
 import { StatCard } from "./StatCard";
 import { EvolutionPanel } from "./EvolutionPanel";
+import { CraftingPanel } from "./CraftingPanel";
+import { ShopPanel } from "./ShopPanel";
+import { MaterialExchangePanel } from "./MaterialExchangePanel";
+import { SkillLoadoutPanel } from "./SkillLoadoutPanel";
+import { InventoryPanel } from "./InventoryPanel";
+import { SkillCodexPanel } from "./SkillCodexPanel";
+import { SkillTestBenchPanel } from "./SkillTestBenchPanel";
+import { SkillLabPanel } from "./SkillLabPanel";
 
 const tierLabels = {
   common: "Común",
@@ -43,7 +51,11 @@ const slotLabels = {
 } as const;
 
 export function PlayerDemo() {
-  const player = usePlayerStore((state) => state.player);
+  const playerState = usePlayerStore((state) => state.player);
+  const player = useMemo(() => ({
+    ...playerState,
+    materials: Object.fromEntries(Object.entries(playerState.materials).filter(([, amount]) => amount.gt(0))),
+  }), [playerState]);
   const resetPlayer = usePlayerStore((state) => state.resetPlayer);
   const allocateAttribute = usePlayerStore((state) => state.allocateAttribute);
   const equipItem = usePlayerStore((state) => state.equipItem);
@@ -192,7 +204,7 @@ export function PlayerDemo() {
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="hidden mt-6 grid gap-4 lg:grid-cols-2">
             <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-4">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-200">Equipamiento actual</h3>
@@ -230,7 +242,7 @@ export function PlayerDemo() {
                     </div>
                     <p className="mt-2 text-xs text-slate-300">{item.description}</p>
                     <p className="mt-1 text-xs text-emerald-200">{bonuses || "Sin bono de estadisticas"} · EP +{formatDecimal(item.epBonus)}</p>
-                    <p className="mt-1 text-xs text-slate-500">Obtenido de {enemiesById[item.sourceEnemyId]?.name ?? item.sourceEnemyId}</p>
+                    <p className="mt-1 text-xs text-slate-500">{item.sourceEnemyId ? `Obtenido de ${enemiesById[item.sourceEnemyId]?.name ?? item.sourceEnemyId}` : item.sourceRecipeId ? `Fabricado mediante ${item.sourceRecipeId}` : `Comprado en tienda`}</p>
                   </div>;
                 }) : <p className="text-sm text-slate-400">Todavia no tienes objetos equipables.</p>}
               </div>
@@ -238,6 +250,14 @@ export function PlayerDemo() {
           </div>
 
           <EvolutionPanel />
+          <CraftingPanel />
+          <ShopPanel />
+          <MaterialExchangePanel />
+          <SkillLoadoutPanel />
+          <InventoryPanel />
+          <SkillCodexPanel />
+          <SkillTestBenchPanel />
+          <SkillLabPanel />
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-violet-400/20 bg-violet-400/10 p-4">

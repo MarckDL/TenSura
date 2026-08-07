@@ -10,6 +10,7 @@ const emptyRewards = (): CombatRewards => ({ souls: 0, experience: 0, materials:
 export type OfflineProcessor = {
   getPlayer: () => PlayerState;
   grantRewards: (rewards: CombatRewards) => void;
+  grantPractice?: (enemyId: string) => void;
 };
 
 export type OfflineProcessResult = {
@@ -41,6 +42,7 @@ export const processOfflineHunt = (
     successfulRuns += 1;
     rewards.push(result.rewards);
     processor.grantRewards(result.rewards);
+    processor.grantPractice?.(enemy.id);
   }
 
   return {

@@ -7,9 +7,13 @@ import { buildLoadout, calculateDamage, getEnemyPatternStep, isMagicSkill } from
 const emptyRewards = (): CombatRewards => ({ souls: 0, experience: 0, materials: [], skillIds: [], itemIds: [] });
 
 const playerResistance = (passiveSkillIds: string[], element: CombatElement): number => {
-  const skillId = element === "physical" ? "physical-resistance" : element === "fire" ? "fire-resistance" : "magic-resistance";
-  const skill = skillsById[skillId];
-  return passiveSkillIds.includes(skillId) && skill?.combatEffect?.kind === "resistance" ? skill.combatEffect.percent : 0;
+  const skillIds = element === "physical"
+    ? ["physical-resistance", "body-armor", "scale-armor", "dragon-skin"]
+    : element === "fire" ? ["fire-resistance", "elemental-body"] : ["magic-resistance"];
+  return Math.min(0.9, skillIds.reduce((total, skillId) => {
+    const skill = skillsById[skillId];
+    return total + (passiveSkillIds.includes(skillId) && skill?.combatEffect?.kind === "resistance" ? skill.combatEffect.percent : 0);
+  }, 0));
 };
 
 const appendReward = (target: CombatRewards, rewards: CombatRewards): void => {
@@ -30,10 +34,12 @@ const cloneRewards = (rewards: CombatRewards): CombatRewards => ({
   evolutionUnlockId: rewards.evolutionUnlockId,
 });
 
-const chooseSkill = (activeSkillIds: string[], mp: Decimal, cooldowns: Record<string, number>, enemy: EnemyDefinition): SkillDefinition | null => {
+const chooseSkill = (activeSkillIds: string[], mp: Decimal, hp: Decimal, maxHp: Decimal, cooldowns: Record<string, number>, enemy: EnemyDefinition): SkillDefinition | null => {
   for (const skillId of activeSkillIds) {
     const skill = skillsById[skillId];
-    if (!skill || !skill.implemented || skill.power.lte(0) || cooldowns[skillId] > 0 || mp.lt(skill.mpCost)) continue;
+    if (!skill || !skill.implemented || cooldowns[skillId] > 0 || mp.lt(skill.mpCost)) continue;
+    if (skill.id === "healer" && hp.div(maxHp).gte(0.7)) continue;
+    if (skill.power.lte(0) && skill.id !== "healer") continue;
     if (enemy.hasAntiMagicField && isMagicSkill(skill)) continue;
     return skill;
   }
@@ -66,7 +72,7 @@ export const simulateAutoHunt = (player: PlayerState, enemy: EnemyDefinition): A
     return { won: false, turns: 0, rewards: emptyRewards(), reason: "Las cacerías automáticas solo están disponibles para enemigos comunes." };
   }
 
-  const loadout = buildLoadout(player.skillIds, player.intrinsicSkillIds);
+  const loadout = buildLoadout(player.skillIds, player.intrinsicSkillIds, player);
   const passiveSkillIds = loadout.passiveSkillIds;
   let playerHp = player.stats.hp;
   let playerMp = player.stats.mp;
@@ -79,12 +85,13 @@ export const simulateAutoHunt = (player: PlayerState, enemy: EnemyDefinition): A
 
     for (const actor of actorOrder) {
       if (actor === "player") {
-        const skill = chooseSkill(loadout.activeSkillIds, playerMp, cooldowns, enemy);
+        const skill = chooseSkill(loadout.activeSkillIds, playerMp, playerHp, player.stats.hp, cooldowns, enemy);
         if (skill) {
           playerMp = playerMp.minus(skill.mpCost);
           cooldowns = { ...cooldowns, [skill.id]: skill.cooldownTurns };
+          if (skill.id === "healer") playerHp = playerHp.plus(player.stats.hp.mul(0.15)).min(player.stats.hp);
         }
-        enemyHp = enemyHp.minus(attackPlayer(player.stats, enemy, skill)).max(0);
+        if (skill?.id !== "healer") enemyHp = enemyHp.minus(attackPlayer(player.stats, enemy, skill)).max(0);
       } else {
         playerHp = playerHp.minus(attackEnemy(player.stats, enemy, passiveSkillIds, round)).max(0);
       }

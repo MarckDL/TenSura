@@ -80,3 +80,23 @@ restaura al cargar. La cacería offline requiere activación explícita sobre un
 común ya derrotado, procesa 60 victorias por hora y acumula como máximo 8 horas.
 
 La nota anterior sobre la falta de persistencia queda reemplazada por este sistema de guardado local de Sprint 9.
+
+## Sprint 10: crafting y economía
+
+Se añadieron recetas fijas de crafting, una tienda permanente de equipo y venta de
+materiales. Las tres operaciones utilizan Almas como única moneda y se conservan con
+el guardado local. No hay stock aleatorio, mercado, venta de equipo ni moneda secundaria.
+
+## Sprint 12: ecosistema de habilidades
+
+Se añadieron Codex, banco de pruebas, práctica determinista, captura de habilidades con
+Depredador, laboratorio de fusión, fragmentos y evoluciones lineales de habilidades.
+El inventario normaliza cantidades y elimina entradas agotadas después de cualquier operación.
+
+## Sprint 11: habilidades y loadouts
+
+Todo el catalogo actual de habilidades tiene una implementacion funcional. El jugador
+puede configurar hasta 4 habilidades activas, 2 pasivas y 1 habilidad de espiritu desde
+el panel de loadout. La configuracion se guarda junto con la partida y se utiliza en
+combate, auto-battle y cacerias automaticas. Tambien se corrigieron las ventas para que
+los materiales agotados desaparezcan del inventario.

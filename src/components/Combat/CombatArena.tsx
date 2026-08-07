@@ -12,6 +12,8 @@ import { isMagicSkill } from "../../utils/combatEngine";
 import { experienceToNextLevel } from "../../utils/progression";
 
 const barWidth = (current: number, maximum: number) => `${Math.max(0, Math.min(100, (current / Math.max(1, maximum)) * 100))}%`;
+const hasCombatStatus = (statuses: Array<{ id: string } | string>, id: string) => statuses.some((status) => (typeof status === "string" ? status : status.id) === id);
+const formatCombatStatuses = (statuses: Array<{ id: string; durationTurns: number } | string>) => statuses.map((status) => typeof status === "string" ? status : `${status.id} (${status.durationTurns})`).join(", ");
 
 export function CombatArena() {
   const combat = useCombatStore((state) => state.combat);
@@ -150,7 +152,8 @@ export function CombatArena() {
           <div className="flex justify-between text-sm"><span className="font-semibold text-white">{enemy.name}</span><span className="text-slate-300">{formatDecimal(combat.enemyHp)} / {formatDecimal(enemy.baseStats.hp)}</span></div>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-950"><div className="h-full bg-rose-400 transition-all" style={{ width: barWidth(combat.enemyHp.toNumber(), enemyMaxHp) }} /></div>
           {combat.summons.length > 0 && <p className="mt-2 text-sm text-amber-200">Clones activos: {combat.summons.length} · DEF de Ifrit +50%</p>}
-          {combat.enemyStatuses.length > 0 && <p className="mt-2 text-xs text-slate-300">Estados: {combat.enemyStatuses.join(", ")}</p>}
+          {combat.enemyStatuses.length > 0 && <p className="mt-2 text-xs text-slate-300">Estados: {formatCombatStatuses(combat.enemyStatuses)}</p>}
+          {combat.playerStatuses.length > 0 && <p className="mt-2 text-xs text-slate-300">Estados del jugador: {formatCombatStatuses(combat.playerStatuses)}</p>}
         </div>
       </div>
 

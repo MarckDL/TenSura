@@ -76,7 +76,14 @@ export type CombatEffectDefinition =
   | { kind: "advisor" }
   | { kind: "analysis" }
   | { kind: "control-immunity" }
-  | { kind: "damage"; element: CombatElement; power: number };
+  | { kind: "damage"; element: CombatElement; power: number }
+  | { kind: "heal"; percentMaxHp: number }
+  | { kind: "status"; statusId: string; durationTurns: number }
+  | { kind: "stat-buff"; stat: StatKey; percent: number; durationTurns?: number }
+  | { kind: "damage-modifier"; percent: number; condition?: string }
+  | { kind: "reflect"; percent: number }
+  | { kind: "summon"; summonId: string; durationTurns: number }
+  | { kind: "utility"; utilityId: string; value?: number };
 
 export type SkillOrigin =
   | "race"
@@ -104,6 +111,10 @@ export type SkillDefinition = {
   power: Decimal;
   element?: CombatElement;
   combatEffect?: CombatEffectDefinition;
+  runtimeEffectId?: string;
+  effectDescription: string;
+  acquisitionDescription: string;
+  testScenario: string;
 };
 
 export type PlayerState = {
@@ -123,7 +134,14 @@ export type PlayerState = {
   ep: Decimal;
   skillIds: string[];
   intrinsicSkillIds: string[];
+  activeSkillLoadoutIds: string[];
+  passiveSkillLoadoutIds: string[];
+  spiritSkillLoadoutId: string | null;
   evolutionHistory: string[];
+  skillPractice: Record<string, number>;
+  skillFragments: Record<string, number>;
+  capturedSkillIds: string[];
+  skillEvolutionHistory: string[];
   materials: Record<string, Decimal>;
 };
 
@@ -140,7 +158,29 @@ export type ItemDefinition = {
   requiredLevel: number;
   statBonuses: Partial<Record<StatKey, Decimal>>;
   epBonus: Decimal;
-  sourceEnemyId: string;
+  sourceEnemyId?: string;
+  sourceRecipeId?: string;
+  sourceShopOfferId?: string;
+};
+
+export type RecipeDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  requiredLevel: number;
+  requiredEnemyId: string;
+  soulCost: Decimal;
+  materialCosts: Record<string, number>;
+  outputItemId: string;
+  outputQuantity: number;
+};
+
+export type ShopOfferDefinition = {
+  id: string;
+  itemId: string;
+  price: Decimal;
+  requiredLevel: number;
+  requiredEnemyId?: string;
 };
 
 export type EvolutionDefinition = {
@@ -208,6 +248,38 @@ export type CombatRewards = {
   skillIds: string[];
   itemIds?: string[];
   evolutionUnlockId?: string;
+  skillPractice?: Record<string, number>;
+  skillFragments?: Record<string, number>;
+};
+
+export type SkillPracticeProgress = {
+  skillId: string;
+  progress: number;
+  requiredProgress: number;
+  sourceEnemyIds: string[];
+  claimable: boolean;
+};
+
+export type SkillFusionRecipe = {
+  id: string;
+  name: string;
+  description: string;
+  requiredSkillIds: string[];
+  outputSkillId: string;
+  requiredFragments: Record<string, number>;
+  soulCost: Decimal;
+  requiredLabSkillId: string;
+};
+
+export type SkillEvolutionDefinition = {
+  id: string;
+  fromSkillId: string;
+  toSkillId: string;
+  name: string;
+  description: string;
+  requiredLevel: number;
+  soulCost: Decimal;
+  materialCosts: Record<string, number>;
 };
 
 export type AutoHuntStatus = "idle" | "completed" | "stopped" | "failed";
@@ -267,6 +339,7 @@ export type EnemyDefinition = {
   canFlee: boolean;
   nextEnemyId?: string;
   hasAntiMagicField?: boolean;
+  stealableSkillIds?: string[];
 };
 
 export type CombatSummon = {
@@ -285,10 +358,12 @@ export type CombatState = {
   playerHp: Decimal;
   playerMp: Decimal;
   enemyHp: Decimal;
-  enemyStatuses: string[];
-  playerStatuses: string[];
+  enemyStatuses: CombatStatusValue[];
+  playerStatuses: CombatStatusValue[];
   playerDefPenaltyPercent: number;
   analyzedEnemy: boolean;
+  predatorUsed: boolean;
+  capturedSkillIds: string[];
   cooldowns: Record<string, number>;
   activeSkillIds: string[];
   passiveSkillIds: string[];
@@ -305,3 +380,12 @@ export type CombatState = {
   recommendation: string | null;
   rewardPenalty: number;
 };
+
+export type CombatStatusEffect = {
+  id: string;
+  durationTurns: number;
+  sourceSkillId?: string;
+  stacks?: number;
+};
+
+export type CombatStatusValue = CombatStatusEffect | string;

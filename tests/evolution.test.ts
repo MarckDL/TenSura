@@ -81,8 +81,8 @@ describe("evolucion de razas", () => {
     expect(after.inventory["slime-gel-charm"]).toBe(1);
     expect(after.equippedItemIds.accessory).toBe("slime-gel-charm");
     expect(after.souls.eq(0)).toBe(true);
-    expect(after.materials["Gel de Slime"]?.eq(0)).toBe(true);
-    expect(after.materials["Núcleo Ígneo"]?.eq(0)).toBe(true);
+    expect(after.materials["Gel de Slime"]).toBeUndefined();
+    expect(after.materials["Núcleo Ígneo"]).toBeUndefined();
     expect(after.intrinsicSkillIds).toEqual(["absorb-dissolve", "elemental-body", "magic-resistance"]);
     expect(after.evolutionHistory).toEqual(["slime-to-demon-slime"]);
     expect(after.stats.mag.gt(before.stats.mag)).toBe(true);

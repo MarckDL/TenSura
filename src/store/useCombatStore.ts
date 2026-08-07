@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { enemiesById } from "../data/enemies";
 import { skillsById } from "../data/skills";
-import type { CombatAction, CombatRewards, CombatState, Stats } from "../types/game";
+import type { CombatAction, CombatRewards, CombatState, CombatStatusEffect, CombatStatusValue, Stats } from "../types/game";
 import { useGameStore } from "./useGameStore";
 import { usePlayerStore } from "./usePlayerStore";
 import {
@@ -27,6 +27,8 @@ const emptyCombatState = (): CombatState => ({
   playerStatuses: [],
   playerDefPenaltyPercent: 0,
   analyzedEnemy: false,
+  predatorUsed: false,
+  capturedSkillIds: [],
   cooldowns: {},
   activeSkillIds: [],
   passiveSkillIds: [],
@@ -45,15 +47,65 @@ const emptyCombatState = (): CombatState => ({
 });
 
 const hasPassive = (state: CombatState, skillId: string): boolean => state.passiveSkillIds.includes(skillId);
+const getStatusId = (status: CombatStatusValue): string => typeof status === "string" ? status : status.id;
+const hasStatus = (statuses: CombatStatusValue[], statusId: string): boolean => statuses.some((status) => getStatusId(status) === statusId);
+const addStatus = (statuses: CombatStatusValue[], status: CombatStatusEffect): CombatStatusValue[] => [
+  ...statuses.filter((entry) => getStatusId(entry) !== status.id),
+  status,
+];
+const statusText = (statuses: CombatStatusValue[]): string => statuses.map((status) => typeof status === "string" ? status : `${status.id} (${status.durationTurns})`).join(", ");
+
+const passiveDamageMultiplier = (state: CombatState, element: "physical" | "fire" | "magic" | "dark", hp: ReturnType<typeof decimal>, maxHp: ReturnType<typeof decimal>): number => {
+  let multiplier = 1;
+  const physicalSkills = ["fighter", "martial-master", "sniper", "spearhead", "thrower", "shadow-striker"];
+  if (element === "physical") multiplier += physicalSkills.filter((id) => hasPassive(state, id)).length * 0.1;
+  if (element === "dark" && hasPassive(state, "reaper")) multiplier += 0.2;
+  if (hasPassive(state, "elemental-body") && element !== "physical") multiplier += 0.1;
+  const lowHealth = hp.div(maxHp).lt(0.5);
+  if (lowHealth && ["berserk", "berserker", "divine-berserker", "ogre-berserker", "wrath", "pride", "starved", "engorger"].some((id) => hasPassive(state, id))) multiplier += 0.2;
+  return multiplier;
+};
+
+const incomingDamageMultiplier = (state: CombatState): number => {
+  let multiplier = 1;
+  if (hasPassive(state, "guardian")) multiplier *= 0.8;
+  if (hasPassive(state, "survivor") && state.playerHp.div(usePlayerStore.getState().player.stats.hp).lt(0.3)) multiplier *= 0.8;
+  return multiplier;
+};
+
+const initialPlayerStatuses = (passiveSkillIds: string[]): CombatStatusEffect[] => {
+  const statuses: CombatStatusEffect[] = [];
+  if (passiveSkillIds.includes("reflector")) statuses.push({ id: "reflect", durationTurns: 9999, sourceSkillId: "reflector" });
+  if (passiveSkillIds.some((id) => ["analyst", "observer", "researcher", "seer", "magic-sense", "dragon-eye"].includes(id))) {
+    statuses.push({ id: "analyzed", durationTurns: 9999, sourceSkillId: "analysis" });
+  }
+  return statuses;
+};
+
+const stealableSkillsForVictory = (state: CombatState, enemyId: string): string[] => {
+  if (!state.predatorUsed || !state.analyzedEnemy) return [];
+  const enemy = enemiesById[enemyId];
+  const player = usePlayerStore.getState().player;
+  const candidates = (enemy?.stealableSkillIds ?? []).filter((skillId) => skillsById[skillId] && !player.skillIds.includes(skillId));
+  const limit = player.skillIds.includes("gluttony") ? 2 : 1;
+  return candidates.slice(0, limit);
+};
 
 const getPlayerStats = (): Stats => usePlayerStore.getState().player.stats;
 
 const getPlayerResistance = (state: CombatState, element: "physical" | "fire" | "magic" | "dark"): number => {
-  if (state.enemyStatuses.includes("anti-magic-field") && element !== "physical") return 0;
-  const skillId = element === "physical" ? "physical-resistance" : element === "fire" ? "fire-resistance" : "magic-resistance";
-  const skill = skillsById[skillId];
-  const effect = skill?.combatEffect;
-  return hasPassive(state, skillId) && effect?.kind === "resistance" ? effect.percent : 0;
+  if (hasStatus(state.enemyStatuses, "anti-magic-field") && element !== "physical") return 0;
+  const resistanceIds = element === "physical"
+    ? ["physical-resistance", "body-armor", "scale-armor", "dragon-skin"]
+    : element === "fire"
+      ? ["fire-resistance", "elemental-body"]
+      : ["magic-resistance"];
+  const total = resistanceIds.reduce((sum, skillId) => {
+    const skill = skillsById[skillId];
+    const effect = skill?.combatEffect;
+    return sum + (hasPassive(state, skillId) && effect?.kind === "resistance" ? effect.percent : 0);
+  }, 0);
+  return Math.min(0.9, total);
 };
 
 const playerDef = (state: CombatState): Stats => {
@@ -64,8 +116,9 @@ const playerDef = (state: CombatState): Stats => {
 const enemyDef = (state: CombatState) => {
   const enemy = enemiesById[state.enemyId ?? ""];
   if (!enemy) return decimal(0);
-  const cloneBonus = state.summons.length > 0 && enemy.id === "ifrit" ? 1.5 : 1;
-  return enemy.baseStats.def.mul(cloneBonus);
+  const cloneBonus = state.summons.some((summon) => summon.id.startsWith("ifrit-clone")) && enemy.id === "ifrit" ? 1.5 : 1;
+  const statusPenalty = hasStatus(state.enemyStatuses, "def-down") ? 0.8 : 1;
+  return enemy.baseStats.def.mul(cloneBonus).mul(statusPenalty);
 };
 
 const enemyStatsForDamage = (state: CombatState): Stats => {
@@ -81,7 +134,8 @@ const validSkill = (state: CombatState, skillId: string): boolean => {
   const skill = skillsById[skillId];
   if (!skill || !state.activeSkillIds.includes(skillId)) return false;
   if (state.cooldowns[skillId] > 0 || state.playerMp.lt(skill.mpCost)) return false;
-  if (state.enemyStatuses.includes("anti-magic-field") && isMagicSkill(skill)) return false;
+  if (hasStatus(state.enemyStatuses, "anti-magic-field") && isMagicSkill(skill)) return false;
+  if (hasStatus(state.playerStatuses, "fear")) return false;
   return true;
 };
 
@@ -95,6 +149,26 @@ const endRound = (state: CombatState): CombatState => {
   let playerHp = state.playerHp;
   let enemyHp = state.enemyHp;
   const nextLog = [...state.log];
+
+  const tick = (statuses: CombatStatusValue[], target: "player" | "enemy") => {
+    let hp = target === "player" ? playerHp : enemyHp;
+    const remaining: CombatStatusEffect[] = [];
+    for (const entry of statuses) {
+      const status = typeof entry === "string" ? { id: entry, durationTurns: 9999 } : entry;
+      if (status.id === "burn" || status.id === "poison") {
+        const percent = status.id === "burn" ? 0.05 : 0.03;
+        const amount = (target === "player" ? player.stats.hp : (enemiesById[state.enemyId ?? ""]?.baseStats.hp ?? decimal(0))).mul(percent);
+        hp = hp.minus(amount).max(0);
+        nextLog.push(`${status.id === "burn" ? "Quemadura" : "Veneno"} causa ${amount.toFixed(0)} de daño.`);
+      }
+      if (status.durationTurns > 1) remaining.push({ ...status, durationTurns: status.durationTurns - 1 });
+    }
+    if (target === "player") playerHp = hp;
+    else enemyHp = hp;
+    return remaining;
+  };
+  const playerStatuses = tick(state.playerStatuses, "player");
+  const enemyStatuses = tick(state.enemyStatuses, "enemy");
 
   if (hasPassive(state, "regenerative-body")) {
     const amount = player.stats.hp.mul(0.05);
@@ -112,6 +186,8 @@ const endRound = (state: CombatState): CombatState => {
     ...state,
     playerHp,
     enemyHp,
+    playerStatuses,
+    enemyStatuses,
     playerDefending: false,
     enemyDefending: false,
     turn: state.turn + 1,
@@ -148,7 +224,7 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
     const player = usePlayerStore.getState().player;
     if (!enemy || !useGameStore.getState().unlockedEnemyIds.includes(enemyId) || player.level < enemy.recommendedLevel) return;
 
-    const loadout = buildLoadout(player.skillIds, player.intrinsicSkillIds);
+    const loadout = buildLoadout(player.skillIds, player.intrinsicSkillIds, player);
     const initial: CombatState = {
       ...emptyCombatState(),
       status: player.stats.spd.gte(enemy.baseStats.spd) ? "player-turn" : "enemy-turn",
@@ -157,7 +233,8 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
       playerHp: player.stats.hp,
       playerMp: player.stats.mp,
       enemyHp: enemy.baseStats.hp,
-      enemyStatuses: enemy.hasAntiMagicField ? ["anti-magic-field"] : [],
+      enemyStatuses: enemy.hasAntiMagicField ? [{ id: "anti-magic-field", durationTurns: 9999 }] : [],
+      playerStatuses: initialPlayerStatuses(loadout.passiveSkillIds),
       activeSkillIds: loadout.activeSkillIds,
       passiveSkillIds: loadout.passiveSkillIds,
       spiritSkillId: loadout.spiritSkillId,
@@ -180,6 +257,14 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
     const player = usePlayerStore.getState().player;
     let next = { ...state, log: [...state.log] };
 
+    if (hasStatus(state.playerStatuses, "stun")) {
+      next.playerStatuses = state.playerStatuses.filter((status) => getStatusId(status) !== "stun");
+      next.log.push("El jugador está aturdido y pierde este turno.");
+      next.status = "enemy-turn";
+      set({ combat: next });
+      return;
+    }
+
     if (action === "flee") {
       if (state.canFlee) set({ combat: { ...state, status: "escaped", log: [...state.log, "Escapaste del combate."] } });
       return;
@@ -200,14 +285,54 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
           immune: enemy.immunities.includes(skillElement),
           defending: next.enemyDefending,
         });
-        next.enemyHp = next.enemyHp.minus(damage).max(0);
+        next.enemyHp = next.enemyHp.minus(damage.mul(passiveDamageMultiplier(next, skillElement, next.playerHp, player.stats.hp))).max(0);
         next.log.push(`${skill.name} inflige ${damage.toFixed(0)} de daño.`);
-      } else {
-        next.log.push(`${skill.name} no tiene un efecto de daño implementado todavía.`);
       }
-      if (skill.combatEffect?.kind === "analysis") {
+
+      const runtimeEffect = skill.runtimeEffectId ?? skill.id;
+      if (runtimeEffect === "predator" || runtimeEffect === "gluttony" || runtimeEffect === "devouring-core") next.predatorUsed = true;
+      if (skill.combatEffect?.kind === "heal" || runtimeEffect === "healer") {
+        const amount = player.stats.hp.mul(skill.combatEffect?.kind === "heal" ? skill.combatEffect.percentMaxHp : 0.15);
+        next.playerHp = next.playerHp.plus(amount).min(player.stats.hp);
+        next.log.push(`${skill.name} recupera ${amount.toFixed(0)} HP.`);
+      }
+      if (skill.combatEffect?.kind === "status") {
+        next.enemyStatuses = addStatus(next.enemyStatuses, { id: skill.combatEffect.statusId, durationTurns: skill.combatEffect.durationTurns, sourceSkillId: skill.id });
+        next.log.push(`${skill.name} aplica ${skill.combatEffect.statusId}.`);
+      }
+      const statusBySkill: Record<string, { id: string; durationTurns: number }> = {
+        "flame-breath": { id: "burn", durationTurns: 2 },
+        bewilder: { id: "fear", durationTurns: 1 },
+        falsifier: { id: "fear", durationTurns: 1 },
+        lust: { id: "fear", durationTurns: 1 },
+        villain: { id: "fear", durationTurns: 1 },
+        charm: { id: "fear", durationTurns: 1 },
+        "infinity-prison": { id: "stun", durationTurns: 1 },
+        oppressor: { id: "def-down", durationTurns: 2 },
+        suppressor: { id: "def-down", durationTurns: 2 },
+        sloth: { id: "slow", durationTurns: 2 },
+        musician: { id: "slow", durationTurns: 2 },
+      };
+      const status = statusBySkill[runtimeEffect];
+      if (status && !skill.combatEffect) {
+        next.enemyStatuses = addStatus(next.enemyStatuses, { ...status, sourceSkillId: skill.id });
+        next.log.push(`${skill.name} aplica ${status.id}.`);
+      }
+      if (runtimeEffect === "cloning" && next.summons.length === 0) {
+        next.summons = [{ id: "player-clone", name: "Clon del jugador", hp: decimal(200), maxHp: decimal(200), defBonusPercent: 0 }];
+        next.log.push("Clonación crea un clon protector durante el combate.");
+      }
+      if (runtimeEffect === "reflector") {
+        next.playerStatuses = addStatus(next.playerStatuses, { id: "reflect", durationTurns: 2, sourceSkillId: skill.id });
+      }
+      if (runtimeEffect === "reaper") {
+        const healing = power.mul(0.2).min(player.stats.hp);
+        next.playerHp = next.playerHp.plus(healing).min(player.stats.hp);
+      }
+      if (["analyst", "observer", "researcher", "seer", "magic-sense", "dragon-eye", "thought-communication", "great-sage", "predator"].includes(runtimeEffect) || skill.combatEffect?.kind === "analysis") {
         next.analyzedEnemy = true;
-        next.enemyStatuses = [...new Set([...next.enemyStatuses, "analizado"])]
+        next.enemyStatuses = addStatus(next.enemyStatuses, { id: "analyzed", durationTurns: 9999, sourceSkillId: skill.id });
+        next.log.push(`${skill.name} analiza al enemigo.`);
       }
     } else if (action === "attack") {
       const damage = calculateDamage(player.stats, enemyStatsForDamage(next), {
@@ -216,7 +341,7 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
         immune: enemy.immunities.includes("physical"),
         defending: next.enemyDefending,
       });
-      next.enemyHp = next.enemyHp.minus(damage).max(0);
+      next.enemyHp = next.enemyHp.minus(damage.mul(passiveDamageMultiplier(next, "physical", next.playerHp, player.stats.hp))).max(0);
       next.log.push(`Ataque básico inflige ${damage.toFixed(0)} de daño.`);
     } else if (action === "defend") {
       next.playerDefending = true;
@@ -224,8 +349,12 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
     }
 
     if (next.enemyHp.lte(0)) {
-      set({ combat: victoryState(next, enemy.rewards) });
+      const capturedSkillIds = stealableSkillsForVictory(next, enemy.id);
+      const victory = { ...victoryState(next, enemy.rewards), capturedSkillIds };
+      set({ combat: victory });
       usePlayerStore.getState().grantCombatRewards(enemy.rewards);
+      usePlayerStore.getState().grantSkillPractice(enemy.id);
+      usePlayerStore.getState().captureSkills(capturedSkillIds);
       useGameStore.getState().recordVictory(enemy.id, enemy.rewards);
       return;
     }
@@ -251,7 +380,7 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
 
     if (actionId === "howl") {
       next.playerDefPenaltyPercent = 0.2;
-      next.enemyStatuses = [...new Set([...next.enemyStatuses, "aullido"])]
+      next.enemyStatuses = addStatus(next.enemyStatuses, { id: "def-down", durationTurns: 2, sourceSkillId: "howl" });
       next.log.push("Líder Lobo usa Aullido: la DEF del jugador se reduce 20%.");
     } else if (actionId === "ifrit-clone") {
       if (next.summons.length === 0) {
@@ -276,8 +405,32 @@ export const useCombatStore = create<CombatStore>((set, get) => ({
         defending: next.playerDefending,
         critical,
       });
-      next.playerHp = next.playerHp.minus(damage).max(0);
+      const adjustedDamage = damage.mul(incomingDamageMultiplier(next)).floor();
+      const playerClone = next.summons.find((summon) => summon.id === "player-clone");
+      if (playerClone) {
+        const cloneDamage = adjustedDamage.min(playerClone.hp);
+        next.summons = next.summons.map((summon) => summon.id === playerClone.id ? { ...summon, hp: summon.hp.minus(cloneDamage).max(0) } : summon).filter((summon) => summon.hp.gt(0));
+        next.log.push(`El clon protector absorbe ${cloneDamage.toFixed(0)} de daño.`);
+        if (cloneDamage.lt(adjustedDamage)) next.playerHp = next.playerHp.minus(adjustedDamage.minus(cloneDamage)).max(0);
+      } else {
+        next.playerHp = next.playerHp.minus(adjustedDamage).max(0);
+      }
+      if (hasStatus(next.playerStatuses, "reflect")) {
+        const reflected = adjustedDamage.mul(0.3).floor();
+        next.enemyHp = next.enemyHp.minus(reflected).max(0);
+        next.log.push(`Reflector devuelve ${reflected.toFixed(0)} de daño.`);
+      }
       next.log.push(`${enemy.name} usa ${actionId} e inflige ${damage.toFixed(0)} de daño${critical ? " crítico" : ""}.`);
+    }
+
+    if (next.enemyHp.lte(0)) {
+      const capturedSkillIds = stealableSkillsForVictory(next, enemy.id);
+      set({ combat: { ...victoryState(next, enemy.rewards), capturedSkillIds } });
+      usePlayerStore.getState().grantCombatRewards(enemy.rewards);
+      usePlayerStore.getState().grantSkillPractice(enemy.id);
+      usePlayerStore.getState().captureSkills(capturedSkillIds);
+      useGameStore.getState().recordVictory(enemy.id, enemy.rewards);
+      return;
     }
 
     if (next.playerHp.lte(0)) {

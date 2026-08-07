@@ -5,6 +5,11 @@ import { defaultRaceId } from "../data/races";
 import { allRacesById } from "../data/allRaces";
 import { evolutionsById } from "../data/evolutions";
 import { itemsById } from "../data/items";
+import { materialSellValues } from "../data/materialEconomy";
+import { recipesById } from "../data/recipes";
+import { shopOffersById } from "../data/shopOffers";
+import { skillsById } from "../data/skills";
+import { practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
 import type { CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
 import { emptyEquipment, summarizeEquipment } from "../utils/equipment";
@@ -12,8 +17,29 @@ import { calculateEp } from "../utils/epCalculator";
 import { applyExperience, createAttributeBonuses, statsForLevel } from "../utils/progression";
 import { mergeStats } from "../utils/stats";
 import { useGameStore } from "./useGameStore";
+import { addInventoryItem, addMaterial, normalizeDecimalRecord, normalizeQuantityRecord, removeMaterial } from "../utils/inventory";
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
+
+const loadoutFor = (skillIds: string[], intrinsicSkillIds: string[]) => {
+  const owned = [...skillIds, ...intrinsicSkillIds]
+    .map((skillId) => skillsById[skillId])
+    .filter(Boolean);
+  return {
+    activeSkillLoadoutIds: owned.filter((skill) => skill.actionType === "active").slice(0, 4).map((skill) => skill.id),
+    passiveSkillLoadoutIds: owned.filter((skill) => skill.actionType === "passive").slice(0, 2).map((skill) => skill.id),
+    spiritSkillLoadoutId: owned.find((skill) => skill.actionType === "spirit")?.id ?? null,
+  };
+};
+
+const sanitizeLoadout = (player: PlayerState, active: string[], passive: string[], spirit: string | null): Pick<PlayerState, "activeSkillLoadoutIds" | "passiveSkillLoadoutIds" | "spiritSkillLoadoutId"> => {
+  const owned = new Set([...player.skillIds, ...player.intrinsicSkillIds]);
+  return {
+    activeSkillLoadoutIds: [...new Set(active)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "active").slice(0, 4),
+    passiveSkillLoadoutIds: [...new Set(passive)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "passive").slice(0, 2),
+    spiritSkillLoadoutId: spirit && owned.has(spirit) && skillsById[spirit]?.actionType === "spirit" ? spirit : null,
+  };
+};
 
 const buildPlayer = (raceId: string): PlayerState => {
   const race = allRacesById[raceId] ?? allRacesById[defaultRaceId];
@@ -42,7 +68,12 @@ const buildPlayer = (raceId: string): PlayerState => {
     ep: calculateEp(stats, { equipmentEp, passiveEp, skillEp }),
     skillIds: [],
     intrinsicSkillIds: [...race.intrinsicSkillIds],
+    ...loadoutFor([], race.intrinsicSkillIds),
     evolutionHistory: [],
+    skillPractice: {},
+    skillFragments: {},
+    capturedSkillIds: [],
+    skillEvolutionHistory: [],
     materials: {},
   };
 };
@@ -75,6 +106,20 @@ export type PlayerStore = {
   addSkillEp: (amount: DecimalSource) => void;
   allocateAttribute: (stat: StatKey, amount?: number) => void;
   addItem: (itemId: string, amount?: number) => void;
+  craft: (recipeId: string) => void;
+  buyShopItem: (offerId: string) => void;
+  sellMaterial: (materialId: string, amount?: number) => void;
+  setActiveSkillLoadout: (skillIds: string[]) => void;
+  setPassiveSkillLoadout: (skillIds: string[]) => void;
+  setSpiritSkillLoadout: (skillId: string | null) => void;
+  resetSkillLoadout: () => void;
+  grantSkillPractice: (enemyId: string) => void;
+  claimPracticeSkill: (skillId: string) => void;
+  addSkillFragments: (skillId: string, amount?: number) => void;
+  captureSkills: (skillIds: string[]) => void;
+  fuseSkill: (recipeId: string) => void;
+  decomposeSkill: (skillId: string) => void;
+  evolveSkill: (evolutionId: string) => void;
   equipItem: (itemId: string) => void;
   unequipItem: (slot: EquipmentSlot) => void;
   evolve: (evolutionId: string) => void;
@@ -96,6 +141,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
         raceId: race.id,
         skillIds: [],
         intrinsicSkillIds: [...race.intrinsicSkillIds],
+        ...loadoutFor([], race.intrinsicSkillIds),
       };
 
       return { player: recalculate(nextPlayer) };
@@ -168,6 +214,76 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
       };
     }),
 
+  craft: (recipeId) =>
+    set((state) => {
+      const recipe = recipesById[recipeId];
+      const output = recipe ? itemsById[recipe.outputItemId] : undefined;
+      const game = useGameStore.getState();
+      if (!recipe || !output || !game.defeatedEnemyIds.includes(recipe.requiredEnemyId) || state.player.level < recipe.requiredLevel || state.player.souls.lt(recipe.soulCost)) return state;
+      for (const [material, required] of Object.entries(recipe.materialCosts)) {
+        if (!(state.player.materials[material]?.gte(required) ?? false)) return state;
+      }
+
+      const materials = { ...state.player.materials };
+      for (const [material, required] of Object.entries(recipe.materialCosts)) {
+        const nextMaterials = removeMaterial(materials, material, required);
+        if (!nextMaterials) return state;
+        Object.keys(materials).forEach((key) => delete materials[key]);
+        Object.assign(materials, nextMaterials);
+      }
+
+      return {
+        player: recalculate({
+          ...state.player,
+          souls: state.player.souls.minus(recipe.soulCost),
+          materials,
+          inventory: {
+            ...state.player.inventory,
+            [output.id]: (state.player.inventory[output.id] ?? 0) + recipe.outputQuantity,
+          },
+        }, false),
+      };
+    }),
+
+  buyShopItem: (offerId) =>
+    set((state) => {
+      const offer = shopOffersById[offerId];
+      const item = offer ? itemsById[offer.itemId] : undefined;
+      const game = useGameStore.getState();
+      if (!offer || !item || state.player.level < offer.requiredLevel || (offer.requiredEnemyId && !game.defeatedEnemyIds.includes(offer.requiredEnemyId)) || state.player.souls.lt(offer.price)) return state;
+
+      return {
+        player: recalculate({
+          ...state.player,
+          souls: state.player.souls.minus(offer.price),
+          inventory: {
+            ...state.player.inventory,
+            [item.id]: (state.player.inventory[item.id] ?? 0) + 1,
+          },
+        }, false),
+      };
+    }),
+
+  sellMaterial: (materialId, amount = 1) =>
+    set((state) => {
+      const unitPrice = materialSellValues[materialId];
+      const owned = state.player.materials[materialId];
+      if (!unitPrice || !owned || !Number.isInteger(amount) || amount <= 0 || owned.lt(amount)) return state;
+
+      const materials = { ...state.player.materials };
+      const remaining = owned.minus(amount);
+      if (remaining.lte(0)) delete materials[materialId];
+      else materials[materialId] = remaining;
+
+      return {
+        player: recalculate({
+          ...state.player,
+          souls: state.player.souls.plus(decimal(unitPrice).mul(amount)),
+          materials,
+        }, false),
+      };
+    }),
+
   equipItem: (itemId) =>
     set((state) => {
       const item = itemsById[itemId];
@@ -215,18 +331,26 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
 
       const materials = { ...player.materials };
       for (const [material, required] of Object.entries(evolution.materialCosts)) {
-        materials[material] = materials[material].minus(required);
+        const nextMaterials = removeMaterial(materials, material, required);
+        if (!nextMaterials) return state;
+        Object.keys(materials).forEach((key) => delete materials[key]);
+        Object.assign(materials, nextMaterials);
       }
 
+      const evolvedPlayer = recalculate({
+        ...player,
+        raceId: targetRace.id,
+        souls: player.souls.minus(evolution.soulCost),
+        materials,
+        intrinsicSkillIds: [...targetRace.intrinsicSkillIds],
+        evolutionHistory: [...player.evolutionHistory, evolution.id],
+      });
+
       return {
-        player: recalculate({
-          ...player,
-          raceId: targetRace.id,
-          souls: player.souls.minus(evolution.soulCost),
-          materials,
-          intrinsicSkillIds: [...targetRace.intrinsicSkillIds],
-          evolutionHistory: [...player.evolutionHistory, evolution.id],
-        }),
+        player: {
+          ...evolvedPlayer,
+          ...sanitizeLoadout(evolvedPlayer, evolvedPlayer.activeSkillLoadoutIds, evolvedPlayer.passiveSkillLoadoutIds, evolvedPlayer.spiritSkillLoadoutId),
+        },
       };
     }),
 
@@ -235,16 +359,103 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
       const race = allRacesById[raceId];
       if (!race) return state;
 
-      return {
-        player: recalculate({
+      const nextPlayer = recalculate({
           ...state.player,
           raceId: race.id,
           stats: statsForLevel(race.id, state.player.level, state.player.attributeBonuses),
           skillIds: [...skillIds],
           intrinsicSkillIds: [...race.intrinsicSkillIds],
-        }),
-      };
+        });
+      return { player: { ...nextPlayer, ...loadoutFor(nextPlayer.skillIds, nextPlayer.intrinsicSkillIds) } };
     }),
+
+  setActiveSkillLoadout: (skillIds) => set((state) => ({
+    player: { ...state.player, ...sanitizeLoadout(state.player, skillIds, state.player.passiveSkillLoadoutIds, state.player.spiritSkillLoadoutId) },
+  })),
+
+  setPassiveSkillLoadout: (skillIds) => set((state) => ({
+    player: { ...state.player, ...sanitizeLoadout(state.player, state.player.activeSkillLoadoutIds, skillIds, state.player.spiritSkillLoadoutId) },
+  })),
+
+  setSpiritSkillLoadout: (skillId) => set((state) => ({
+    player: { ...state.player, ...sanitizeLoadout(state.player, state.player.activeSkillLoadoutIds, state.player.passiveSkillLoadoutIds, skillId) },
+  })),
+
+  resetSkillLoadout: () => set((state) => ({
+    player: { ...state.player, ...loadoutFor(state.player.skillIds, state.player.intrinsicSkillIds) },
+  })),
+
+  grantSkillPractice: (enemyId) => set((state) => {
+    const skillIds = practiceSkillsByEnemyId[enemyId] ?? [];
+    if (skillIds.length === 0) return state;
+    const skillPractice = { ...state.player.skillPractice };
+    for (const skillId of skillIds) skillPractice[skillId] = Math.min(practiceRequiredProgress[skillId] ?? 5, (skillPractice[skillId] ?? 0) + 1);
+    return { player: { ...state.player, skillPractice } };
+  }),
+
+  claimPracticeSkill: (skillId) => set((state) => {
+    if (!skillsById[skillId] || state.player.skillIds.includes(skillId) || state.player.intrinsicSkillIds.includes(skillId) || (state.player.skillPractice[skillId] ?? 0) < (practiceRequiredProgress[skillId] ?? 5)) return state;
+    const skillIds = [...state.player.skillIds, skillId];
+    const nextPlayer = { ...state.player, skillIds };
+    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
+  }),
+
+  addSkillFragments: (skillId, amount = 1) => set((state) => {
+    if (!skillsById[skillId] || !Number.isInteger(amount) || amount <= 0) return state;
+    return { player: { ...state.player, skillFragments: { ...state.player.skillFragments, [skillId]: (state.player.skillFragments[skillId] ?? 0) + amount } } };
+  }),
+
+  captureSkills: (skillIds) => set((state) => {
+    const valid = [...new Set(skillIds.filter((skillId) => skillsById[skillId] && !state.player.skillIds.includes(skillId)))];
+    if (valid.length === 0) return state;
+    const nextPlayer = { ...state.player, skillIds: [...state.player.skillIds, ...valid], capturedSkillIds: [...new Set([...state.player.capturedSkillIds, ...valid])] };
+    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
+  }),
+
+  fuseSkill: (recipeId) => set((state) => {
+    const recipe = skillFusionRecipesById[recipeId];
+    const player = state.player;
+    const unlocked = player.skillIds.includes(recipe?.requiredLabSkillId ?? "") || player.intrinsicSkillIds.includes(recipe?.requiredLabSkillId ?? "") || player.skillIds.includes("degenerate") || player.intrinsicSkillIds.includes("degenerate");
+    if (!recipe || !skillsById[recipe.outputSkillId] || !unlocked || player.souls.lt(recipe.soulCost) || player.skillIds.includes(recipe.outputSkillId)) return state;
+    if (!recipe.requiredSkillIds.every((skillId) => player.skillIds.includes(skillId) || player.intrinsicSkillIds.includes(skillId))) return state;
+    if (!Object.entries(recipe.requiredFragments).every(([skillId, amount]) => (player.skillFragments[skillId] ?? 0) >= amount)) return state;
+    const skillFragments = { ...player.skillFragments };
+    for (const [skillId, amount] of Object.entries(recipe.requiredFragments)) {
+      const remaining = (skillFragments[skillId] ?? 0) - amount;
+      if (remaining <= 0) delete skillFragments[skillId];
+      else skillFragments[skillId] = remaining;
+    }
+    const nextPlayer = { ...player, souls: player.souls.minus(recipe.soulCost), skillIds: [...player.skillIds, recipe.outputSkillId], skillFragments };
+    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
+  }),
+
+  decomposeSkill: (skillId) => set((state) => {
+    const recipe = Object.values(skillFusionRecipesById).find((candidate) => candidate.outputSkillId === skillId);
+    if (!recipe || !state.player.skillIds.includes("degenerate") || !state.player.skillIds.includes(skillId)) return state;
+    const skillIds = state.player.skillIds.filter((id) => id !== skillId);
+    const skillFragments = { ...state.player.skillFragments };
+    for (const sourceSkillId of recipe.requiredSkillIds) skillFragments[sourceSkillId] = (skillFragments[sourceSkillId] ?? 0) + 1;
+    const nextPlayer = { ...state.player, skillIds, skillFragments, activeSkillLoadoutIds: state.player.activeSkillLoadoutIds.filter((id) => id !== skillId), passiveSkillLoadoutIds: state.player.passiveSkillLoadoutIds.filter((id) => id !== skillId), spiritSkillLoadoutId: state.player.spiritSkillLoadoutId === skillId ? null : state.player.spiritSkillLoadoutId };
+    return { player: nextPlayer };
+  }),
+
+  evolveSkill: (evolutionId) => set((state) => {
+    const evolution = skillEvolutionDefinitionsById[evolutionId];
+    const player = state.player;
+    if (!evolution || !skillsById[evolution.toSkillId] || !useGameStore.getState().evolutionUnlockIds.includes("base-evolution-route") || !player.skillIds.includes(evolution.fromSkillId) || player.skillEvolutionHistory.includes(evolution.id) || player.level < evolution.requiredLevel || player.souls.lt(evolution.soulCost)) return state;
+    for (const [materialId, amount] of Object.entries(evolution.materialCosts)) if (!(player.materials[materialId]?.gte(amount) ?? false)) return state;
+    let materials = { ...player.materials };
+    for (const [materialId, amount] of Object.entries(evolution.materialCosts)) {
+      const nextMaterials = removeMaterial(materials, materialId, amount);
+      if (!nextMaterials) return state;
+      materials = nextMaterials;
+    }
+    const skillIds = player.skillIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
+    const activeSkillLoadoutIds = player.activeSkillLoadoutIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
+    const passiveSkillLoadoutIds = player.passiveSkillLoadoutIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
+    const nextPlayer = { ...player, souls: player.souls.minus(evolution.soulCost), materials, skillIds, activeSkillLoadoutIds, passiveSkillLoadoutIds, skillEvolutionHistory: [...player.skillEvolutionHistory, evolution.id] };
+    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, activeSkillLoadoutIds, passiveSkillLoadoutIds, player.spiritSkillLoadoutId) } };
+  }),
 
   grantCombatRewards: (rewards) =>
     set((state) => {
@@ -259,14 +470,24 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
         if (itemsById[itemId]) inventory[itemId] = (inventory[itemId] ?? 0) + 1;
       }
 
+      const skillIds = [...new Set([...state.player.skillIds, ...rewards.skillIds])];
+      const skillPractice = { ...state.player.skillPractice };
+      for (const [skillId, amount] of Object.entries(rewards.skillPractice ?? {})) skillPractice[skillId] = Math.min(practiceRequiredProgress[skillId] ?? amount, (skillPractice[skillId] ?? 0) + amount);
+      const skillFragments = { ...state.player.skillFragments };
+      for (const [skillId, amount] of Object.entries(rewards.skillFragments ?? {})) skillFragments[skillId] = (skillFragments[skillId] ?? 0) + amount;
+      const nextBasePlayer = {
+        ...progressedPlayer,
+        souls: state.player.souls.plus(rewards.souls),
+        skillIds,
+        skillPractice,
+        skillFragments,
+        materials,
+        inventory,
+      };
+
+      const nextPlayer = recalculate(nextBasePlayer);
       return {
-        player: recalculate({
-          ...progressedPlayer,
-          souls: state.player.souls.plus(rewards.souls),
-          skillIds: [...new Set([...state.player.skillIds, ...rewards.skillIds])],
-          materials,
-          inventory,
-        }),
+        player: { ...nextPlayer, inventory: normalizeQuantityRecord(nextPlayer.inventory), materials: normalizeDecimalRecord(nextPlayer.materials), ...sanitizeLoadout(nextPlayer, state.player.activeSkillLoadoutIds, state.player.passiveSkillLoadoutIds, state.player.spiritSkillLoadoutId) },
       };
     }),
 

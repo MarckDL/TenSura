@@ -35,16 +35,32 @@ export const calculateDamage = (
   return minimum.mul(resistanceMultiplier).mul(defendingMultiplier).mul(criticalMultiplier).floor();
 };
 
-export const buildLoadout = (skillIds: string[], intrinsicSkillIds: string[]) => {
+export type ConfiguredLoadout = {
+  activeSkillLoadoutIds?: string[];
+  passiveSkillLoadoutIds?: string[];
+  spiritSkillLoadoutId?: string | null;
+};
+
+export const buildLoadout = (skillIds: string[], intrinsicSkillIds: string[], configured?: ConfiguredLoadout) => {
   const allSkills = [...skillIds, ...intrinsicSkillIds]
     .map((skillId) => skillsById[skillId])
     .filter((skill): skill is SkillDefinition => Boolean(skill));
 
-  return {
-    activeSkillIds: allSkills.filter((skill) => skill.actionType === "active").slice(0, 4).map((skill) => skill.id),
-    passiveSkillIds: allSkills.filter((skill) => skill.actionType === "passive").slice(0, 2).map((skill) => skill.id),
-    spiritSkillId: allSkills.find((skill) => skill.actionType === "spirit")?.id ?? null,
-  };
+  const owned = new Set(allSkills.map((skill) => skill.id));
+  const activeDefaults = allSkills.filter((skill) => skill.actionType === "active").slice(0, 4).map((skill) => skill.id);
+  const passiveDefaults = allSkills.filter((skill) => skill.actionType === "passive").slice(0, 2).map((skill) => skill.id);
+  const spiritDefault = allSkills.find((skill) => skill.actionType === "spirit")?.id ?? null;
+  const activeSkillIds = configured?.activeSkillLoadoutIds
+    ? [...new Set(configured.activeSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "active").slice(0, 4)
+    : activeDefaults;
+  const passiveSkillIds = configured?.passiveSkillLoadoutIds
+    ? [...new Set(configured.passiveSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "passive").slice(0, 2)
+    : passiveDefaults;
+  const spiritSkillId = configured?.spiritSkillLoadoutId && owned.has(configured.spiritSkillLoadoutId) && skillsById[configured.spiritSkillLoadoutId]?.actionType === "spirit"
+    ? configured.spiritSkillLoadoutId
+    : spiritDefault;
+
+  return { activeSkillIds, passiveSkillIds, spiritSkillId };
 };
 
 export const getEnemyPatternAction = (enemy: EnemyDefinition, turn: number): string => {

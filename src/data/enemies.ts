@@ -220,4 +220,20 @@ export const enemies: EnemyDefinition[] = [
   },
 ];
 
+const stealableSkillIdsByEnemyId: Record<string, string[]> = {
+  "common-slime": ["absorb-dissolve"],
+  "goblin-scout": ["fighter"],
+  "horn-rabbit": ["seeker"],
+  "giant-bat": ["wind-transform"],
+  "forest-wolf": ["shadow-striker"],
+  "skeleton-soldier": ["reaper"],
+  "lizardman-scout": ["scale-armor"],
+  "orc-soldier": ["berserker"],
+  "leader-wolf": ["ultra-smell", "black-ray"],
+  ifrit: ["flame-breath", "cloning"],
+  geld: ["guardian", "great-sage"],
+};
+
+for (const enemy of enemies) enemy.stealableSkillIds = stealableSkillIdsByEnemyId[enemy.id] ?? [];
+
 export const enemiesById = Object.fromEntries(enemies.map((enemy) => [enemy.id, enemy])) as Record<string, EnemyDefinition>;

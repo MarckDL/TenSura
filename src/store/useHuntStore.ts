@@ -58,6 +58,7 @@ export const useHuntStore = create<HuntStore>((set) => ({
       successfulRuns += 1;
       successfulRewards.push(result.rewards);
       usePlayerStore.getState().grantCombatRewards(result.rewards);
+      usePlayerStore.getState().grantSkillPractice(enemy.id);
     }
 
     const totalRewards = successfulRewards.length > 0 ? mergeAutoHuntRewards(successfulRewards) : emptyRewards();

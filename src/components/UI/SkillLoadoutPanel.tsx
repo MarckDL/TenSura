@@ -1,0 +1,70 @@
+import { skillsById } from "../../data/skills";
+import { usePlayerStore } from "../../store/usePlayerStore";
+import type { SkillDefinition } from "../../types/game";
+import { formatDecimal } from "../../utils/decimal";
+
+const actionLabels = { active: "Activa", passive: "Pasiva", spirit: "Espíritu" } as const;
+
+const ownedSkills = (ids: string[]) => ids.map((id) => skillsById[id]).filter((skill): skill is SkillDefinition => Boolean(skill));
+
+export function SkillLoadoutPanel() {
+  const player = usePlayerStore((state) => state.player);
+  const setActive = usePlayerStore((state) => state.setActiveSkillLoadout);
+  const setPassive = usePlayerStore((state) => state.setPassiveSkillLoadout);
+  const setSpirit = usePlayerStore((state) => state.setSpiritSkillLoadout);
+  const reset = usePlayerStore((state) => state.resetSkillLoadout);
+  const allOwned = ownedSkills([...player.skillIds, ...player.intrinsicSkillIds]);
+  const selected = new Set([...player.activeSkillLoadoutIds, ...player.passiveSkillLoadoutIds, ...(player.spiritSkillLoadoutId ? [player.spiritSkillLoadoutId] : [])]);
+
+  const toggle = (skill: SkillDefinition) => {
+    if (skill.actionType === "active") {
+      const next = player.activeSkillLoadoutIds.includes(skill.id)
+        ? player.activeSkillLoadoutIds.filter((id) => id !== skill.id)
+        : [...player.activeSkillLoadoutIds, skill.id];
+      setActive(next);
+    } else if (skill.actionType === "passive") {
+      const next = player.passiveSkillLoadoutIds.includes(skill.id)
+        ? player.passiveSkillLoadoutIds.filter((id) => id !== skill.id)
+        : [...player.passiveSkillLoadoutIds, skill.id];
+      setPassive(next);
+    } else {
+      setSpirit(player.spiritSkillLoadoutId === skill.id ? null : skill.id);
+    }
+  };
+
+  return (
+    <section className="mt-6 rounded-xl border border-violet-400/20 bg-violet-400/5 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-200">Loadout de habilidades</h3>
+          <p className="mt-1 text-xs text-slate-400">Elige hasta 4 activas, 2 pasivas y 1 espíritu. El ataque básico siempre está disponible.</p>
+        </div>
+        <button type="button" onClick={reset} className="rounded-lg border border-violet-300/50 px-3 py-2 text-xs font-semibold text-violet-100 hover:border-violet-200">Restaurar recomendado</button>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg bg-slate-950/60 p-3 text-sm text-slate-200">Activas: <strong>{player.activeSkillLoadoutIds.length}/4</strong></div>
+        <div className="rounded-lg bg-slate-950/60 p-3 text-sm text-slate-200">Pasivas: <strong>{player.passiveSkillLoadoutIds.length}/2</strong></div>
+        <div className="rounded-lg bg-slate-950/60 p-3 text-sm text-slate-200">Espíritu: <strong>{player.spiritSkillLoadoutId ? "1/1" : "0/1"}</strong></div>
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {allOwned.length > 0 ? allOwned.map((skill) => {
+          const isSelected = selected.has(skill.id);
+          return <div key={skill.id} className={`rounded-lg border p-3 ${isSelected ? "border-violet-300/60 bg-violet-300/10" : "border-slate-800 bg-slate-950/50"}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-white">{skill.name}</p>
+                <p className="mt-1 text-xs text-violet-200">{actionLabels[skill.actionType]} · {skill.origin} · MP {formatDecimal(skill.mpCost)} · CD {skill.cooldownTurns}</p>
+              </div>
+              <button type="button" onClick={() => toggle(skill)} className={`rounded-lg px-3 py-1 text-xs font-bold ${isSelected ? "bg-violet-300 text-slate-950" : "border border-violet-300/50 text-violet-100"}`}>
+                {isSelected ? "Equipado" : "Equipar"}
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-300">{skill.description}</p>
+          </div>;
+        }) : <p className="text-sm text-slate-400">Todavía no tienes habilidades seleccionables.</p>}
+      </div>
+    </section>
+  );
+}
