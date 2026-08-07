@@ -25,3 +25,43 @@ EPFinal = EPStats + equipmentEp + passiveEp + skillEp
 - Las habilidades intrínsecas se asignan automáticamente según la raza.
 - Los efectos funcionales de soporte, únicas e intrínsecas se implementarán junto con combate y evolución.
 - El usuario puede hacer hasta tres rerolls; el tercero activa la protección de calidad Pity.
+
+## Sprint 5
+
+- Cada nivel entrega 2 puntos de atributo manuales.
+- Cada punto suma +1 plano a HP, MP, STR, MAG, DEF o SPD después del crecimiento racial.
+- Los bonos manuales se conservan separados del perfil de crecimiento y recalculan el EP.
+- No existe reasignación de puntos en esta versión.
+
+## Sprint 6
+
+- Las cacerías y jefes entregan botín fijo y determinista.
+- El inventario conserva cantidades de objetos obtenidos.
+- Existen espacios de arma, armadura y accesorio.
+- Los objetos equipados aportan estadísticas y EP.
+- No se implementan crafting, loot aleatorio ni persistencia permanente.
+
+## Sprint 7
+
+- Geld desbloquea la ruta general de evolución.
+- Se implementan Hobgoblin, Demon Slime, Star Wolf, High Orc y Kijin.
+- Cada transformación exige raza, nivel, almas y materiales.
+- La evolución conserva nivel, atributos, habilidades obtenidas, inventario y equipo.
+- Las evoluciones son permanentes y se registran en el historial del jugador.
+## Sprint 8
+
+- La fórmula de nivel se mantiene como `100 × nivel²`; la XP común se ajustó para acelerar la progresión inicial.
+- Las cacerías comunes requieren una primera victoria manual antes de habilitar tandas automáticas de hasta 100 combates.
+- Las recompensas de las victorias reales se acumulan y una derrota detiene la tanda sin recompensar el intento fallido.
+- El simulador reutiliza estadísticas, equipo, habilidades implementadas, MP, cooldowns, SPD, daño y resistencias.
+- Los jefes no participan en tandas automáticas y no existe progreso offline ni persistencia permanente.
+## Sprint 9
+
+- La partida se guarda automáticamente en `localStorage` mediante un snapshot versionado.
+- Los valores `Decimal` se serializan como strings y se validan antes de reconstruirse.
+- Se puede guardar, cargar, exportar e importar la partida como JSON.
+- El combate activo no se persiste y siempre vuelve a estado `idle` al cargar.
+- La cacería offline requiere activación explícita para un enemigo común ya derrotado.
+- El progreso offline representa 60 combates por hora, con un máximo acumulable de 8 horas.
+- Las recompensas offline reutilizan el simulador de combate, aplican niveles durante el procesamiento y se detienen ante una derrota.
+- Los jefes, el crafting, la sincronización en nube y las recompensas offline ilimitadas quedan fuera del alcance.

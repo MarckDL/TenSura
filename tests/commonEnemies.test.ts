@@ -23,4 +23,10 @@ describe("common hunting catalog", () => {
     expect(enemies.find((enemy) => enemy.id === "orc-soldier")?.nextEnemyId).toBe("leader-wolf");
     expect(enemies.find((enemy) => enemy.id === "leader-wolf")?.recommendedLevel).toBe(8);
   });
+
+  it("uses the Sprint 8 experience rewards", () => {
+    expect(enemies.filter((enemy) => enemy.kind === "common").map((enemy) => enemy.rewards.experience)).toEqual([
+      50, 65, 90, 110, 135, 165, 210, 270,
+    ]);
+  });
 });

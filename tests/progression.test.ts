@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { racesById } from "../src/data/races";
 import { usePlayerStore } from "../src/store/usePlayerStore";
+import type { StatKey } from "../src/types/game";
 import { applyExperience, experienceToNextLevel, statsForLevel } from "../src/utils/progression";
 
 describe("player progression", () => {
@@ -23,6 +24,7 @@ describe("player progression", () => {
     expect(result.player.level).toBe(8);
     expect(result.player.experience.toNumber()).toBe(0);
     expect(result.levelUps).toBe(7);
+    expect(result.player.attributePoints).toBe(14);
   });
 
   it("applies the selected racial profile and recalculates EP after leveling", () => {
@@ -35,6 +37,64 @@ describe("player progression", () => {
     expect(leveled.stats.hp.gt(baseHp)).toBe(true);
     expect(leveled.ep.gt(initial.ep)).toBe(true);
     expect(statsForLevel("slime", 2).hp.eq(leveled.stats.hp)).toBe(true);
+    expect(leveled.attributePoints).toBe(2);
+  });
+
+  it("adds two points per level and preserves unspent points across later levels", () => {
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().allocateAttribute("hp");
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 400, materials: [], skillIds: [] });
+
+    const player = usePlayerStore.getState().player;
+    expect(player.level).toBe(3);
+    expect(player.attributePoints).toBe(3);
+    expect(player.attributeBonuses.hp).toBe(1);
+    expect(player.stats.hp.eq(statsForLevel("slime", 3, { hp: 1 }).hp)).toBe(true);
+  });
+
+  it("adds exactly one point to the selected stat and applies the correct EP weight", () => {
+    const cases: Array<{ stat: StatKey; ep: number }> = [
+      { stat: "hp", ep: 2 },
+      { stat: "mp", ep: 3 },
+      { stat: "str", ep: 10 },
+      { stat: "mag", ep: 12 },
+      { stat: "def", ep: 8 },
+      { stat: "spd", ep: 15 },
+    ];
+
+    for (const { stat, ep } of cases) {
+      usePlayerStore.getState().resetPlayer();
+      usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+      const before = usePlayerStore.getState().player;
+
+      usePlayerStore.getState().allocateAttribute(stat);
+      const after = usePlayerStore.getState().player;
+
+      expect(after.attributeBonuses[stat]).toBe(1);
+      expect(after.stats[stat].eq(before.stats[stat].plus(1))).toBe(true);
+      expect(after.ep.minus(before.ep).eq(ep)).toBe(true);
+    }
+  });
+
+  it("rejects invalid or unaffordable allocations", () => {
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+
+    usePlayerStore.getState().allocateAttribute("hp", 3);
+    usePlayerStore.getState().allocateAttribute("hp", 0);
+    usePlayerStore.getState().allocateAttribute("hp", -1);
+    expect(usePlayerStore.getState().player.attributePoints).toBe(2);
+    expect(usePlayerStore.getState().player.attributeBonuses.hp).toBe(0);
+
+    usePlayerStore.getState().allocateAttribute("hp", 2);
+    usePlayerStore.getState().allocateAttribute("hp");
+    expect(usePlayerStore.getState().player.attributePoints).toBe(0);
+    expect(usePlayerStore.getState().player.attributeBonuses.hp).toBe(2);
+  });
+
+  it("keeps scalable numeric precision in high-level calculations", () => {
+    const stats = statsForLevel("slime", 1_000_000, { hp: 2 });
+    expect(stats.hp.gt(100)).toBe(true);
+    expect(stats.hp.minus(2).div(100).toNumber()).toBeCloseTo(100_000.9, 5);
   });
 
   it("defines a valid growth profile for all sixteen races", () => {

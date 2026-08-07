@@ -32,6 +32,21 @@ pnpm build
 - Sprint 2: quiz de reencarnación, habilidades y creación de personaje.
 - Sprint 3: combate por turnos, auto-battle y jefes iniciales.
 - Sprint 4: experiencia, niveles, crecimiento racial, cacerías comunes y documentación base.
+- Sprint 5: puntos de atributo manuales, especialización de builds y recalculo de EP.
+- Sprint 6: inventario, equipamiento y botín fijo para cacerías y jefes.
+- Sprint 7: evolución de cinco razas y ruta de transformación permanente.
+
+## Puntos de atributo
+
+Cada nivel entrega 2 puntos para invertir manualmente en HP, MP, STR, MAG, DEF o SPD.
+Cada punto suma +1 plano después del crecimiento automático de la raza. Todavía no existe
+reasignación de puntos.
+
+Los enemigos entregan objetos fijos que pueden equiparse en los espacios de arma, armadura
+y accesorio. Sus bonos afectan las estadísticas de combate y el EP.
+
+Después de derrotar a Geld se desbloquea la ruta de evolución. Las cinco primeras
+transformaciones requieren nivel, almas y materiales, y conservan la build del personaje.
 
 ## Estructura
 
@@ -50,4 +65,18 @@ docs/             Especificación de diseño consolidada
 
 - El proyecto todavía no tiene persistencia permanente en localStorage o backend.
 - El PDF `Documento de Diseño de Juego (GDD) - TenSura Incremental RPG (1).pdf` es la fuente de diseño de referencia del workspace.
-- La evolución de razas, el inventario equipable, el loot aleatorio y el motor de combate avanzado quedan para sprints posteriores.
+- Las evoluciones encadenadas, el crafting, el loot aleatorio y el motor de combate avanzado quedan para sprints posteriores.
+## Sprint 8: cacerías automáticas
+
+Se añadieron tandas automáticas para enemigos comunes después de su primera victoria manual.
+Aceptan 1, 10, 25 o 100 combates, acumulan las recompensas de las victorias reales y se
+detienen si una simulación termina en derrota. Los jefes siguen requiriendo combates
+individuales; todavía no existe progreso offline ni persistencia permanente.
+## Sprint 9: persistencia y progreso offline
+
+La partida se guarda automáticamente en `localStorage` y también puede guardarse,
+cargarse, exportarse e importarse como JSON versionado. El combate activo no se
+restaura al cargar. La cacería offline requiere activación explícita sobre un enemigo
+común ya derrotado, procesa 60 victorias por hora y acumula como máximo 8 horas.
+
+La nota anterior sobre la falta de persistencia queda reemplazada por este sistema de guardado local de Sprint 9.

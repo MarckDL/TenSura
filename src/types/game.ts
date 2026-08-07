@@ -5,6 +5,8 @@ export type StatKey = "hp" | "mp" | "str" | "mag" | "def" | "spd";
 
 export type Stats = Record<StatKey, Decimal>;
 
+export type AttributeBonuses = Record<StatKey, number>;
+
 export type RaceTier =
   | "common"
   | "uncommon"
@@ -108,15 +110,48 @@ export type PlayerState = {
   raceId: string;
   level: number;
   experience: Decimal;
+  attributePoints: number;
+  attributeBonuses: AttributeBonuses;
   souls: Decimal;
   stats: Stats;
   equipmentEp: Decimal;
+  equipmentExtraEp: Decimal;
+  inventory: Record<string, number>;
+  equippedItemIds: Record<EquipmentSlot, string | null>;
   passiveEp: Decimal;
   skillEp: Decimal;
   ep: Decimal;
   skillIds: string[];
   intrinsicSkillIds: string[];
+  evolutionHistory: string[];
   materials: Record<string, Decimal>;
+};
+
+export type EquipmentSlot = "weapon" | "armor" | "accessory";
+
+export type ItemRarity = "common" | "uncommon" | "rare" | "exceptional";
+
+export type ItemDefinition = {
+  id: string;
+  name: string;
+  slot: EquipmentSlot;
+  rarity: ItemRarity;
+  description: string;
+  requiredLevel: number;
+  statBonuses: Partial<Record<StatKey, Decimal>>;
+  epBonus: Decimal;
+  sourceEnemyId: string;
+};
+
+export type EvolutionDefinition = {
+  id: string;
+  name: string;
+  fromRaceId: string;
+  toRaceId: string;
+  description: string;
+  requiredLevel: number;
+  soulCost: Decimal;
+  materialCosts: Record<string, number>;
 };
 
 export type StatInput = Partial<Record<StatKey, DecimalSource>>;
@@ -171,7 +206,38 @@ export type CombatRewards = {
   experience: number;
   materials: string[];
   skillIds: string[];
+  itemIds?: string[];
   evolutionUnlockId?: string;
+};
+
+export type AutoHuntStatus = "idle" | "completed" | "stopped" | "failed";
+
+export type AutoHuntState = {
+  status: AutoHuntStatus;
+  enemyId: string | null;
+  requestedRuns: number;
+  completedRuns: number;
+  successfulRuns: number;
+  levelsGained: number;
+  totalRewards: CombatRewards | null;
+  stopReason: string | null;
+  log: string[];
+};
+
+export type AutoHuntResult = {
+  won: boolean;
+  turns: number;
+  rewards: CombatRewards;
+  reason?: string;
+};
+
+export type OfflineProgressSummary = {
+  elapsedSeconds: number;
+  processedRuns: number;
+  successfulRuns: number;
+  levelsGained: number;
+  rewards: CombatRewards;
+  stoppedReason: string | null;
 };
 
 export type EnemyPatternStep = {

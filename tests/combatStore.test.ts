@@ -72,8 +72,19 @@ describe("combat store and story progression", () => {
     expect(useCombatStore.getState().combat.status).toBe("victory");
     expect(usePlayerStore.getState().player.souls.toNumber()).toBe(5);
     expect(usePlayerStore.getState().player.materials["Gel de Slime"].toNumber()).toBe(1);
+    expect(usePlayerStore.getState().player.inventory["slime-gel-charm"]).toBe(1);
     expect(useGameStore.getState().unlockedEnemyIds).toContain("goblin-scout");
     expect(useGameStore.getState().autoBattleEnemyIds).toContain("common-slime");
+  });
+
+  it("uses equipped statistics as the combat maximum", () => {
+    usePlayerStore.getState().addItem("slime-gel-charm");
+    usePlayerStore.getState().equipItem("slime-gel-charm");
+    useCombatStore.getState().startBattle("common-slime");
+
+    const player = usePlayerStore.getState().player;
+    expect(useCombatStore.getState().combat.playerHp.eq(player.stats.hp)).toBe(true);
+    expect(player.stats.hp.gt(100)).toBe(true);
   });
 
   it("blocks a boss until its recommended level is reached", () => {

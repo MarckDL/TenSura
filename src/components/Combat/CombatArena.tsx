@@ -1,11 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { enemies, enemiesById } from "../../data/enemies";
+import { itemsById } from "../../data/items";
 import { skillsById } from "../../data/skills";
 import { useCombatStore } from "../../store/useCombatStore";
 import { useGameStore } from "../../store/useGameStore";
+import { useHuntStore } from "../../store/useHuntStore";
+import { usePersistenceStore } from "../../store/usePersistenceStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
 import { isMagicSkill } from "../../utils/combatEngine";
+import { experienceToNextLevel } from "../../utils/progression";
 
 const barWidth = (current: number, maximum: number) => `${Math.max(0, Math.min(100, (current / Math.max(1, maximum)) * 100))}%`;
 
@@ -18,6 +22,12 @@ export function CombatArena() {
   const setAutoMode = useCombatStore((state) => state.setAutoMode);
   const setAutoPriorityIds = useCombatStore((state) => state.setAutoPriorityIds);
   const resetCombat = useCombatStore((state) => state.resetCombat);
+  const hunt = useHuntStore((state) => state.hunt);
+  const startAutoHunt = useHuntStore((state) => state.startAutoHunt);
+  const resetAutoHunt = useHuntStore((state) => state.resetAutoHunt);
+  const offline = usePersistenceStore((state) => state.offline);
+  const lastOfflineSummary = usePersistenceStore((state) => state.lastOfflineSummary);
+  const setOfflineHunt = usePersistenceStore((state) => state.setOfflineHunt);
   const unlockedEnemyIds = useGameStore((state) => state.unlockedEnemyIds);
   const defeatedEnemyIds = useGameStore((state) => state.defeatedEnemyIds);
   const autoBattleEnemyIds = useGameStore((state) => state.autoBattleEnemyIds);
@@ -25,6 +35,16 @@ export function CombatArena() {
   const enemy = combat.enemyId ? enemiesById[combat.enemyId] : null;
   const commonEnemies = enemies.filter((candidate) => candidate.kind === "common");
   const storyEnemies = enemies.filter((candidate) => candidate.kind === "boss");
+  const [huntEnemyId, setHuntEnemyId] = useState("");
+  const autoHuntEnemies = commonEnemies.filter((candidate) => autoBattleEnemyIds.includes(candidate.id));
+  const selectedHuntEnemyId = huntEnemyId || autoHuntEnemies[0]?.id || "";
+  const selectedHuntEnemy = selectedHuntEnemyId ? enemiesById[selectedHuntEnemyId] : null;
+  const xpPerHunt = selectedHuntEnemy?.rewards.experience ?? 0;
+  const xpNeeded = experienceToNextLevel(player.level).minus(player.experience);
+  const estimatedRuns = xpPerHunt > 0 ? Math.max(1, Math.ceil(xpNeeded.div(xpPerHunt).toNumber())) : 0;
+  const offlineEnemy = offline.enemyId ? enemiesById[offline.enemyId] : null;
+  const offlineElapsedSeconds = offline.lastProcessedAt ? Math.max(0, Math.floor((Date.now() - offline.lastProcessedAt) / 1000)) : 0;
+  const offlineRuns = Math.min(480, Math.floor(offlineElapsedSeconds / 60));
 
   useEffect(() => {
     if (combat.status === "enemy-turn") {
@@ -56,7 +76,34 @@ export function CombatArena() {
             </button>;
           })}
         </div>
-        <h3 className="mt-8 text-sm font-semibold uppercase tracking-[0.18em] text-rose-300">Jefes de historia</h3>
+        <div className="mt-6 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-200">Caceria automatica</h3>
+              <p className="mt-1 text-xs text-slate-400">Repite enemigos comunes ya derrotados. XP estimada para nivel {player.level + 1}: {estimatedRuns || "-"} victorias.</p>
+            </div>
+            {autoHuntEnemies.length > 0 && <select value={selectedHuntEnemyId} onChange={(event) => setHuntEnemyId(event.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="" disabled>Selecciona enemigo</option>{autoHuntEnemies.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.rewards.experience} XP</option>)}</select>}
+          </div>
+          {autoHuntEnemies.length > 0 ? <>
+            <div className="mt-3 flex flex-wrap gap-2">{[1, 10, 25, 100].map((runs) => <button key={runs} type="button" onClick={() => startAutoHunt(selectedHuntEnemyId, runs)} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300">{runs} combate{runs === 1 ? "" : "s"}</button>)}</div>
+            {hunt.enemyId && <div className="mt-4 rounded-lg bg-slate-950/60 p-3 text-sm text-slate-200"><p className="font-semibold text-amber-100">Resultado: {hunt.successfulRuns}/{hunt.requestedRuns} victorias · {hunt.status}</p>{hunt.totalRewards && <p className="mt-1">+{hunt.totalRewards.experience} XP · +{hunt.totalRewards.souls} almas · {hunt.totalRewards.materials.length} materiales · {hunt.totalRewards.itemIds?.length ?? 0} objetos</p>}{hunt.stopReason && <p className="mt-1 text-rose-200">{hunt.stopReason}</p>}<button type="button" onClick={resetAutoHunt} className="mt-2 text-xs text-slate-400 underline">Limpiar resultado</button></div>}
+          </> : <p className="mt-3 text-sm text-slate-400">Derrota manualmente una caceria comun para desbloquear su automatizacion.</p>}
+         </div>
+         {autoHuntEnemies.length > 0 && <div className="mt-4 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-4">
+           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+             <div>
+               <p className="font-semibold text-cyan-100">Cacería offline</p>
+               <p className="mt-1 text-xs text-slate-400">60 combates por hora · máximo 8 horas · se procesa al volver o cargar.</p>
+             </div>
+             <label className="flex items-center gap-2 text-sm text-cyan-100">
+               <input type="checkbox" checked={offline.enabled && offline.enemyId === selectedHuntEnemyId} onChange={(event) => setOfflineHunt(selectedHuntEnemyId, event.target.checked)} />
+               Activar para {selectedHuntEnemy?.name ?? "este enemigo"}
+             </label>
+           </div>
+           {offline.enabled && offlineEnemy && <p className="mt-2 text-xs text-cyan-200">Activa contra {offlineEnemy.name}: {offlineRuns} combates acumulados desde el último procesamiento.</p>}
+           {lastOfflineSummary && <p className="mt-2 text-xs text-emerald-200">Última ausencia: {lastOfflineSummary.successfulRuns} victorias · +{lastOfflineSummary.rewards.experience} XP · {lastOfflineSummary.levelsGained} niveles.{lastOfflineSummary.stoppedReason ? ` Detenida: ${lastOfflineSummary.stoppedReason}` : ""}</p>}
+         </div>}
+         <h3 className="mt-8 text-sm font-semibold uppercase tracking-[0.18em] text-rose-300">Jefes de historia</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           {storyEnemies.map((candidate) => {
             const unlocked = unlockedEnemyIds.includes(candidate.id);
@@ -128,7 +175,7 @@ export function CombatArena() {
 
       {autoBattleEnemyIds.includes(enemy.id) && <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4"><p className="text-sm font-bold text-amber-100">Prioridad de auto-battle</p><div className="mt-2 flex flex-wrap gap-2">{combat.activeSkillIds.map((skillId, index) => <button key={skillId} type="button" onClick={() => setAutoPriorityIds([skillId, ...combat.autoPriorityIds.filter((id) => id !== skillId)])} className={`rounded-lg px-3 py-2 text-xs ${index === 0 && combat.autoPriorityIds[0] === skillId ? "bg-amber-400 text-slate-950" : "border border-slate-600 text-slate-300"}`}>{index + 1}. {skillsById[skillId].name}</button>)}</div><p className="mt-2 text-xs text-slate-400">Si una prioridad no es válida por MP o cooldown, se intenta la siguiente y luego el ataque básico.</p></div>}
 
-      {terminal && <div className={`rounded-xl border p-5 ${combat.status === "victory" ? "border-emerald-400/40 bg-emerald-400/10" : "border-rose-400/40 bg-rose-400/10"}`}><h3 className="text-2xl font-black text-white">{combat.status === "victory" ? "Victoria" : combat.status === "escaped" ? "Combate abandonado" : "Derrota"}</h3>{combat.rewards && <p className="mt-2 text-sm text-slate-200">Recompensas: {combat.rewards.souls} almas, {combat.rewards.experience} experiencia y {combat.rewards.materials.join(", ")}.</p>}{combat.status === "defeat" && <p className="mt-2 text-sm text-rose-200">Penalización aplicada al intento: 10% sobre recompensas numéricas.</p>}<button type="button" onClick={resetCombat} className="mt-4 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white">Volver a selección</button></div>}
+      {terminal && <div className={`rounded-xl border p-5 ${combat.status === "victory" ? "border-emerald-400/40 bg-emerald-400/10" : "border-rose-400/40 bg-rose-400/10"}`}><h3 className="text-2xl font-black text-white">{combat.status === "victory" ? "Victoria" : combat.status === "escaped" ? "Combate abandonado" : "Derrota"}</h3>{combat.rewards && <div className="mt-2 space-y-1 text-sm text-slate-200"><p>Recompensas: {combat.rewards.souls} almas, {combat.rewards.experience} experiencia y {combat.rewards.materials.join(", ") || "sin materiales"}.</p>{combat.rewards.itemIds && combat.rewards.itemIds.length > 0 && <p className="text-cyan-200">Objetos obtenidos: {combat.rewards.itemIds.map((itemId) => itemsById[itemId]?.name ?? itemId).join(", ")}.</p>}</div>}{combat.status === "defeat" && <p className="mt-2 text-sm text-rose-200">Penalización aplicada al intento: 10% sobre recompensas numéricas.</p>}<button type="button" onClick={resetCombat} className="mt-4 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white">Volver a selección</button></div>}
 
       <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"><h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">Registro de combate</h3><div className="mt-3 max-h-48 space-y-2 overflow-auto text-sm text-slate-300">{combat.log.slice().reverse().map((entry, index) => <p key={`${entry}-${index}`}>› {entry}</p>)}</div></div>
     </section>
