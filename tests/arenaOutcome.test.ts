@@ -3,6 +3,7 @@ import { devourCorpse, resolveStage } from "../src/arena/outcome";
 import { createActor, createArena } from "../src/arena/sim";
 import { createEnemyActor } from "../src/data/arenaEnemies";
 import { stages } from "../src/data/stages";
+import { useCityStore } from "../src/store/useCityStore";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import type { ArenaActor, ArenaState } from "../src/arena/types";
@@ -19,6 +20,7 @@ const arena = (actors: ArenaActor[], patch: Partial<ArenaState> = {}): ArenaStat
 
 beforeEach(() => {
   usePlayerStore.getState().resetPlayer();
+  useCityStore.getState().resetCity();
   useGameStore.getState().resetProgress();
 });
 
@@ -33,12 +35,19 @@ describe("stage outcome", () => {
     expect(useGameStore.getState().clearedStageIds).toEqual(["jura-cave"]);
   });
 
+  it("a won stage adds magicules equal to twice each killed enemy's recommended level", () => {
+    const state = arena([player(), deadEnemy("common-slime", "a"), deadEnemy("common-slime", "b"), deadEnemy("giant-bat", "c")], { status: "won" });
+    resolveStage(state, cave);
+    expect(useCityStore.getState().magicules).toBe(1 * 2 + 1 * 2 + 2 * 2);
+  });
+
   it("a lost stage grants nothing and records nothing", () => {
     const soulsBefore = usePlayerStore.getState().player.souls.toNumber();
     const state = arena([player({ hp: 0 }), deadEnemy("common-slime", "a")], { status: "lost" });
     expect(resolveStage(state, cave).rewards).toBeNull();
     expect(usePlayerStore.getState().player.souls.toNumber()).toBe(soulsBefore);
     expect(useGameStore.getState().clearedStageIds).toEqual([]);
+    expect(useCityStore.getState().magicules).toBe(0);
   });
 });
 
