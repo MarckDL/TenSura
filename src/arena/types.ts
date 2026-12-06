@@ -1,4 +1,4 @@
-import type { CombatElement } from "../types/game";
+import type { CombatElement, StatKey } from "../types/game";
 
 export type ArenaInput = {
   left: boolean;
@@ -15,6 +15,8 @@ export type ActorStats = { hp: number; mp: number; str: number; mag: number; def
 export type ActorSide = "player" | "enemy" | "ally";
 
 export type ActorState = "idle" | "run" | "attack" | "dodge" | "hurt" | "dead";
+
+export type Buff = { stat: StatKey; multiplier: number; remainingMs: number };
 
 export type ArenaActor = {
   id: string;
@@ -35,6 +37,8 @@ export type ArenaActor = {
   invulnMs: number;
   cooldownsMs: Record<string, number>;
   resistances: Partial<Record<CombatElement, number>>;
+  buffs: Buff[];
+  flags: Record<string, boolean>;
 };
 
 export type Projectile = {
@@ -51,7 +55,7 @@ export type Projectile = {
 export type Corpse = { id: string; defId: string; x: number };
 
 export type ArenaEvent = {
-  type: "hit" | "kill" | "cast" | "corpse";
+  type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon";
   actorId: string;
   targetId?: string;
   amount?: number;

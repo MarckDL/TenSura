@@ -14,3 +14,9 @@ export const MAX_DT_MS = 100; // evita atravesar enemigos tras un tirón de CPU
 export const MAX_STAT = 1e9;
 
 export const moveSpeed = (spd: number): number => 160 + Math.min(spd, 100) * 1.5;
+
+// Aliados (compañeros): comportamiento fijo, sin definición por aliado.
+export const ALLY_AGGRO_RANGE = 600;
+export const ALLY_ATTACK_RANGE = 55;
+export const ALLY_ATTACK_COOLDOWN_MS = 900;
+export const ALLY_FOLLOW_DISTANCE = 150;

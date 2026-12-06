@@ -72,6 +72,8 @@ export const createActor = (init: ActorInit): ArenaActor => ({
   invulnMs: 0,
   cooldownsMs: {},
   resistances: {},
+  buffs: [],
+  flags: {},
   ...init,
 });
 
@@ -92,7 +94,12 @@ const cloneActor = (actor: ArenaActor): ArenaActor => ({
   ...actor,
   cooldownsMs: { ...actor.cooldownsMs },
   resistances: { ...actor.resistances },
+  buffs: actor.buffs.map((buff) => ({ ...buff })),
+  flags: { ...actor.flags },
 });
+
+export const effectiveStats = (actor: ArenaActor): ActorStats =>
+  actor.buffs.reduce((stats, buff) => ({ ...stats, [buff.stat]: stats[buff.stat] * buff.multiplier }), actor.stats);
 
 const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number): void => {
   const grounded = actor.y >= state.floorY;
@@ -138,7 +145,7 @@ const resolveMelee = (attacker: ArenaActor, actors: ArenaActor[], events: ArenaE
     const ahead = (target.x - attacker.x) * attacker.facing;
     if (ahead < 0 || ahead > ATTACK_RANGE || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
 
-    const amount = damageBetween(attacker.stats, target.stats, 0, "physical", target.resistances.physical);
+    const amount = damageBetween(effectiveStats(attacker), effectiveStats(target), 0, "physical", target.resistances.physical);
     target.hp = Math.max(0, target.hp - amount);
     events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount });
 
@@ -176,6 +183,9 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
     for (const key of Object.keys(actor.cooldownsMs)) {
       actor.cooldownsMs[key] = Math.max(0, actor.cooldownsMs[key] - dt);
     }
+    actor.buffs = actor.buffs
+      .map((buff) => ({ ...buff, remainingMs: buff.remainingMs - dt }))
+      .filter((buff) => buff.remainingMs > 0);
     if (actor.hp <= 0) actor.state = "dead";
     if (actor.state === "attack" && actor.stateMs >= ATTACK_MS) actor.state = "idle";
     if (actor.state === "dodge" && actor.stateMs >= DODGE_MS) {
