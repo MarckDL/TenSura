@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { devourCorpse, resolveStage } from "../src/arena/outcome";
+import { canDevour, devourCorpse, resolveStage } from "../src/arena/outcome";
 import { createActor, createArena } from "../src/arena/sim";
 import { createEnemyActor } from "../src/data/arenaEnemies";
 import { stages } from "../src/data/stages";
@@ -73,5 +73,12 @@ describe("devour", () => {
     const next = devourCorpse(withCorpse(100 + 91), "player", true);
     expect(next.corpses).toHaveLength(1);
     expect(next.actors[0].hp).toBe(50);
+  });
+
+  it.each(["predator", "gluttony", "beelzebuth"])("%s allows devouring, a plain skill does not", (skillId) => {
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: [skillId] } }));
+    expect(canDevour()).toBe(true);
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["fighter"] } }));
+    expect(canDevour()).toBe(false);
   });
 });

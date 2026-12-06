@@ -43,7 +43,7 @@ export function CityScreen() {
   if (stageId) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-6">
-        <button type="button" onClick={() => setStageId(null)} className="mb-3 rounded-lg bg-slate-800 px-3 py-1 text-sm text-slate-200">Volver a Tempest</button>
+        <button type="button" onClick={() => { setStageId(null); setMessage("Huiste del combate: no ganaste recompensas."); }} className="mb-3 rounded-lg bg-slate-800 px-3 py-1 text-sm text-slate-200">Volver a Tempest</button>
         <ArenaCanvas stageId={stageId} onFinish={finish} />
       </div>
     );

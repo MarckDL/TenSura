@@ -52,6 +52,15 @@ describe("city screen", () => {
     expect(screen.getByText(/Derrota/)).toBeInTheDocument();
   });
 
+  it("leaving a fight midway says you fled and grants nothing", () => {
+    render(<CityScreen />);
+    fireEvent.click(screen.getByRole("button", { name: /Cueva de Jura/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Volver a Tempest/ }));
+    expect(screen.queryByTestId("arena")).not.toBeInTheDocument();
+    expect(screen.getByText(/Huiste/)).toBeInTheDocument();
+    expect(useGameStore.getState().clearedStageIds).toEqual([]);
+  });
+
   it("building needs resources: the button builds when affordable", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, souls: decimal(500), materials: { "Gel de Slime": decimal(5) } } }));
     render(<CityScreen />);

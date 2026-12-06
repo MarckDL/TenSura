@@ -44,7 +44,7 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
 
 export const canDevour = (): boolean => {
   const { skillIds } = usePlayerStore.getState().player;
-  return skillIds.includes("predator") || skillIds.includes("gluttony");
+  return skillIds.includes("predator") || skillIds.includes("gluttony") || skillIds.includes("beelzebuth");
 };
 
 // Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura el 10 %.
