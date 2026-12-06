@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import { applyBossPhases, decideAlly, decideEnemy, stepWithAi } from "../src/arena/ai";
+import { ARENA_ENEMY_POWER_SCALE } from "../src/arena/constants";
 import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemiesById } from "../src/data/enemies";
 import { toActorStats } from "../src/arena/sim";
@@ -64,7 +65,7 @@ describe("enemy and ally AI", () => {
       const boss = createEnemyActor("leader-wolf", "boss", 150);
       boss.state = "attack";
       boss.stateMs = 70;
-      let state = arena([hero(), boss]);
+      let state = arena([hero({ stats: { ...heroStats, def: 10 } }), boss]);
       if (debuffed) state = { ...state, actors: state.actors.map((a) => (a.id === "p" ? { ...a, buffs: [{ stat: "def" as const, multiplier: 0.8, remainingMs: 4000 }] } : a)) };
       return 500 - find(stepArena(state, {}, 100), "p").hp;
     };
@@ -84,9 +85,10 @@ describe("enemy and ally AI", () => {
     expect(healthy.actors.filter((actor) => actor.defId === "forest-wolf")).toHaveLength(0);
   });
 
-  it("createEnemyActor takes its stats from enemies.ts", () => {
+  it("createEnemyActor takes its stats from enemies.ts, with str and mag scaled for real time", () => {
     const boss = createEnemyActor("leader-wolf", "b", 0);
-    expect(boss.stats).toEqual(toActorStats(enemiesById["leader-wolf"].baseStats));
+    const base = toActorStats(enemiesById["leader-wolf"].baseStats);
+    expect(boss.stats).toEqual({ ...base, str: base.str * ARENA_ENEMY_POWER_SCALE, mag: base.mag * ARENA_ENEMY_POWER_SCALE });
     expect(boss.hp).toBe(600);
   });
 

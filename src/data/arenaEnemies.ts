@@ -1,4 +1,5 @@
 import { enemiesById } from "./enemies";
+import { ARENA_ENEMY_POWER_SCALE } from "../arena/constants";
 import { createActor, toActorStats } from "../arena/sim";
 import type { ArenaActor } from "../arena/types";
 
@@ -25,5 +26,7 @@ export const createEnemyActor = (enemyId: string, id: string, x: number): ArenaA
   const enemy = enemiesById[enemyId];
   const resistances = { ...enemy.resistances };
   for (const element of enemy.immunities) resistances[element] = 1;
-  return createActor({ id, side: "enemy", defId: enemyId, stats: toActorStats(enemy.baseStats), x, resistances });
+  const base = toActorStats(enemy.baseStats);
+  const stats = { ...base, str: base.str * ARENA_ENEMY_POWER_SCALE, mag: base.mag * ARENA_ENEMY_POWER_SCALE };
+  return createActor({ id, side: "enemy", defId: enemyId, stats, x, resistances });
 };

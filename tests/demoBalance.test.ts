@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildPlayerActor } from "../src/arena/fromPlayer";
+import { createStageRun, stepStage } from "../src/arena/stage";
+import { stages } from "../src/data/stages";
+import { usePlayerStore } from "../src/store/usePlayerStore";
+import type { ArenaInput } from "../src/arena/types";
+
+// Un bot simple (se acerca, mira al objetivo y ataca; no esquiva ni usa habilidades) como regla mínima:
+// si él puede completar la etapa a ese nivel, una persona con esquiva y habilidades también.
+const none: ArenaInput = { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false };
+
+const bot = (run: ReturnType<typeof createStageRun>): ArenaInput => {
+  const me = run.arena.actors.find((actor) => actor.side === "player")!;
+  const foes = run.arena.actors.filter((actor) => actor.side === "enemy" && actor.hp > 0);
+  if (foes.length === 0) return none;
+  const target = foes.reduce((best, foe) => (Math.abs(foe.x - me.x) < Math.abs(best.x - me.x) ? foe : best));
+  const dx = target.x - me.x;
+  return { ...none, left: dx < -8, right: dx > 8, attack: Math.abs(dx) <= 60 };
+};
+
+const playStage = (stageId: string, experience: number) => {
+  usePlayerStore.getState().resetPlayer();
+  if (experience > 0) usePlayerStore.getState().grantCombatRewards({ souls: 0, experience, materials: [], skillIds: [] });
+  const stage = stages.find((candidate) => candidate.id === stageId)!;
+  let run = createStageRun(stage, buildPlayerActor(usePlayerStore.getState().player));
+  for (let ms = 0; run.arena.status === "running" && ms < 180_000; ms += 1000 / 60) run = stepStage(run, bot(run), 1000 / 60);
+  return { status: run.arena.status, level: usePlayerStore.getState().player.level };
+};
+
+describe("demo balance (bot playthrough)", () => {
+  beforeEach(() => usePlayerStore.getState().resetPlayer());
+
+  it("a fresh level 1 character can clear the cave", () => {
+    expect(playStage("jura-cave", 0)).toEqual({ status: "won", level: 1 });
+  });
+
+  it("the forest is clearable at level 3", () => {
+    expect(playStage("jura-forest", 700)).toEqual({ status: "won", level: 3 });
+  });
+
+  it("the leader wolf is too strong at level 3 but beatable at level 6", () => {
+    expect(playStage("jura-wolf-lair", 700)).toEqual({ status: "lost", level: 3 });
+    expect(playStage("jura-wolf-lair", 6000)).toEqual({ status: "won", level: 6 });
+  });
+});

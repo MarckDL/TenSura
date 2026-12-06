@@ -1,6 +1,6 @@
 import type { QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
-import { allyDefsById } from "../data/allies";
+import { allyDefsById, type AllyDef } from "../data/allies";
 import { buildingsById } from "../data/buildings";
 import { stages } from "../data/stages";
 import { enemiesById } from "../data/enemies";
@@ -54,7 +54,7 @@ export type PersistedCityState = {
 
 export type PersistedAlly = {
   id: string;
-  defId: string;
+  defId: AllyDef["id"];
   name: string;
   level: number;
   role: "idle" | "companion" | "worker";
@@ -280,7 +280,7 @@ const validateAllies = (raw: unknown): PersistedAllyState | null => {
     if (typeof id !== "string" || typeof defId !== "string" || !allyDefsById[defId as keyof typeof allyDefsById]
       || typeof name !== "string" || !name.trim() || !Number.isInteger(level) || (level as number) < 1
       || !allyRoles.includes(role as (typeof allyRoles)[number]) || !validBuilding) return null;
-    allies.push({ id, defId, name, level: level as number, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
+    allies.push({ id, defId: defId as AllyDef["id"], name, level: level as number, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
   }
   return { allies };
 };

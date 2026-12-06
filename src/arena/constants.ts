@@ -29,3 +29,6 @@ export const SUMMON_STAT_FACTOR = 0.5;
 export const MAX_RESISTANCE = 0.9; // igual que el tope del combate por turnos
 export const DEVOUR_RANGE = 90; // px
 export const DEVOUR_HEAL_FRACTION = 0.1;
+
+
+export const ARENA_ENEMY_POWER_SCALE = 0.4; // los stats de enemies.ts nacieron para turnos; en tiempo real el daño de str/mag se reduce

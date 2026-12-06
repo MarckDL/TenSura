@@ -6,6 +6,7 @@ import { itemsById } from "../../data/items";
 import type { StatKey } from "../../types/game";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { useHuntStore } from "../../store/useHuntStore";
+import { useCityStore } from "../../store/useCityStore";
 import { usePersistenceStore } from "../../store/usePersistenceStore";
 import { formatDecimal } from "../../utils/decimal";
 import { experienceToNextLevel, statsForLevel } from "../../utils/progression";
@@ -50,7 +51,13 @@ const slotLabels = {
   accessory: "Accesorio",
 } as const;
 
+function LockedHint({ text }: { text: string }) {
+  return <p className="mt-6 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-400">{text}</p>;
+}
+
 export function PlayerDemo() {
+  const craftingUnlocked = useCityStore((state) => state.isUnlocked("crafting"));
+  const skillLabUnlocked = useCityStore((state) => state.isUnlocked("skill-lab"));
   const playerState = usePlayerStore((state) => state.player);
   const player = useMemo(() => ({
     ...playerState,
@@ -250,14 +257,14 @@ export function PlayerDemo() {
           </div>
 
           <EvolutionPanel />
-          <CraftingPanel />
+          {craftingUnlocked ? <CraftingPanel /> : <LockedHint text="Construye la Forja en Tempest para fabricar equipo." />}
           <ShopPanel />
           <MaterialExchangePanel />
           <SkillLoadoutPanel />
           <InventoryPanel />
           <SkillCodexPanel />
           <SkillTestBenchPanel />
-          <SkillLabPanel />
+          {skillLabUnlocked ? <SkillLabPanel /> : <LockedHint text="Construye el Taller de Habilidades en Tempest para fusionar habilidades." />}
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-violet-400/20 bg-violet-400/10 p-4">
