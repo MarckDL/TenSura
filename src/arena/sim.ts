@@ -161,7 +161,7 @@ const resolveMelee = (attacker: ArenaActor, actors: ArenaActor[], events: ArenaE
 };
 
 export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>, rawDt: number): ArenaState => {
-  if (state.status !== "running") return state;
+  if (state.status !== "running") return { ...state, events: [] };
 
   const dt = Math.min(Math.max(rawDt, 0), MAX_DT_MS);
   const actors = state.actors.map(cloneActor);

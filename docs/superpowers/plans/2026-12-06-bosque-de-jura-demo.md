@@ -177,7 +177,7 @@ tests/arena*.test.ts, city.test.ts, allies.test.ts ...
   - `spawnWave(state: ArenaState, stage: StageDef, waveIndex: number): ArenaState`
 - Consumes: `arenaEnemyDefs`, `enemies`.
 
-- [ ] **Step 1: Tests que fallan:** `every wave enemyId exists in enemies.ts and arenaEnemyDefs`; `requiresStageId chain has no cycles`; `spawnWave places count actors on the enemy side inside stage width`; `next wave spawns only when previous is cleared` (usa `stepArena`).
+- [ ] **Step 1: Tests que fallan:** `every wave enemyId exists in enemies.ts and arenaEnemyDefs`; `requiresStageId chain has no cycles`; `spawnWave places count actors on the enemy side inside stage width`; `next wave spawns only when previous is cleared` (usa `stepWithAi`; ojo: `stepArena` marca `won` al morir el último enemigo, así que las oleadas se encadenan antes de ese cambio de estado). Además `spawnWave` coloca a los actores en `y: state.floorY`.
 - [ ] **Step 2:** Ejecutar `pnpm vitest run tests/stages.test.ts`. Esperado: FAIL.
 - [ ] **Step 3:** Implementar datos y `spawnWave` (posiciones repartidas a la derecha del jugador).
 - [ ] **Step 4:** Ejecutar la prueba. Esperado: PASS.
@@ -194,7 +194,7 @@ tests/arena*.test.ts, city.test.ts, allies.test.ts ...
   - `class ArenaRunner { constructor(initial: ArenaState, stage: StageDef); tick(frameMs: number, inputs: Record<string, ArenaInput>): ArenaState; readonly state: ArenaState }` (acumulador a pasos de 1000/60 ms)
   - `readKeyboard(keys): ArenaInput` (A/D o flechas mover, W/Espacio saltar, J atacar, K esquivar, 1–4 habilidades, L devorar)
   - `<ArenaCanvas stageId: string; onFinish: (result: "won" | "lost", state: ArenaState) => void />`
-- Consumes: `stepArena`, `spawnWave`, `stages`.
+- Consumes: **`stepWithAi`** (no `stepArena`: solo `stepWithAi` mueve a enemigos y aliados y aplica las fases del jefe), `spawnWave`, `stages`. El test del runner debe comprobar que un enemigo se mueve y que el Líder Lobo aúlla.
 
 - [ ] **Step 1: Test que falla:** `ArenaRunner advances N fixed steps for a given frameMs` (por ejemplo 50 ms avanza 3 pasos de 16,67 ms y guarda el resto) y `calls onFinish once when status leaves running`.
 - [ ] **Step 2:** Ejecutar `pnpm vitest run tests/arenaRunner.test.ts`. Esperado: FAIL.

@@ -98,4 +98,14 @@ describe("enemy and ally AI", () => {
     const closeEnemy = createEnemyActor("common-slime", "e2", 140);
     expect(decideAlly(ally, arena([hero({ x: 90 }), ally, closeEnemy])).attack).toBe(true);
   });
+
+  it("no summon or howl events are added once the fight is over", () => {
+    const boss = createEnemyActor("leader-wolf", "boss", 150);
+    boss.hp = boss.maxHp / 2;
+    const dying = hero({ hp: 0 });
+    const next = stepWithAi(arena([dying, boss]), none, 16);
+    expect(next.status).toBe("lost");
+    expect(next.actors.filter((actor) => actor.defId === "forest-wolf")).toHaveLength(0);
+    expect(next.events.some((event) => event.type === "summon" || event.type === "howl")).toBe(false);
+  });
 });

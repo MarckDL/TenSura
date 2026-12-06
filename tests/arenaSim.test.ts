@@ -43,6 +43,24 @@ describe("arena simulation core", () => {
     expect(long.timeMs).toBe(MAX_DT_MS);
   });
 
+  it("one attack hits exactly once even across repeated 5000ms frames", () => {
+    let next = stepArena(arena([player(), enemy("e", { x: 150 })]), { p: press({ attack: true }) }, 100);
+    let hits = next.events.filter((event) => event.type === "hit").length;
+    for (let i = 0; i < 6; i += 1) {
+      next = stepArena(next, {}, 5000);
+      hits += next.events.filter((event) => event.type === "hit").length;
+    }
+    expect(hits).toBe(1);
+  });
+
+  it("a finished arena does not replay events", () => {
+    let state = stepArena(arena([player(), enemy("e", { x: 150, hp: 1 })]), { p: press({ attack: true }) }, 100);
+    state = stepArena(state, {}, 100);
+    expect(state.status).toBe("won");
+    expect(state.events.length).toBeGreaterThan(0);
+    expect(stepArena(state, {}, 100).events).toEqual([]);
+  });
+
   it("dodge starts a dodge with 220ms of invulnerability", () => {
     const next = stepArena(arena([player()]), { p: press({ dodge: true }) }, 16);
     expect(find(next, "p").state).toBe("dodge");

@@ -99,5 +99,6 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
     const cooldown = actor.side === "ally" ? ALLY_ATTACK_COOLDOWN_MS : (arenaEnemyDefs[actor.defId]?.attackCooldownMs ?? 1000);
     return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: cooldown } };
   });
-  return applyBossPhases(stepArena({ ...state, actors }, inputs, dt));
+  const next = stepArena({ ...state, actors }, inputs, dt);
+  return next.status === "running" ? applyBossPhases(next) : next;
 };
