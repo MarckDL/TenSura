@@ -17,6 +17,11 @@ import {
   JUMP_VELOCITY,
   MAX_DT_MS,
   MAX_STAT,
+  MP_REGEN_PCT_PER_SEC,
+  PROJECTILE_HIT_X,
+  PROJECTILE_SPEED,
+  PROJECTILE_TTL_MS,
+  SUMMON_STAT_FACTOR,
   moveSpeed,
 } from "./constants";
 import type {
@@ -26,6 +31,7 @@ import type {
   ArenaInput,
   ArenaState,
   Corpse,
+  Projectile,
 } from "./types";
 
 const NO_INPUT: ArenaInput = {
@@ -74,6 +80,8 @@ export const createActor = (init: ActorInit): ArenaActor => ({
   resistances: {},
   buffs: [],
   flags: {},
+  skills: [],
+  regenPctPerSec: 0,
   ...init,
 });
 
@@ -101,7 +109,7 @@ const cloneActor = (actor: ArenaActor): ArenaActor => ({
 export const effectiveStats = (actor: ArenaActor): ActorStats =>
   actor.buffs.reduce((stats, buff) => ({ ...stats, [buff.stat]: stats[buff.stat] * buff.multiplier }), actor.stats);
 
-const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number): void => {
+const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number, ctx: StepContext): void => {
   const grounded = actor.y >= state.floorY;
 
   if (actor.state === "attack") {
@@ -117,6 +125,8 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
       actor.invulnMs = DODGE_INVULN_MS;
       actor.vx = actor.facing * DODGE_SPEED;
       actor.cooldownsMs.dodge = DODGE_COOLDOWN_MS;
+    } else if (input.skillSlot !== null && tryCast(actor, input.skillSlot, ctx)) {
+      actor.state = dir !== 0 ? "run" : "idle";
     } else if (input.attack) {
       actor.state = "attack";
       actor.stateMs = 0;
@@ -139,25 +149,94 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
 
 const opposing = (a: ArenaActor, b: ArenaActor): boolean => (a.side === "enemy") !== (b.side === "enemy");
 
-const resolveMelee = (attacker: ArenaActor, actors: ArenaActor[], events: ArenaEvent[], corpses: Corpse[]): void => {
-  for (const target of actors) {
-    if (!opposing(attacker, target) || isDead(target) || target.invulnMs > 0) continue;
-    const ahead = (target.x - attacker.x) * attacker.facing;
-    if (ahead < 0 || ahead > ATTACK_RANGE || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
+const canHit = (attacker: ArenaActor, target: ArenaActor): boolean =>
+  opposing(attacker, target) && !isDead(target) && target.invulnMs <= 0;
 
-    const amount = damageBetween(effectiveStats(attacker), effectiveStats(target), 0, "physical", target.resistances.physical);
-    target.hp = Math.max(0, target.hp - amount);
-    events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount });
+type StepContext = {
+  actors: ArenaActor[];
+  projectiles: Projectile[];
+  events: ArenaEvent[];
+  corpses: Corpse[];
+  spawned: ArenaActor[];
+  timeMs: number;
+};
 
-    if (target.hp <= 0) {
-      target.state = "dead";
-      events.push({ type: "kill", actorId: attacker.id, targetId: target.id });
-      if (target.side === "enemy") {
-        corpses.push({ id: `corpse-${target.id}`, defId: target.defId, x: target.x });
-        events.push({ type: "corpse", actorId: target.id });
-      }
+// Camino único de daño: golpes, proyectiles y áreas generan los mismos eventos de impacto y muerte.
+const dealDamage = (
+  attacker: ArenaActor,
+  target: ArenaActor,
+  power: number,
+  element: CombatElement,
+  ctx: StepContext,
+): void => {
+  const amount = damageBetween(effectiveStats(attacker), effectiveStats(target), power, element, target.resistances[element]);
+  target.hp = Math.max(0, target.hp - amount);
+  ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount });
+
+  if (target.hp <= 0) {
+    target.state = "dead";
+    ctx.events.push({ type: "kill", actorId: attacker.id, targetId: target.id });
+    if (target.side === "enemy") {
+      ctx.corpses.push({ id: `corpse-${target.id}`, defId: target.defId, x: target.x });
+      ctx.events.push({ type: "corpse", actorId: target.id });
     }
   }
+};
+
+const resolveMelee = (attacker: ArenaActor, ctx: StepContext): void => {
+  for (const target of ctx.actors) {
+    if (!canHit(attacker, target)) continue;
+    const ahead = (target.x - attacker.x) * attacker.facing;
+    if (ahead < 0 || ahead > ATTACK_RANGE || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
+    dealDamage(attacker, target, 0, "physical", ctx);
+  }
+};
+
+const scaleStats = (stats: ActorStats, factor: number): ActorStats => ({
+  hp: stats.hp * factor, mp: stats.mp * factor, str: stats.str * factor,
+  mag: stats.mag * factor, def: stats.def * factor, spd: stats.spd,
+});
+
+const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => {
+  const spec = actor.skills[slot];
+  if (!spec || actor.mp < spec.mpCost || (actor.cooldownsMs[spec.id] ?? 0) > 0) return false;
+
+  actor.mp -= spec.mpCost;
+  actor.cooldownsMs[spec.id] = spec.cooldownMs;
+  ctx.events.push({ type: "cast", actorId: actor.id, skillId: spec.id });
+
+  if (spec.kind === "projectile") {
+    ctx.projectiles.push({
+      id: `${actor.id}-${spec.id}-${ctx.timeMs}`,
+      ownerId: actor.id,
+      x: actor.x + actor.facing * 20,
+      y: actor.y,
+      vx: actor.facing * PROJECTILE_SPEED,
+      damage: spec.power,
+      element: spec.element,
+      ttlMs: PROJECTILE_TTL_MS,
+    });
+  } else if (spec.kind === "area") {
+    for (const target of ctx.actors) {
+      if (canHit(actor, target) && Math.abs(target.x - actor.x) <= spec.rangePx && Math.abs(target.y - actor.y) <= ATTACK_REACH_Y) {
+        dealDamage(actor, target, spec.power, spec.element, ctx);
+      }
+    }
+  } else if (spec.kind === "heal") {
+    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * spec.power);
+  } else if (spec.kind === "buff" && spec.buffStat) {
+    actor.buffs.push({ stat: spec.buffStat, multiplier: spec.buffMultiplier ?? 1, remainingMs: spec.durationMs ?? 5000 });
+  } else if (spec.kind === "summon") {
+    ctx.spawned.push(createActor({
+      id: `${actor.id}-clone-${ctx.timeMs}`,
+      side: actor.side === "enemy" ? "enemy" : "ally",
+      defId: "clone",
+      stats: scaleStats(actor.stats, SUMMON_STAT_FACTOR),
+      x: actor.x - actor.facing * 40,
+      lifetimeMs: spec.durationMs ?? 10000,
+    }));
+  }
+  return true;
 };
 
 export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>, rawDt: number): ArenaState => {
@@ -165,16 +244,34 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
 
   const dt = Math.min(Math.max(rawDt, 0), MAX_DT_MS);
   const actors = state.actors.map(cloneActor);
-  const events: ArenaEvent[] = [];
-  const corpses = [...state.corpses];
+  const ctx: StepContext = {
+    actors, projectiles: [], events: [], corpses: [...state.corpses], spawned: [], timeMs: state.timeMs,
+  };
 
   for (const actor of actors) {
-    if (!isDead(actor)) act(actor, inputs[actor.id] ?? NO_INPUT, state, dt);
+    if (!isDead(actor)) act(actor, inputs[actor.id] ?? NO_INPUT, state, dt, ctx);
   }
 
   for (const actor of actors) {
     const hits = actor.stateMs < ATTACK_HIT_AT_MS && actor.stateMs + dt >= ATTACK_HIT_AT_MS;
-    if (actor.state === "attack" && !isDead(actor) && hits) resolveMelee(actor, actors, events, corpses);
+    if (actor.state === "attack" && !isDead(actor) && hits) resolveMelee(actor, ctx);
+  }
+
+  const projectiles: Projectile[] = [];
+  for (const projectile of [...state.projectiles, ...ctx.projectiles]) {
+    const owner = actors.find((actor) => actor.id === projectile.ownerId);
+    const to = projectile.x + (projectile.vx * dt) / 1000;
+    const lo = Math.min(projectile.x, to);
+    const hi = Math.max(projectile.x, to);
+    const victim = owner && actors.find((target) =>
+      canHit(owner, target) && lo <= target.x + PROJECTILE_HIT_X && hi >= target.x - PROJECTILE_HIT_X
+      && Math.abs(target.y - projectile.y) <= ATTACK_REACH_Y);
+    if (owner && victim) {
+      dealDamage(owner, victim, projectile.damage, projectile.element, ctx);
+      continue;
+    }
+    const ttlMs = projectile.ttlMs - dt;
+    if (ttlMs > 0 && to >= 0 && to <= state.width) projectiles.push({ ...projectile, x: to, ttlMs });
   }
 
   for (const actor of actors) {
@@ -186,6 +283,14 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
     actor.buffs = actor.buffs
       .map((buff) => ({ ...buff, remainingMs: buff.remainingMs - dt }))
       .filter((buff) => buff.remainingMs > 0);
+    if (!isDead(actor)) {
+      actor.mp = Math.min(actor.maxMp, actor.mp + (actor.maxMp * MP_REGEN_PCT_PER_SEC * dt) / 1000);
+      actor.hp = Math.min(actor.maxHp, actor.hp + (actor.maxHp * actor.regenPctPerSec * dt) / 1000);
+    }
+    if (actor.lifetimeMs !== undefined) {
+      actor.lifetimeMs -= dt;
+      if (actor.lifetimeMs <= 0) actor.hp = 0;
+    }
     if (actor.hp <= 0) actor.state = "dead";
     if (actor.state === "attack" && actor.stateMs >= ATTACK_MS) actor.state = "idle";
     if (actor.state === "dodge" && actor.stateMs >= DODGE_MS) {
@@ -193,6 +298,8 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       actor.vx = 0;
     }
   }
+
+  actors.push(...ctx.spawned);
 
   const players = actors.filter((actor) => actor.side === "player");
   const enemies = actors.filter((actor) => actor.side === "enemy");
@@ -202,5 +309,5 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       ? "won"
       : "running";
 
-  return { ...state, timeMs: state.timeMs + dt, actors, corpses, events, status };
+  return { ...state, timeMs: state.timeMs + dt, actors, projectiles, corpses: ctx.corpses, events: ctx.events, status };
 };

@@ -20,3 +20,10 @@ export const ALLY_AGGRO_RANGE = 600;
 export const ALLY_ATTACK_RANGE = 55;
 export const ALLY_ATTACK_COOLDOWN_MS = 900;
 export const ALLY_FOLLOW_DISTANCE = 150;
+
+export const PROJECTILE_SPEED = 600; // px/s
+export const PROJECTILE_TTL_MS = 1500;
+export const PROJECTILE_HIT_X = 30; // px
+export const MP_REGEN_PCT_PER_SEC = 0.03;
+export const SUMMON_STAT_FACTOR = 0.5;
+export const MAX_RESISTANCE = 0.9; // igual que el tope del combate por turnos

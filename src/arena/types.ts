@@ -16,6 +16,19 @@ export type ActorSide = "player" | "enemy" | "ally";
 
 export type ActorState = "idle" | "run" | "attack" | "dodge" | "hurt" | "dead";
 
+export type ArenaSkillSpec = {
+  id: string;
+  kind: "projectile" | "area" | "heal" | "buff" | "summon";
+  cooldownMs: number;
+  mpCost: number;
+  power: number; // heal: fracción de la vida máxima
+  element: CombatElement;
+  rangePx: number; // area: radio
+  buffStat?: StatKey;
+  buffMultiplier?: number;
+  durationMs?: number; // buff y summon
+};
+
 export type Buff = { stat: StatKey; multiplier: number; remainingMs: number };
 
 export type ArenaActor = {
@@ -39,6 +52,9 @@ export type ArenaActor = {
   resistances: Partial<Record<CombatElement, number>>;
   buffs: Buff[];
   flags: Record<string, boolean>;
+  skills: ArenaSkillSpec[];
+  regenPctPerSec: number;
+  lifetimeMs?: number;
 };
 
 export type Projectile = {
