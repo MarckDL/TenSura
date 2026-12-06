@@ -1,0 +1,72 @@
+import type { CombatElement } from "../types/game";
+
+export type ArenaInput = {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  attack: boolean;
+  dodge: boolean;
+  skillSlot: 0 | 1 | 2 | 3 | null;
+  devour: boolean;
+};
+
+export type ActorStats = { hp: number; mp: number; str: number; mag: number; def: number; spd: number };
+
+export type ActorSide = "player" | "enemy" | "ally";
+
+export type ActorState = "idle" | "run" | "attack" | "dodge" | "hurt" | "dead";
+
+export type ArenaActor = {
+  id: string;
+  side: ActorSide;
+  defId: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  stats: ActorStats;
+  state: ActorState;
+  stateMs: number;
+  invulnMs: number;
+  cooldownsMs: Record<string, number>;
+  resistances: Partial<Record<CombatElement, number>>;
+};
+
+export type Projectile = {
+  id: string;
+  ownerId: string;
+  x: number;
+  y: number;
+  vx: number;
+  damage: number;
+  element: CombatElement;
+  ttlMs: number;
+};
+
+export type Corpse = { id: string; defId: string; x: number };
+
+export type ArenaEvent = {
+  type: "hit" | "kill" | "cast" | "corpse";
+  actorId: string;
+  targetId?: string;
+  amount?: number;
+  skillId?: string;
+};
+
+export type ArenaStatus = "running" | "won" | "lost";
+
+export type ArenaState = {
+  timeMs: number;
+  floorY: number;
+  width: number;
+  actors: ArenaActor[];
+  projectiles: Projectile[];
+  corpses: Corpse[];
+  events: ArenaEvent[];
+  status: ArenaStatus;
+};
