@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enemiesById } from "../src/data/enemies";
+import { useAllyStore } from "../src/store/useAllyStore";
+import { useCityStore } from "../src/store/useCityStore";
 import { useCombatStore } from "../src/store/useCombatStore";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePersistenceStore } from "../src/store/usePersistenceStore";
@@ -146,5 +148,70 @@ describe("Sprint 9 persistencia y progreso offline", () => {
     expect(usePlayerStore.getState().player.souls.toString()).toBe("600");
     expect(usePersistenceStore.getState().offline.lastProcessedAt).toBe(now + 2 * 60 * 60 * 1000);
     vi.restoreAllMocks();
+  });
+});
+
+describe("guardado versión 2: etapas, ciudad y aliados", () => {
+  const resetAll = () => {
+    localStorage.clear();
+    useCombatStore.getState().resetCombat();
+    useGameStore.getState().resetProgress();
+    usePlayerStore.getState().resetPlayer();
+    useQuizStore.getState().resetQuiz();
+    useCityStore.getState().resetCity();
+    useAllyStore.getState().resetAllies();
+  };
+  beforeEach(resetAll);
+
+  const seed = () => {
+    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: 100, materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
+    useGameStore.getState().recordVictory("common-slime", emptyRewards);
+    useGameStore.getState().recordStageClear("jura-cave");
+    useCityStore.setState({ buildingLevels: { "council-hall": 2 }, magicules: 321, lastCollectAt: 1234 });
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, role: "worker", buildingId: "council-hall" }] });
+  };
+
+  it("v2 round-trips through export/import", () => {
+    seed();
+    const payload = usePersistenceStore.getState().exportSave();
+    resetAll();
+    usePersistenceStore.getState().importSave(payload);
+    expect(useGameStore.getState().clearedStageIds).toEqual(["jura-cave"]);
+    expect(useCityStore.getState()).toMatchObject({ buildingLevels: { "council-hall": 2 }, magicules: 321, lastCollectAt: 1234 });
+    expect(useAllyStore.getState().allies).toEqual([{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, role: "worker", buildingId: "council-hall" }]);
+  });
+
+  it("a v1 snapshot loads keeping player, inventory and defeated enemies, with empty city and allies", () => {
+    seed();
+    const v1 = JSON.parse(usePersistenceStore.getState().exportSave());
+    v1.version = 1;
+    delete v1.stages;
+    delete v1.city;
+    delete v1.allies;
+    resetAll();
+    usePersistenceStore.getState().importSave(JSON.stringify(v1));
+
+    expect(usePersistenceStore.getState().status).toBe("loaded");
+    expect(usePlayerStore.getState().player.inventory["slime-gel-charm"]).toBe(1);
+    expect(usePlayerStore.getState().player.souls.toString()).toBe("25");
+    expect(useGameStore.getState().defeatedEnemyIds).toContain("common-slime");
+    expect(useGameStore.getState().clearedStageIds).toEqual([]);
+    expect(useCityStore.getState().buildingLevels).toEqual({});
+    expect(useAllyStore.getState().allies).toEqual([]);
+  });
+
+  it.each([
+    ["a building level that is not an integer", (s: any) => { s.city.buildingLevels["council-hall"] = "x"; }],
+    ["a negative magicule count", (s: any) => { s.city.magicules = -5; }],
+    ["an ally with an unknown definition", (s: any) => { s.allies.allies[0].defId = "nope"; }],
+    ["a missing city section", (s: any) => { delete s.city; }],
+  ])("corrupt data (%s) is rejected without throwing and keeps the current game", (_name, corrupt) => {
+    seed();
+    const snapshot = JSON.parse(usePersistenceStore.getState().exportSave());
+    corrupt(snapshot);
+    useCityStore.setState({ magicules: 7 });
+    usePersistenceStore.getState().importSave(JSON.stringify(snapshot));
+    expect(usePersistenceStore.getState().status).toBe("error");
+    expect(useCityStore.getState().magicules).toBe(7);
   });
 });

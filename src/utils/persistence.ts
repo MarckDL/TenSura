@@ -1,5 +1,8 @@
 import type { QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
+import { allyDefsById } from "../data/allies";
+import { buildingsById } from "../data/buildings";
+import { stages } from "../data/stages";
 import { enemiesById } from "../data/enemies";
 import { evolutionsById } from "../data/evolutions";
 import { itemsById } from "../data/items";
@@ -7,7 +10,7 @@ import { quizQuestions } from "../data/quizQuestions";
 import { skillsById } from "../data/skills";
 import { decimal } from "./decimal";
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_STORAGE_KEY = "tensura-save-v1";
 
 export type OfflineHuntConfig = {
@@ -43,6 +46,23 @@ export type PersistedQuizState = {
   currentResult: QuizResult | null;
 };
 
+export type PersistedCityState = {
+  buildingLevels: Record<string, number>;
+  magicules: number;
+  lastCollectAt: number;
+};
+
+export type PersistedAlly = {
+  id: string;
+  defId: string;
+  name: string;
+  level: number;
+  role: "idle" | "companion" | "worker";
+  buildingId: string | null;
+};
+
+export type PersistedAllyState = { allies: PersistedAlly[] };
+
 export type SaveSnapshot = {
   version: number;
   savedAt: number;
@@ -50,6 +70,9 @@ export type SaveSnapshot = {
   game: PersistedGameState;
   quiz: PersistedQuizState;
   offline: OfflineHuntConfig;
+  stages: { clearedStageIds: string[] };
+  city: PersistedCityState;
+  allies: PersistedAllyState;
 };
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
@@ -231,14 +254,67 @@ export const deserializeQuizAnswers = (persisted: PersistedQuizState): Record<st
   return answers;
 };
 
-export const validateSnapshot = (raw: unknown): SaveSnapshot | null => {
+const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const nonNegativeNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+const validateCity = (raw: unknown): PersistedCityState | null => {
+  if (!isObject(raw) || !isObject(raw.buildingLevels) || !nonNegativeNumber(raw.magicules) || !nonNegativeNumber(raw.lastCollectAt)) return null;
+  const buildingLevels: Record<string, number> = {};
+  for (const [id, level] of Object.entries(raw.buildingLevels)) {
+    const def = buildingsById[id as keyof typeof buildingsById];
+    if (!def || !Number.isInteger(level) || (level as number) < 0 || (level as number) > def.maxLevel) return null;
+    buildingLevels[id] = level as number;
+  }
+  return { buildingLevels, magicules: raw.magicules, lastCollectAt: raw.lastCollectAt };
+};
+
+const allyRoles = ["idle", "companion", "worker"] as const;
+
+const validateAllies = (raw: unknown): PersistedAllyState | null => {
+  if (!isObject(raw) || !Array.isArray(raw.allies)) return null;
+  const allies: PersistedAlly[] = [];
+  for (const entry of raw.allies as unknown[]) {
+    if (!isObject(entry)) return null;
+    const { id, defId, name, level, role, buildingId } = entry;
+    const validBuilding = buildingId === null || (typeof buildingId === "string" && Boolean(buildingsById[buildingId as keyof typeof buildingsById]));
+    if (typeof id !== "string" || typeof defId !== "string" || !allyDefsById[defId as keyof typeof allyDefsById]
+      || typeof name !== "string" || !name.trim() || !Number.isInteger(level) || (level as number) < 1
+      || !allyRoles.includes(role as (typeof allyRoles)[number]) || !validBuilding) return null;
+    allies.push({ id, defId, name, level: level as number, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
+  }
+  return { allies };
+};
+
+const validateStages = (raw: unknown): { clearedStageIds: string[] } | null => {
+  if (!isObject(raw) || !Array.isArray(raw.clearedStageIds)) return null;
+  const known = new Set(stages.map((stage) => stage.id));
+  return { clearedStageIds: [...new Set((raw.clearedStageIds as unknown[]).filter((id): id is string => typeof id === "string" && known.has(id)))] };
+};
+
+// Los guardados v1 no tienen etapas, ciudad ni aliados: se rellenan vacíos y se tratan como v2.
+export const migrateSnapshot = (raw: unknown): unknown => {
+  if (!isObject(raw) || raw.version !== 1) return raw;
+  return {
+    ...raw,
+    version: SAVE_VERSION,
+    stages: { clearedStageIds: [] },
+    city: { buildingLevels: {}, magicules: 0, lastCollectAt: 0 },
+    allies: { allies: [] },
+  };
+};
+
+export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
+  const raw = migrateSnapshot(rawInput);
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Partial<SaveSnapshot>;
   const savedAt = source.savedAt;
   if (source.version !== SAVE_VERSION || typeof savedAt !== "number" || !Number.isInteger(savedAt) || savedAt < 0) return null;
   const player = validatePlayer(source.player);
   const quiz = validateQuiz(source.quiz);
-  if (!player || !quiz || !source.game || !source.offline) return null;
+  const stagesState = validateStages(source.stages);
+  const city = validateCity(source.city);
+  const allies = validateAllies(source.allies);
+  if (!player || !quiz || !source.game || !source.offline || !stagesState || !city || !allies) return null;
 
   const gameSource = source.game as Partial<PersistedGameState>;
   const offlineSource = source.offline as Partial<OfflineHuntConfig>;
@@ -256,6 +332,9 @@ export const validateSnapshot = (raw: unknown): SaveSnapshot | null => {
       evolutionUnlockIds: Array.isArray(gameSource.evolutionUnlockIds) ? [...new Set(gameSource.evolutionUnlockIds.filter((id): id is string => id === "base-evolution-route"))] : [],
     },
     quiz,
+    stages: stagesState,
+    city,
+    allies,
     offline: {
       enabled: offlineSource.enabled,
       enemyId: offlineSource.enemyId ?? null,

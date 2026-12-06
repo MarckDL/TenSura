@@ -14,6 +14,8 @@ import {
   type OfflineHuntConfig,
   type SaveSnapshot,
 } from "../utils/persistence";
+import { useAllyStore } from "./useAllyStore";
+import { useCityStore } from "./useCityStore";
 import { useCombatStore } from "./useCombatStore";
 import { useGameStore } from "./useGameStore";
 import { usePlayerStore } from "./usePlayerStore";
@@ -39,6 +41,13 @@ const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveS
     evolutionUnlockIds: [...useGameStore.getState().evolutionUnlockIds],
   },
   quiz: serializeQuiz(useQuizStore.getState()),
+  stages: { clearedStageIds: [...useGameStore.getState().clearedStageIds] },
+  city: {
+    buildingLevels: { ...useCityStore.getState().buildingLevels },
+    magicules: useCityStore.getState().magicules,
+    lastCollectAt: useCityStore.getState().lastCollectAt,
+  },
+  allies: { allies: useAllyStore.getState().allies.map((member) => ({ ...member })) },
   offline,
 });
 
@@ -71,7 +80,10 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       defeatedEnemyIds: snapshot.game.defeatedEnemyIds,
       autoBattleEnemyIds: snapshot.game.autoBattleEnemyIds,
       evolutionUnlockIds: snapshot.game.evolutionUnlockIds,
+      clearedStageIds: snapshot.stages.clearedStageIds,
     });
+    useCityStore.setState({ ...snapshot.city });
+    useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member })) });
     useQuizStore.setState({
       status: snapshot.quiz.status,
       currentQuestionIndex: snapshot.quiz.currentQuestionIndex,
@@ -196,7 +208,13 @@ export const setupAutoSave = (): (() => void) => {
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => usePersistenceStore.getState().saveNow(), 250);
   };
-  const unsubscribers = [usePlayerStore.subscribe(schedule), useGameStore.subscribe(schedule), useQuizStore.subscribe(schedule)];
+  const unsubscribers = [
+    usePlayerStore.subscribe(schedule),
+    useGameStore.subscribe(schedule),
+    useQuizStore.subscribe(schedule),
+    useCityStore.subscribe(schedule),
+    useAllyStore.subscribe(schedule),
+  ];
   return () => {
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     unsubscribers.forEach((unsubscribe) => unsubscribe());
