@@ -42,6 +42,18 @@ describe("arena runner", () => {
     expect(lair.state.actors.find((actor) => actor.side === "player")!.buffs.length).toBe(1);
   });
 
+  it("devour fires once per key press, not once per frame", () => {
+    let calls = 0;
+    const runner = new ArenaRunner(createStageRun(stage("jura-cave"), hero()), () => undefined, (state) => {
+      calls += 1;
+      return state;
+    });
+    for (let i = 0; i < 5; i += 1) runner.tick(STEP_MS, { ...none, devour: true });
+    runner.tick(STEP_MS, none);
+    runner.tick(STEP_MS, { ...none, devour: true });
+    expect(calls).toBe(2);
+  });
+
   it("a huge frame is capped instead of running thousands of steps", () => {
     const runner = new ArenaRunner(createStageRun(stage("jura-cave"), hero()), () => undefined);
     runner.tick(60_000, none);

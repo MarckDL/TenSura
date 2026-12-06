@@ -9,10 +9,12 @@ export class ArenaRunner {
   events: ArenaEvent[] = [];
   private accumulatorMs = 0;
   private finished = false;
+  private devourHeld = false;
 
   constructor(
     public run: StageRun,
     private readonly onFinish: (result: "won" | "lost", state: ArenaState) => void,
+    private readonly devour?: (state: ArenaState) => ArenaState,
   ) {}
 
   get state(): ArenaState {
@@ -22,6 +24,8 @@ export class ArenaRunner {
   tick(frameMs: number, input: ArenaInput): ArenaState {
     this.accumulatorMs += Math.min(Math.max(frameMs, 0), MAX_FRAME_MS);
     this.events = [];
+    if (input.devour && !this.devourHeld && this.devour) this.run = { ...this.run, arena: this.devour(this.run.arena) };
+    this.devourHeld = input.devour;
     while (this.accumulatorMs >= STEP_MS && this.run.arena.status === "running") {
       this.run = stepStage(this.run, input, STEP_MS);
       this.events.push(...this.run.arena.events);

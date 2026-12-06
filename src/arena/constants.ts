@@ -27,3 +27,5 @@ export const PROJECTILE_HIT_X = 30; // px
 export const MP_REGEN_PCT_PER_SEC = 0.03;
 export const SUMMON_STAT_FACTOR = 0.5;
 export const MAX_RESISTANCE = 0.9; // igual que el tope del combate por turnos
+export const DEVOUR_RANGE = 90; // px
+export const DEVOUR_HEAL_FRACTION = 0.1;

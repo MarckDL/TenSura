@@ -1,0 +1,70 @@
+import { practiceSkillsByEnemyId } from "../data/skillProgression";
+import type { StageDef } from "../data/stages";
+import { enemiesById } from "../data/enemies";
+import { useGameStore } from "../store/useGameStore";
+import { usePlayerStore } from "../store/usePlayerStore";
+import type { CombatRewards } from "../types/game";
+import { DEVOUR_HEAL_FRACTION, DEVOUR_RANGE } from "./constants";
+import type { ArenaState } from "./types";
+
+const mergeRecord = (a: Record<string, number> = {}, b: Record<string, number> = {}): Record<string, number> => {
+  const merged = { ...a };
+  for (const [key, value] of Object.entries(b)) merged[key] = (merged[key] ?? 0) + value;
+  return merged;
+};
+
+const sumRewards = (enemyIds: string[]): CombatRewards =>
+  enemyIds.reduce<CombatRewards>(
+    (total, enemyId) => {
+      const reward = enemiesById[enemyId].rewards;
+      return {
+        souls: total.souls + reward.souls,
+        experience: total.experience + reward.experience,
+        materials: [...total.materials, ...reward.materials],
+        skillIds: [...new Set([...total.skillIds, ...reward.skillIds])],
+        itemIds: [...(total.itemIds ?? []), ...(reward.itemIds ?? [])],
+        skillPractice: mergeRecord(total.skillPractice, reward.skillPractice),
+        skillFragments: mergeRecord(total.skillFragments, reward.skillFragments),
+      };
+    },
+    { souls: 0, experience: 0, materials: [], skillIds: [], itemIds: [], skillPractice: {}, skillFragments: {} },
+  );
+
+// Solo una victoria da recompensas; una derrota no deja nada ni desbloquea la siguiente etapa.
+export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: CombatRewards | null } => {
+  if (state.status !== "won") return { rewards: null };
+  const killed = state.actors.filter((actor) => actor.side === "enemy" && (actor.hp <= 0 || actor.state === "dead"));
+  const rewards = sumRewards(killed.map((actor) => actor.defId));
+  usePlayerStore.getState().grantCombatRewards(rewards);
+  useGameStore.getState().recordStageClear(stage.id);
+  return { rewards };
+};
+
+export const canDevour = (): boolean => {
+  const { skillIds } = usePlayerStore.getState().player;
+  return skillIds.includes("predator") || skillIds.includes("gluttony");
+};
+
+// Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura el 10 %.
+export const devourCorpse = (state: ArenaState, playerId: string, allowed: boolean): ArenaState => {
+  const player = state.actors.find((actor) => actor.id === playerId);
+  if (!allowed || !player || player.hp <= 0) return state;
+  const reachable = state.corpses
+    .filter((corpse) => Math.abs(corpse.x - player.x) <= DEVOUR_RANGE)
+    .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+  const corpse = reachable[0];
+  if (!corpse) return state;
+
+  const store = usePlayerStore.getState();
+  store.grantSkillPractice(corpse.defId);
+  const fragmentSkill = practiceSkillsByEnemyId[corpse.defId]?.[0];
+  // 30 % de fragmento, determinista según el tiempo de la partida (sin Math.random).
+  if (fragmentSkill && Math.floor(state.timeMs) % 10 < 3) store.addSkillFragments(fragmentSkill, 1);
+
+  return {
+    ...state,
+    corpses: state.corpses.filter((candidate) => candidate.id !== corpse.id),
+    actors: state.actors.map((actor) =>
+      actor.id === playerId ? { ...actor, hp: Math.min(actor.maxHp, actor.hp + actor.maxHp * DEVOUR_HEAL_FRACTION) } : actor),
+  };
+};
