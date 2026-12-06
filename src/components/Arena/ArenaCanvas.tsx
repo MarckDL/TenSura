@@ -1,12 +1,14 @@
 import Phaser from "phaser";
 import { useEffect, useRef } from "react";
 import { ArenaScene, VIEW_H, VIEW_W } from "../../arena/ArenaScene";
+import { buildCompanions } from "../../arena/companions";
 import { buildPlayerActor } from "../../arena/fromPlayer";
 import { canDevour, devourCorpse, resolveStage } from "../../arena/outcome";
 import { ArenaRunner } from "../../arena/runner";
 import { createStageRun } from "../../arena/stage";
 import type { CombatRewards } from "../../types/game";
 import { stages } from "../../data/stages";
+import { useAllyStore } from "../../store/useAllyStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 
 type ArenaCanvasProps = {
@@ -25,7 +27,7 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
 
     const player = buildPlayerActor(usePlayerStore.getState().player);
     const runner = new ArenaRunner(
-      createStageRun(stage, player),
+      createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies)),
       (result, state) => finishRef.current(result, resolveStage(state, stage).rewards),
       (state) => devourCorpse(state, "player", canDevour()),
     );
