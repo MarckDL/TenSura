@@ -96,3 +96,17 @@ EPFinal = EPStats + equipmentEp + passiveEp + skillEp
 - Fusionist y Degenerate habilitan el laboratorio de fusion y descomposicion.
 - Se implementan las evoluciones Predator → Gluttony y Great Sage → Raphael.
 - Crafting, venta, evolucion y fusion eliminan materiales agotados del inventario.
+
+## Sprint 13 (demo Bosque de Jura): arena en tiempo real
+
+- `src/arena/` contiene una simulación pura (números normales, sin Phaser): movimiento, salto, esquiva con 220 ms de invulnerabilidad, ataque con golpe a los 120 ms, proyectiles, áreas, curas, buffs e invocaciones. El `dt` se limita a 100 ms por paso y el runner usa paso fijo de 1/60 s.
+- Los stats de enemigos salen de `enemies.ts`; en la arena su `str` y `mag` se multiplican por `ARENA_ENEMY_POWER_SCALE` (0,4) porque esos valores nacieron para turnos.
+- El Líder Lobo aúlla una vez (DEF -20 % durante 4 s) y a 50 % de vida invoca 2 lobos del bosque.
+- Las habilidades del catálogo se convierten con `toArenaSkill`; las activas sin efecto explícito se tratan como daño (físicas en área, el resto proyectil).
+- Devorar (tecla L, solo con Predator o Gluttony) consume un cadáver a 90 px o menos, suma práctica de habilidad y cura 10 %.
+- Solo una victoria entrega recompensas, magículas y registra la etapa; una derrota no deja nada.
+- Tempest: Sala del Consejo (nombrar aliados, plazas de compañero), Forja (crafting) y Taller de Habilidades (laboratorio). Producción de magículas: 5 por nivel de edificio por minuto, +10 % por trabajador, con tope de 8 horas.
+- Aliados: nombrar cuesta 100 magículas; compañeros máximo 2 según el nivel de la Sala del Consejo; el Lobo Tormenta exige haber completado la Guarida del Líder Lobo.
+- Guardado versión 2: añade etapas completadas, ciudad y aliados; `migrateSnapshot` convierte los guardados v1. Cualquier sección corrupta rechaza el guardado completo.
+- Gluttony evoluciona a Beelzebuth (nivel 20, 5000 almas, 10 Gel de Slime y 5 Colmillo de Lobo).
+

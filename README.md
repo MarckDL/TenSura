@@ -2,6 +2,21 @@
 
 Prototipo jugable de un RPG incremental inspirado en el sistema de reencarnación, habilidades y evolución de *That Time I Got Reincarnated as a Slime*. Las estadísticas y valores de balance son propios del proyecto y no representan valores oficiales del canon.
 
+## Demo "Bosque de Jura" (combate en tiempo real)
+
+El juego se está reorientando de incremental por turnos a **acción de lado en tiempo real** con una ciudad (Tempest) como base. La demo incluye:
+
+- **Tempest** (pestaña principal): 3 edificios (Sala del Consejo, Forja, Taller de Habilidades), magículas, aliados nombrables y selector de etapas.
+- **3 etapas** de lado: Cueva de Jura, Bosque de Jura y Guarida del Líder Lobo (jefe con aullido que baja tu DEF y lobos invocados a media vida).
+- **Habilidades activas** (hasta 4) con cooldown y MP, **devorar** con Depredador, compañeros de combate (hasta 2) y aliados trabajadores.
+- Guardado automático versión 2 (etapas, ciudad y aliados); los guardados v1 se migran solos.
+
+Controles: **A/D** o flechas mover · **W/Espacio** saltar · **J** atacar · **K** esquivar · **1-4** habilidades · **L** devorar.
+
+La simulación vive en `src/arena/` (TypeScript puro, probada con Vitest); Phaser solo dibuja (`ArenaScene.ts`). Documentos: `docs/superpowers/specs/` (diseño) y `docs/superpowers/plans/` (plan). Las partes del juego por turnos (`CombatArena`, cacerías automáticas, progreso offline) siguen en el código pero ya no están en la interfaz.
+
+Limitaciones conocidas de la demo: el arte son formas dibujadas por código; las evoluciones de raza y de habilidad necesitan materiales de arcos posteriores (Ifrit, Orcos); no hay audio ni controles táctiles.
+
 ## Requisitos
 
 - Node.js compatible con Vite.
