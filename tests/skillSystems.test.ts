@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { skillsById } from "../src/data/skills";
 import { useCombatStore } from "../src/store/useCombatStore";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
@@ -48,5 +49,34 @@ describe("Sprint 12 ecosistema de habilidades", () => {
     expect(player.skillIds).not.toContain("predator");
     expect(player.activeSkillLoadoutIds).toContain("gluttony");
     expect(player.skillEvolutionHistory).toContain("evolve-predator-gluttony");
+  });
+
+  describe("Gluttony -> Beelzebuth", () => {
+    const materials = [...Array(10).fill("Gel de Slime"), ...Array(5).fill("Colmillo de Lobo")];
+    const prepare = (skillIds: string[]) => {
+      useGameStore.getState().recordVictory("geld", { souls: 0, experience: 0, materials: [], skillIds: [], evolutionUnlockId: "base-evolution-route" });
+      usePlayerStore.getState().grantCombatRewards({ souls: 5000, experience: 1_000_000, materials, skillIds });
+    };
+
+    it("beelzebuth exists as an ultimate skill", () => {
+      expect(skillsById["beelzebuth"]).toMatchObject({ category: "ultimate", origin: "evolution" });
+    });
+
+    it("evolves Gluttony into Beelzebuth when level, souls and materials suffice", () => {
+      prepare(["gluttony"]);
+      expect(usePlayerStore.getState().player.level).toBeGreaterThanOrEqual(20);
+      usePlayerStore.getState().evolveSkill("evolve-gluttony-beelzebuth");
+      const player = usePlayerStore.getState().player;
+      expect(player.skillIds).toContain("beelzebuth");
+      expect(player.skillIds).not.toContain("gluttony");
+      expect(player.souls.toString()).toBe("0");
+    });
+
+    it("does nothing without Gluttony", () => {
+      prepare(["predator"]);
+      usePlayerStore.getState().evolveSkill("evolve-gluttony-beelzebuth");
+      expect(usePlayerStore.getState().player.skillIds).not.toContain("beelzebuth");
+      expect(usePlayerStore.getState().player.souls.toString()).toBe("5000");
+    });
   });
 });

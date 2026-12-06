@@ -25,6 +25,7 @@ export const skillFusionRecipes: SkillFusionRecipe[] = [
 
 export const skillEvolutionDefinitions: SkillEvolutionDefinition[] = [
   { id: "evolve-predator-gluttony", fromSkillId: "predator", toSkillId: "gluttony", name: "Depredador Devorador", description: "Eleva Depredador a Gluttony y aumenta la captura.", requiredLevel: 8, soulCost: decimal(1000), materialCosts: { "Gel de Slime": 5, "Núcleo Ígneo": 1 } },
+  { id: "evolve-gluttony-beelzebuth", fromSkillId: "gluttony", toSkillId: "beelzebuth", name: "Gula Absoluta", description: "Eleva Gluttony a Beelzebuth.", requiredLevel: 20, soulCost: decimal(5000), materialCosts: { "Gel de Slime": 10, "Colmillo de Lobo": 5 } },
   { id: "evolve-great-sage-raphael", fromSkillId: "great-sage", toSkillId: "raphael", name: "Gran Sabio Evolucionado", description: "Convierte Gran Sabio en Raphael.", requiredLevel: 12, soulCost: decimal(2000), materialCosts: { "Núcleo Ígneo": 3, "Núcleo de Orc Lord": 1 } },
 ];
 
