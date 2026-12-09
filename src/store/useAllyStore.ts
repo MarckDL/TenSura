@@ -26,7 +26,7 @@ export const useAllyStore = create<AllyStore>((set, get) => ({
   allies: [],
   companionSlots: () => {
     const city = useCityStore.getState();
-    return city.isUnlocked("companion-2") ? 2 : city.isUnlocked("companion-1") ? 1 : 0;
+    return city.isUnlocked("companion-3") ? 3 : city.isUnlocked("companion-2") ? 2 : city.isUnlocked("companion-1") ? 1 : 0;
   },
   nameAlly: (defId, rawName) => {
     const def = allyDefsById[defId as AllyDef["id"]];

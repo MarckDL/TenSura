@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { enemiesById } from "../../data/enemies";
 import { itemsById } from "../../data/items";
+import { offerForgeLevel } from "../../data/forgeTiers";
 import { shopOffers } from "../../data/shopOffers";
+import { useCityStore } from "../../store/useCityStore";
 import { useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
@@ -10,11 +12,12 @@ export function ShopPanel() {
   const player = usePlayerStore((state) => state.player);
   const buyShopItem = usePlayerStore((state) => state.buyShopItem);
   const defeatedEnemyIds = useGameStore((state) => state.defeatedEnemyIds);
+  const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
   const [message, setMessage] = useState<string | null>(null);
 
   return (
     <section className="mt-3 rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4">
-      <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-yellow-200">Tienda de equipo</h3>
+      <h3 className="font-semibold text-yellow-100">Tienda de equipo</h3>
       <p className="mt-1 text-xs text-slate-400">Equipo fijo con stock ilimitado. Las compras utilizan Almas.</p>
       {message && <p className="mt-2 text-xs text-yellow-100">{message}</p>}
       <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -22,8 +25,9 @@ export function ShopPanel() {
           const item = itemsById[offer.itemId];
           const levelReady = player.level >= offer.requiredLevel;
           const enemyReady = !offer.requiredEnemyId || defeatedEnemyIds.includes(offer.requiredEnemyId);
-          const available = levelReady && enemyReady && player.souls.gte(offer.price);
-          const reason = !levelReady ? `Requiere nivel ${offer.requiredLevel}` : !enemyReady ? `Derrota a ${enemiesById[offer.requiredEnemyId ?? ""]?.name ?? offer.requiredEnemyId}` : !player.souls.gte(offer.price) ? "Faltan Almas" : "Disponible";
+          const forgeReady = forgeLevel >= offerForgeLevel(offer.id);
+          const available = forgeReady && levelReady && enemyReady && player.souls.gte(offer.price);
+          const reason = !forgeReady ? `Requiere Forja nivel ${offerForgeLevel(offer.id)}` : !levelReady ? `Requiere nivel ${offer.requiredLevel}` : !enemyReady ? `Derrota a ${enemiesById[offer.requiredEnemyId ?? ""]?.name ?? offer.requiredEnemyId}` : !player.souls.gte(offer.price) ? "Faltan Almas" : "Disponible";
           return <div key={offer.id} className="rounded-lg bg-slate-950/60 p-3">
             <div className="flex items-start justify-between gap-2">
               <div><p className="font-semibold text-white">{item.name}</p><p className="mt-1 text-xs text-slate-400">{item.slot} · Posees {player.inventory[item.id] ?? 0}</p></div>

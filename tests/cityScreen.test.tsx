@@ -103,7 +103,7 @@ describe("tempest screen", () => {
     expect(screen.getByText("Sala del Consejo")).toBeInTheDocument();
     expect(screen.getByText("Forja")).toBeInTheDocument();
     expect(screen.getByText("Taller de Habilidades")).toBeInTheDocument();
-    expect(screen.getByText(/Fusionar, descomponer y evolucionar habilidades/)).toBeInTheDocument();
+    expect(screen.getByText(/Fusionar dos habilidades activas/)).toBeInTheDocument();
   });
 
   it("an unaffordable building says exactly what is missing", () => {

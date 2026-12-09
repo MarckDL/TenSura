@@ -9,6 +9,7 @@ import { createStageRun } from "../../arena/stage";
 import type { CombatRewards } from "../../types/game";
 import { stages } from "../../data/stages";
 import { useAllyStore } from "../../store/useAllyStore";
+import { useCityStore } from "../../store/useCityStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 
 type ArenaCanvasProps = {
@@ -27,7 +28,7 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
 
     const player = buildPlayerActor(usePlayerStore.getState().player);
     const runner = new ArenaRunner(
-      createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies)),
+      createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
       (result, state) => finishRef.current(result, resolveStage(state, stage).rewards),
       (state) => devourCorpse(state, "player", canDevour()),
     );

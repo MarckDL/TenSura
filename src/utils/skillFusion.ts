@@ -25,7 +25,7 @@ const fail = (reason: string): FusionPlan => ({ ok: false, reason });
 const activeParts = (def: SkillDefinition): FusionPart[] | null => {
   const spec = toArenaSkill(def);
   if (!spec || (spec.kind !== "projectile" && spec.kind !== "area" && spec.kind !== "heal")) return null;
-  const parts = [spec, ...(spec.extra ?? [])].map((part) => ({ shape: part.kind, element: part.element, power: part.power }));
+  const parts = [spec, ...(spec.extra ?? [])].map((part) => ({ shape: part.kind as FusionPart["shape"], element: part.element, power: part.power })); // kind ya se comprobó arriba
   return parts.some((part) => part.power > 0) ? parts : null; // sin efecto real (p. ej. Clonación hoy) no sirve para fusionar
 };
 

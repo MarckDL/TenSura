@@ -110,7 +110,7 @@ export type PlayerStore = {
   addItem: (itemId: string, amount?: number) => void;
   craft: (recipeId: string) => void;
   buyShopItem: (offerId: string) => void;
-  sellMaterial: (materialId: string, amount?: number) => void;
+  sellMaterial: (materialId: string, amount?: number, bonus?: number) => void;
   setActiveSkillLoadout: (skillIds: string[]) => void;
   setPassiveSkillLoadout: (skillIds: string[]) => void;
   setSpiritSkillLoadout: (skillId: string | null) => void;
@@ -269,7 +269,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       };
     }),
 
-  sellMaterial: (materialId, amount = 1) =>
+  sellMaterial: (materialId, amount = 1, bonus = 1) =>
     set((state) => {
       const unitPrice = materialSellValues[materialId];
       const owned = state.player.materials[materialId];
@@ -283,7 +283,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       return {
         player: recalculate({
           ...state.player,
-          souls: state.player.souls.plus(decimal(unitPrice).mul(amount)),
+          souls: state.player.souls.plus(decimal(unitPrice).mul(amount).mul(bonus).floor()),
           materials,
         }, false),
       };

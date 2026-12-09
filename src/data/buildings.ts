@@ -24,8 +24,8 @@ export const buildings: BuildingDef[] = [
       { souls: 400, materials: { "Oreja Goblin": 5 } },
       { souls: 1200, materials: { "Colmillo de Lobo": 3 } },
     ],
-    unlocks: [["naming", "companion-1"], ["companion-2"], []],
-    perks: ["Nombrar aliados y llevar 1 compañero al combate", "Una segunda plaza de compañero", "Mejora de nivel máximo"],
+    unlocks: [["naming", "companion-1"], ["companion-2"], ["companion-3", "ally-power"]],
+    perks: ["Nombrar aliados y llevar 1 compañero al combate", "Una segunda plaza de compañero", "Una tercera plaza y los compañeros luchan un 10 % más fuerte"],
   },
   {
     id: "forge",
@@ -38,7 +38,7 @@ export const buildings: BuildingDef[] = [
       { souls: 1200, materials: { "Colmillo de Lobo": 2 } },
     ],
     unlocks: [["crafting"], [], []],
-    perks: ["Fabricar equipo, comprarlo en la tienda y vender materiales", "Sin mejora propia todavía", "Sin mejora propia todavía"],
+    perks: ["Recetas y equipo de tienda básicos; vender materiales", "Recetas y tienda de nivel 2 (orbes, capas, escamas, arcos)", "Recetas y tienda de nivel 3 y +20 % de almas al vender materiales"],
   },
   {
     id: "skill-workshop",
@@ -51,7 +51,7 @@ export const buildings: BuildingDef[] = [
       { souls: 1200, materials: { "Colmillo de Lobo": 3 } },
     ],
     unlocks: [["skill-lab"], [], []],
-    perks: ["Fusionar, descomponer y evolucionar habilidades", "Sin mejora propia todavía", "Sin mejora propia todavía"],
+    perks: ["Fusionar dos habilidades activas (hasta 5 híbridas)", "Fusionar también pasivas (hasta 10 híbridas)", "Hasta 20 híbridas y fusiones un 20 % más baratas"],
   },
 ];
 
