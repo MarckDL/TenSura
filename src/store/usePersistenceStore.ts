@@ -66,6 +66,7 @@ export type PersistenceStore = {
   loadSave: () => void;
   exportSave: () => string;
   importSave: (payload: string) => void;
+  wipeAll: () => void;
   setOfflineHunt: (enemyId: string, enabled: boolean) => void;
 };
 
@@ -119,6 +120,18 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
     lastOfflineSummary: null,
 
     saveNow: saveCurrentState,
+
+    // Borrado total: partida guardada y todos los stores; el quiz vuelve a empezar.
+    wipeAll: () => {
+      getStorage()?.removeItem(SAVE_STORAGE_KEY);
+      usePlayerStore.getState().resetPlayer();
+      useGameStore.getState().resetProgress();
+      useCityStore.getState().resetCity();
+      useAllyStore.getState().resetAllies();
+      useCombatStore.getState().resetCombat();
+      useQuizStore.getState().resetQuiz();
+      set({ status: "idle", lastSavedAt: null, message: null, lastOfflineSummary: null, offline: { enabled: false, enemyId: null, lastProcessedAt: null } });
+    },
 
     loadSave: () => {
       const storage = getStorage();

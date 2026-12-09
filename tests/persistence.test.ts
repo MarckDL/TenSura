@@ -215,3 +215,28 @@ describe("guardado versión 2: etapas, ciudad y aliados", () => {
     expect(useCityStore.getState().magicules).toBe(7);
   });
 });
+
+describe("wipeAll", () => {
+  it("erases the save and every store, and sends the player back to the quiz", () => {
+    useQuizStore.setState({ status: "confirmed" });
+    useGameStore.getState().recordStageClear("jura-cave");
+    useCityStore.setState({ buildingLevels: { forge: 2 }, magicules: 50 });
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "Gob", role: "idle", buildingId: null }] as never });
+    usePlayerStore.setState((state) => ({ player: { ...state.player, level: 9 } }));
+    usePersistenceStore.getState().saveNow();
+    expect(localStorage.length).toBeGreaterThan(0);
+
+    usePersistenceStore.getState().wipeAll();
+
+    expect(useQuizStore.getState().status).toBe("in-progress");
+    expect(useGameStore.getState().clearedStageIds).toEqual([]);
+    expect(useCityStore.getState().buildingLevels).toEqual({});
+    expect(useCityStore.getState().magicules).toBe(0);
+    expect(useAllyStore.getState().allies).toEqual([]);
+    expect(usePlayerStore.getState().player.level).toBe(1);
+    expect(usePersistenceStore.getState().offline.enabled).toBe(false);
+    usePersistenceStore.getState().loadSave();
+    expect(useQuizStore.getState().status).toBe("in-progress");
+    expect(usePlayerStore.getState().player.level).toBe(1);
+  });
+});
