@@ -1,5 +1,6 @@
 import type { SkillDefinition } from "../types/game";
 import { decimal } from "../utils/decimal";
+import { skillEffectPatches } from "./skillEffects";
 
 type SkillOptions = Partial<Pick<SkillDefinition, "actionType" | "mpCost" | "cooldownTurns" | "power" | "element" | "combatEffect" | "runtimeEffectId" | "effectDescription" | "acquisitionDescription" | "testScenario">>;
 type SkillInput = Omit<SkillDefinition, "epBonus" | keyof SkillOptions> & SkillOptions & { epBonus?: number };
@@ -182,29 +183,22 @@ export const skills: SkillDefinition[] = [
     degenerate: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
     fusionist: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
     "predator": { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 2, power: decimal(20), element: "magic", combatEffect: { kind: "analysis" } },
-    "pain-nullification": { implemented: true, actionType: "passive", combatEffect: { kind: "control-immunity" } },
     "black-ray": { implemented: true, actionType: "active", mpCost: decimal(20), cooldownTurns: 2, power: decimal(25), element: "dark" },
     cloning: { implemented: true, actionType: "active", mpCost: decimal(30), cooldownTurns: 5, power: decimal(0), runtimeEffectId: "cloning" },
     "flame-breath": { implemented: true, actionType: "active", mpCost: decimal(10), cooldownTurns: 2, power: decimal(30), element: "fire", runtimeEffectId: "flame-breath" },
-    "ultrasonic-waves": { implemented: true, actionType: "active", mpCost: decimal(12), cooldownTurns: 2, power: decimal(25), element: "magic", combatEffect: { kind: "status", statusId: "slow", durationTurns: 2 }, runtimeEffectId: "ultrasonic-waves" },
     healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 3, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.15 }, runtimeEffectId: "healer" },
-    guardian: { implemented: true, actionType: "passive", combatEffect: { kind: "damage-modifier", percent: 0.2 }, runtimeEffectId: "guardian" },
     "body-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.15 }, runtimeEffectId: "body-armor" },
     "scale-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.2 }, runtimeEffectId: "scale-armor" },
     "magic-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "magic", percent: 0.3 }, runtimeEffectId: "magic-resistance" },
     "dragon-skin": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.5 }, runtimeEffectId: "dragon-skin" },
     "elemental-body": { implemented: true, combatEffect: { kind: "resistance", element: "fire", percent: 0.2 }, runtimeEffectId: "elemental-body" },
-    "beelzebuth": { implemented: true, actionType: "active", mpCost: decimal(30), cooldownTurns: 3, power: decimal(60), element: "dark" },
-    "thought-communication": { implemented: true, actionType: "spirit", mpCost: decimal(8), cooldownTurns: 1, runtimeEffectId: "thought-communication" },
-    "spirit-communication": { implemented: true, actionType: "spirit", mpCost: decimal(8), cooldownTurns: 1, runtimeEffectId: "spirit-communication" },
     "goblin-vitality": { implemented: true, combatEffect: { kind: "stat-buff", stat: "hp", percent: 0.1 }, runtimeEffectId: "goblin-vitality" },
-    "human-adaptability": { implemented: true, combatEffect: { kind: "utility", utilityId: "adaptability", value: 0.05 }, runtimeEffectId: "human-adaptability" },
-    "undead-body": { implemented: true, combatEffect: { kind: "utility", utilityId: "poison-immunity" }, runtimeEffectId: "undead-body" },
+    "human-adaptability": { implemented: true, runtimeEffectId: "human-adaptability", effectDescription: "Aprendes rápido: ganas un 5 % más de experiencia." },
   };
   const defaults: Partial<SkillDefinition> = definition.actionType === "active"
     ? { mpCost: decimal(10), cooldownTurns: 2, power: decimal(20), element: definition.compatibilityTags.includes("fire") ? "fire" : definition.compatibilityTags.includes("dark") || definition.compatibilityTags.includes("shadow") ? "dark" : definition.compatibilityTags.includes("magic") || definition.compatibilityTags.includes("spirit") ? "magic" : "physical" }
     : {};
-  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(configured[definition.id] ?? {}) };
+  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(skillEffectPatches[definition.id] ?? {}), ...(configured[definition.id] ?? {}) };
 });
 
 export const skillsById = Object.fromEntries(

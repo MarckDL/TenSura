@@ -32,7 +32,7 @@ const activeParts = (def: SkillDefinition): FusionPart[] | null => {
 const passiveEffects = (def: SkillDefinition): CombatEffectDefinition[] | null => {
   if (def.actionType !== "passive" || !def.combatEffect) return null;
   const list = def.combatEffect.kind === "multi" ? def.combatEffect.effects : [def.combatEffect];
-  const usable = list.filter((effect) => ["resistance", "regeneration", "advisor"].includes(effect.kind) || (effect.kind === "stat-buff" && effect.durationTurns === undefined));
+  const usable = list.filter((effect) => ["resistance", "regeneration", "advisor", "lifesteal", "reflect", "damage-modifier", "survive"].includes(effect.kind) || (effect.kind === "stat-buff" && effect.durationTurns === undefined));
   return usable.length > 0 ? usable : null;
 };
 
@@ -53,11 +53,11 @@ const mergeEffects = (effects: CombatEffectDefinition[]): CombatEffectDefinition
   for (const effect of effects) {
     const same = merged.find((candidate) =>
       candidate.kind === effect.kind &&
-      (effect.kind === "resistance" ? (candidate as typeof effect).element === effect.element : effect.kind === "stat-buff" ? (candidate as typeof effect).stat === effect.stat : true));
+      (effect.kind === "resistance" ? (candidate as typeof effect).element === effect.element : effect.kind === "stat-buff" ? (candidate as typeof effect).stat === effect.stat : effect.kind === "damage-modifier" ? (candidate as typeof effect).condition === effect.condition : true));
     if (!same) merged.push({ ...effect });
     else if (effect.kind === "resistance") (same as typeof effect).percent += effect.percent;
     else if (effect.kind === "regeneration") (same as typeof effect).percentMaxHp += effect.percentMaxHp;
-    else if (effect.kind === "stat-buff") (same as typeof effect).percent += effect.percent;
+    else if (effect.kind === "stat-buff" || effect.kind === "damage-modifier" || effect.kind === "lifesteal" || effect.kind === "reflect") (same as typeof effect).percent += effect.percent;
   }
   return merged;
 };

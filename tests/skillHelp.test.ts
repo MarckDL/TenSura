@@ -10,14 +10,21 @@ describe("combatSummary", () => {
     expect(combatSummary(skillsById["predator"])).toMatch(/L/);
   });
   it("describes an active projectile skill with its mp and cooldown", () => {
-    expect(combatSummary(skillsById["ultrasonic-waves"])).toMatch(/Proyectil/);
+    expect(combatSummary(skillsById["black-ray"])).toMatch(/Proyectil/);
+    expect(combatSummary(skillsById["ultrasonic-waves"])).toMatch(/pierde 40 % de velocidad/);
   });
   it("describes resistance and regeneration passives", () => {
     expect(combatSummary(skillsById["fire-resistance"])).toMatch(/30 % menos daño fire/i);
     expect(combatSummary(skillsById["regenerative-body"])).toMatch(/5 % de la vida por segundo/);
   });
-  it("is honest when a skill has no combat effect yet", () => {
-    expect(combatSummary(skillsById["pain-nullification"])).toMatch(/Sin efecto en combate/);
+  it("is honest when a skill has no combat effect", () => {
+    expect(combatSummary({ ...skillsById["fire-resistance"], combatEffect: undefined })).toMatch(/Sin efecto en combate/);
+  });
+  it("describes the new passive and buff effects", () => {
+    expect(combatSummary(skillsById["wrath"])).toMatch(/cuanto menos vida/);
+    expect(combatSummary(skillsById["reflector"])).toMatch(/devuelves 30 %/);
+    expect(combatSummary(skillsById["berserker"])).toMatch(/fuerza \+50 %.*defensa -25 %/);
+    expect(combatSummary(skillsById["gluttony"])).toMatch(/Con solo tenerla: al devorar curas 15 %/);
   });
   it("every catalog skill gets a non-empty summary without throwing", () => {
     for (const skill of Object.values(skillsById)) expect(combatSummary(skill).length).toBeGreaterThan(5);

@@ -1,7 +1,11 @@
 import { toArenaSkill } from "../arena/skills";
+import { ownershipPerks } from "./skillEffects";
 import type { CombatEffectDefinition, FusionPart, SkillDefinition } from "../types/game";
 
 const pct = (value: number) => `${Math.round(value * 100)} %`;
+
+const debuffText = (debuff?: { stat: string; multiplier: number; durationMs: number }): string =>
+  debuff ? `, y el objetivo pierde ${Math.round((1 - debuff.multiplier) * 100)} % de ${statNames[debuff.stat]} ${Math.round(debuff.durationMs / 1000)} s` : "";
 
 const partText = (part: FusionPart): string =>
   part.shape === "heal" ? `cura ${pct(part.power)} de tu vida` : part.shape === "area" ? `golpe en área ${part.element} ${part.power}` : `proyectil de ${part.element} ${part.power}`;
@@ -11,11 +15,35 @@ const passiveText = (effect: CombatEffectDefinition): string | null => {
   if (effect.kind === "regeneration") return `regenera ${pct(effect.percentMaxHp)} de la vida por segundo`;
   if (effect.kind === "advisor") return "muestra nombre y vida de los enemigos";
   if (effect.kind === "stat-buff" && effect.durationTurns === undefined) return `${effect.stat} +${pct(effect.percent)}`;
+  if (effect.kind === "lifesteal") return `recuperas ${pct(effect.percent)} del daño que infliges`;
+  if (effect.kind === "reflect") return `devuelves ${pct(effect.percent)} del daño recibido`;
+  if (effect.kind === "survive") return "sobrevives con 1 de vida a un golpe mortal (una vez por combate)";
+  if (effect.kind === "damage-modifier") {
+    if (effect.condition === "low-hp") return `hasta +${pct(effect.percent)} de daño cuanto menos vida tienes`;
+    if (effect.condition === "execute") return `+${pct(effect.percent)} de daño a enemigos con menos del 30 % de vida`;
+    return `+${pct(effect.percent)} de daño`;
+  }
+  if (effect.kind === "utility" && effect.utilityId === "poison-immunity") return "inmune al veneno";
   return null;
 };
 
+const statNames: Record<string, string> = { hp: "vida", mp: "MP", str: "fuerza", mag: "magia", def: "defensa", spd: "velocidad" };
+
+const ownershipText = (skill: SkillDefinition): string => {
+  const perk = ownershipPerks[skill.id];
+  if (!perk) return "";
+  const lines = [
+    perk.devourHeal ? `al devorar curas ${pct(perk.devourHeal)} de tu vida` : null,
+    perk.devourMp ? `al devorar recuperas ${pct(perk.devourMp)} de tu MP` : null,
+    perk.fragmentBonus ? `+${pct(perk.fragmentBonus)} de probabilidad de fragmento al devorar` : null,
+    perk.xpBonus ? `ganas ${pct(perk.xpBonus)} más de experiencia` : null,
+    perk.sellBonus ? `vendes materiales ${pct(perk.sellBonus)} más caro` : null,
+  ].filter(Boolean);
+  return lines.length ? ` Con solo tenerla: ${lines.join(", ")}.` : "";
+};
+
 // Texto para el jugador: qué hace de verdad la habilidad en el combate en tiempo real.
-export const combatSummary = (skill: SkillDefinition): string => {
+const summarize = (skill: SkillDefinition): string => {
   const effect = skill.combatEffect;
   if (skill.id === "great-sage") return "Análisis: muestra el nombre y la vida de cada enemigo sobre su cabeza.";
   if (skill.id === "predator") return "Pulsa L junto a un cadáver para devorarlo: gana práctica de habilidad y fragmentos.";
@@ -23,30 +51,41 @@ export const combatSummary = (skill: SkillDefinition): string => {
   if (skill.id === "degenerate" || skill.id === "fusionist") return "No se equipa ni se lanza: permite fusionar habilidades en el Taller de Habilidades de Tempest.";
   if (effect?.kind === "fusion") {
     const cost = `${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s`;
-    return `Híbrida (${cost}): ${effect.parts.map(partText).join(" + ")}.`;
+    return `${skill.origin === "fusion" ? "Híbrida" : "Combinada"} (${cost}): ${effect.parts.map(partText).join(" + ")}.`;
   }
   if (effect?.kind === "multi") {
     const lines = effect.effects.map(passiveText).filter(Boolean);
     return lines.length > 0 ? `Pasiva: ${lines.join(" · ")}.` : "Sin efecto en combate todavía.";
   }
 
+  if (effect?.kind === "buffs") {
+    const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent)}`).join(", ");
+    return `${skill.actionType === "spirit" ? "Espíritu: " : ""}${effect.allies ? "Tú y tus aliados" : "Tú"}: ${list} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
+  }
+  if (effect?.kind === "summon") return `Invoca un aliado temporal durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   const spec = toArenaSkill(skill);
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;
     switch (spec.kind) {
-      case "area": return `Golpe en área alrededor de ti (${cost}).`;
-      case "projectile": return `Proyectil de ${spec.element} (${cost}).`;
+      case "area": return `Golpe en área ${spec.element} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
+      case "projectile": return `Proyectil de ${spec.element}${debuffText(spec.debuff)} (${cost}).`;
       case "heal": return `Te cura ${pct(spec.power)} de la vida máxima (${cost}).`;
       case "buff": return `Mejora tu ${spec.buffStat} un tiempo (${cost}).`;
       default: return `Efecto activo (${cost}).`;
     }
   }
   if (skill.actionType === "passive" && effect) {
-    if (effect.kind === "resistance") return `Pasiva: ${pct(effect.percent)} menos daño ${effect.element}.`;
-    if (effect.kind === "regeneration") return `Pasiva: regenera ${pct(effect.percentMaxHp)} de la vida por segundo.`;
-    if (effect.kind === "stat-buff" && effect.durationTurns === undefined) return `Pasiva: ${effect.stat} +${pct(effect.percent)}.`;
+    const line = passiveText(effect);
+    if (line) return `Pasiva: ${line}.`;
   }
   return "Sin efecto en combate todavía.";
+};
+
+export const combatSummary = (skill: SkillDefinition): string => {
+  const text = summarize(skill);
+  const perks = ownershipText(skill);
+  if (!perks) return text;
+  return text === "Sin efecto en combate todavía." ? perks.trim() : text + perks;
 };
 
 const cooldownSeconds = (skill: SkillDefinition): number => Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000);

@@ -8,6 +8,7 @@ import {
   ATTACK_MS,
   ATTACK_RANGE,
   COMBO_MULTIPLIERS,
+  EXECUTE_THRESHOLD,
   COMBO_WINDOW_MS,
   ATTACK_REACH_Y,
   DODGE_COOLDOWN_MS,
@@ -27,6 +28,7 @@ import {
   moveSpeed,
 } from "./constants";
 import type {
+  Debuff,
   ArenaPart,
   ActorStats,
   ArenaActor,
@@ -85,6 +87,7 @@ export const createActor = (init: ActorInit): ArenaActor => ({
   resistances: {},
   buffs: [],
   flags: {},
+  perks: {},
   skills: [],
   regenPctPerSec: 0,
   ...init,
@@ -109,6 +112,7 @@ const cloneActor = (actor: ArenaActor): ArenaActor => ({
   resistances: { ...actor.resistances },
   buffs: actor.buffs.map((buff) => ({ ...buff })),
   flags: { ...actor.flags },
+  perks: { ...actor.perks },
 });
 
 export const effectiveStats = (actor: ArenaActor): ActorStats =>
@@ -121,7 +125,7 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
     actor.vx = 0;
   } else if (actor.state !== "dodge") {
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    actor.vx = dir * moveSpeed(actor.stats.spd);
+    actor.vx = dir * moveSpeed(effectiveStats(actor).spd);
     if (dir !== 0) actor.facing = dir > 0 ? 1 : -1;
 
     if (input.dodge && (actor.cooldownsMs.dodge ?? 0) <= 0) {
@@ -177,10 +181,22 @@ const dealDamage = (
   ctx: StepContext,
   multiplier = 1,
   combo?: number,
+  debuff?: Debuff,
 ): void => {
   const raw = damageBetween(effectiveStats(attacker), effectiveStats(target), power, element, target.resistances[element]);
-  const amount = multiplier === 1 ? raw : Math.max(1, Math.floor(raw * multiplier));
+  const perks = attacker.perks;
+  const bonus = 1 + (perks.damage ?? 0) + (perks.lowHp ?? 0) * (1 - attacker.hp / attacker.maxHp)
+    + (target.hp / target.maxHp < EXECUTE_THRESHOLD ? perks.execute ?? 0 : 0);
+  const total = multiplier * bonus;
+  const amount = total === 1 ? raw : Math.max(1, Math.floor(raw * total));
   target.hp = Math.max(0, target.hp - amount);
+  if (target.hp <= 0 && target.flags.survive) {
+    target.hp = 1;
+    target.flags.survive = false;
+  }
+  if (perks.lifesteal && attacker.hp > 0) attacker.hp = Math.min(attacker.maxHp, attacker.hp + amount * perks.lifesteal);
+  if (target.perks.reflect && attacker !== target && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.floor(amount * target.perks.reflect));
+  if (debuff && target.hp > 0) target.buffs.push({ stat: debuff.stat, multiplier: debuff.multiplier, remainingMs: debuff.durationMs });
   ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, ...(combo === undefined ? {} : { combo }) });
 
   if (target.hp <= 0) {
@@ -218,11 +234,12 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
       damage: part.power,
       element: part.element,
       ttlMs: PROJECTILE_TTL_MS,
+      debuff: part.debuff,
     });
   } else if (part.kind === "area") {
     for (const target of ctx.actors) {
       if (canHit(actor, target) && Math.abs(target.x - actor.x) <= part.rangePx && Math.abs(target.y - actor.y) <= ATTACK_REACH_Y) {
-        dealDamage(actor, target, part.power, part.element, ctx);
+        dealDamage(actor, target, part.power, part.element, ctx, 1, undefined, part.debuff);
       }
     }
   } else {
@@ -241,8 +258,12 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
   if (spec.kind === "projectile" || spec.kind === "area" || spec.kind === "heal") {
     applyPart(actor, spec as ArenaPart, `${spec.id}-0`, ctx);
     (spec.extra ?? []).forEach((part, index) => applyPart(actor, part, `${spec.id}-${index + 1}`, ctx));
-  } else if (spec.kind === "buff" && spec.buffStat) {
-    actor.buffs.push({ stat: spec.buffStat, multiplier: spec.buffMultiplier ?? 1, remainingMs: spec.durationMs ?? 5000 });
+  } else if (spec.kind === "buff" && (spec.buffs || spec.buffStat)) {
+    const list = spec.buffs ?? [{ stat: spec.buffStat!, multiplier: spec.buffMultiplier ?? 1 }];
+    const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
+    for (const target of spec.buffAllies ? ctx.actors.filter((other) => sameCamp(other) && !isDead(other)) : [actor]) {
+      for (const buff of list) target.buffs.push({ stat: buff.stat, multiplier: buff.multiplier, remainingMs: spec.durationMs ?? 5000 });
+    }
   } else if (spec.kind === "summon") {
     ctx.spawned.push(createActor({
       id: `${actor.id}-clone-${ctx.timeMs}`,
@@ -284,7 +305,7 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       canHit(owner, target) && lo <= target.x + PROJECTILE_HIT_X && hi >= target.x - PROJECTILE_HIT_X
       && Math.abs(target.y - projectile.y) <= ATTACK_REACH_Y);
     if (owner && victim) {
-      dealDamage(owner, victim, projectile.damage, projectile.element, ctx);
+      dealDamage(owner, victim, projectile.damage, projectile.element, ctx, 1, undefined, projectile.debuff);
       continue;
     }
     const ttlMs = projectile.ttlMs - dt;

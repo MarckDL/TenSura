@@ -70,7 +70,8 @@ describe("real-time skills", () => {
     expect(toArenaSkill(skillsById["great-sage"])).toBeNull();
     expect(toArenaSkill(skillsById["predator"])).toBeNull(); // se usa con la tecla de devorar
     const waves = toArenaSkill(skillsById["ultrasonic-waves"])!;
-    expect(waves).toMatchObject({ id: "ultrasonic-waves", kind: "projectile", element: "magic", mpCost: 12, power: 25, cooldownMs: 3000 });
+    expect(waves).toMatchObject({ id: "ultrasonic-waves", kind: "area", element: "magic", mpCost: 12, power: 25, cooldownMs: 3000 });
+    expect(waves.debuff).toMatchObject({ stat: "spd", multiplier: 0.6 });
     expect(toArenaSkill(skillsById["thrower"])).not.toBeNull();
   });
 

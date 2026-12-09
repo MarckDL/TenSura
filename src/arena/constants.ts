@@ -34,3 +34,4 @@ export const DEVOUR_HEAL_FRACTION = 0.1;
 
 
 export const ARENA_ENEMY_POWER_SCALE = 0.4; // los stats de enemies.ts nacieron para turnos; en tiempo real el daño de str/mag se reduce
+export const EXECUTE_THRESHOLD = 0.3; // vida del objetivo bajo la que actúa el bono de remate

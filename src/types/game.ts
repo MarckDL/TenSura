@@ -82,11 +82,14 @@ export type CombatEffectDefinition =
   | { kind: "advisor" }
   | { kind: "analysis" }
   | { kind: "control-immunity" }
-  | { kind: "damage"; element: CombatElement; power: number }
+  | { kind: "damage"; element: CombatElement; power: number; shape?: "projectile" | "area"; debuff?: { stat: StatKey; percent: number; durationTurns: number } }
+  | { kind: "buffs"; buffs: { stat: StatKey; percent: number }[]; durationTurns: number; allies?: boolean }
+  | { kind: "lifesteal"; percent: number }
+  | { kind: "survive" }
   | { kind: "heal"; percentMaxHp: number }
   | { kind: "status"; statusId: string; durationTurns: number }
   | { kind: "stat-buff"; stat: StatKey; percent: number; durationTurns?: number }
-  | { kind: "damage-modifier"; percent: number; condition?: string }
+  | { kind: "damage-modifier"; percent: number; condition?: "low-hp" | "execute" }
   | { kind: "reflect"; percent: number }
   | { kind: "summon"; summonId: string; durationTurns: number }
   | { kind: "utility"; utilityId: string; value?: number };

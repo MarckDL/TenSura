@@ -22,7 +22,10 @@ export type ArenaPart = {
   power: number; // heal: fracción de la vida máxima
   element: CombatElement;
   rangePx: number; // area: radio
+  debuff?: Debuff; // se aplica al objetivo golpeado
 };
+
+export type Debuff = { stat: StatKey; multiplier: number; durationMs: number };
 
 export type ArenaSkillSpec = {
   id: string;
@@ -33,6 +36,9 @@ export type ArenaSkillSpec = {
   element: CombatElement;
   rangePx: number; // area: radio
   extra?: ArenaPart[]; // partes adicionales de una habilidad híbrida
+  debuff?: Debuff;
+  buffs?: { stat: StatKey; multiplier: number }[]; // buff con varias estadísticas
+  buffAllies?: boolean; // el buff alcanza también a los aliados de tu bando
   buffStat?: StatKey;
   buffMultiplier?: number;
   durationMs?: number; // buff y summon
@@ -63,6 +69,7 @@ export type ArenaActor = {
   resistances: Partial<Record<CombatElement, number>>;
   buffs: Buff[];
   flags: Record<string, boolean>;
+  perks: Record<string, number>; // lifesteal, reflect, damage, lowHp, execute (fracciones)
   skills: ArenaSkillSpec[];
   regenPctPerSec: number;
   lifetimeMs?: number;
@@ -77,6 +84,7 @@ export type Projectile = {
   damage: number;
   element: CombatElement;
   ttlMs: number;
+  debuff?: Debuff;
 };
 
 export type Corpse = { id: string; defId: string; x: number };

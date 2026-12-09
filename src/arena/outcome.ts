@@ -6,6 +6,7 @@ import { useCityStore } from "../store/useCityStore";
 import { useGameStore } from "../store/useGameStore";
 import { usePlayerStore } from "../store/usePlayerStore";
 import type { CombatRewards } from "../types/game";
+import { ownedPerk } from "../data/skillEffects";
 import { DEVOUR_HEAL_FRACTION, DEVOUR_RANGE } from "./constants";
 import type { ArenaState } from "./types";
 
@@ -50,7 +51,7 @@ export const canDevour = (): boolean => {
   return skillIds.includes("predator") || skillIds.includes("gluttony") || skillIds.includes("beelzebuth");
 };
 
-// Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura el 10 %.
+// Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura según tus habilidades (10 % base).
 export const devourCorpse = (state: ArenaState, playerId: string, allowed: boolean): ArenaState => {
   const player = state.actors.find((actor) => actor.id === playerId);
   if (!allowed || !player || player.hp <= 0) return state;
@@ -61,15 +62,19 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
   if (!corpse) return state;
 
   const store = usePlayerStore.getState();
+  const owned = [...store.player.skillIds, ...store.player.intrinsicSkillIds];
+  const heal = Math.max(DEVOUR_HEAL_FRACTION, ownedPerk("devourHeal", owned));
+  const mpBack = ownedPerk("devourMp", owned);
+  const fragmentLimit = 3 + Math.round(ownedPerk("fragmentBonus", owned) * 10);
   store.grantSkillPractice(corpse.defId);
   const fragmentSkill = practiceSkillsByEnemyId[corpse.defId]?.[0];
   // 30 % de fragmento, determinista según el tiempo de la partida (sin Math.random).
-  if (fragmentSkill && Math.floor(state.timeMs) % 10 < 3) store.addSkillFragments(fragmentSkill, 1);
+  if (fragmentSkill && Math.floor(state.timeMs) % 10 < fragmentLimit) store.addSkillFragments(fragmentSkill, 1);
 
   return {
     ...state,
     corpses: state.corpses.filter((candidate) => candidate.id !== corpse.id),
     actors: state.actors.map((actor) =>
-      actor.id === playerId ? { ...actor, hp: Math.min(actor.maxHp, actor.hp + actor.maxHp * DEVOUR_HEAL_FRACTION) } : actor),
+      actor.id === playerId ? { ...actor, hp: Math.min(actor.maxHp, actor.hp + actor.maxHp * heal), mp: Math.min(actor.maxMp, actor.mp + actor.maxMp * mpBack) } : actor),
   };
 };

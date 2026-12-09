@@ -1,3 +1,4 @@
+import { ownedPerk } from "../data/skillEffects";
 import { create } from "zustand";
 import type Decimal from "break_eternity.js";
 import type { DecimalSource } from "break_eternity.js";
@@ -485,7 +486,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   grantCombatRewards: (rewards) =>
     set((state) => {
-      const experienceResult = applyExperience(state.player, decimal(rewards.experience));
+      const xpBonus = ownedPerk("xpBonus", [...state.player.skillIds, ...state.player.intrinsicSkillIds]);
+      const experienceResult = applyExperience(state.player, decimal(Math.floor(rewards.experience * (1 + xpBonus))));
       const progressedPlayer = experienceResult.player;
       const materials = { ...state.player.materials };
       const inventory = { ...state.player.inventory };
