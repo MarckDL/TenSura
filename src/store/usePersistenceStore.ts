@@ -47,6 +47,7 @@ const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveS
     buildingLevels: { ...useCityStore.getState().buildingLevels },
     magicules: useCityStore.getState().magicules,
     lastCollectAt: useCityStore.getState().lastCollectAt,
+    workerProgress: { ...useCityStore.getState().workerProgress },
   },
   allies: { allies: useAllyStore.getState().allies.map((member) => ({ ...member })) },
   missions: { accepted: { ...useMissionStore.getState().accepted }, completed: [...useMissionStore.getState().completed] },
@@ -86,8 +87,8 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       clearedStageIds: snapshot.stages.clearedStageIds,
       killCounts: { ...snapshot.stages.killCounts },
     });
-    useCityStore.setState({ ...snapshot.city });
-    useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member })) });
+    useCityStore.setState({ ...snapshot.city, workerProgress: { ...snapshot.city.workerProgress } });
+    useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member, xp: member.xp ?? 0 })) });
     useMissionStore.setState({ accepted: { ...snapshot.missions?.accepted }, completed: [...(snapshot.missions?.completed ?? [])] });
     useQuizStore.setState({
       status: snapshot.quiz.status,

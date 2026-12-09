@@ -1,6 +1,7 @@
 import { practiceSkillsByEnemyId } from "../data/skillProgression";
 import type { StageDef } from "../data/stages";
 import { enemiesById } from "../data/enemies";
+import { useAllyStore } from "../store/useAllyStore";
 import { useCityStore } from "../store/useCityStore";
 import { useGameStore } from "../store/useGameStore";
 import { usePlayerStore } from "../store/usePlayerStore";
@@ -38,6 +39,7 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
   const rewards = sumRewards(killed.map((actor) => actor.defId));
   usePlayerStore.getState().grantCombatRewards(rewards);
   useGameStore.getState().recordStageClear(stage.id);
+  useAllyStore.getState().grantCompanionXp(rewards.experience);
   useGameStore.getState().recordKills(killed.map((actor) => actor.defId));
   useCityStore.getState().addMagicules(killed.reduce((total, actor) => total + enemiesById[actor.defId].recommendedLevel * 2, 0));
   return { rewards };

@@ -1,6 +1,7 @@
 import type { FusedSkillRecord, QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
 import { allyDefsById, type AllyDef } from "../data/allies";
+import { ALLY_MAX_LEVEL } from "../data/allyGrowth";
 import { buildingsById } from "../data/buildings";
 import { stages } from "../data/stages";
 import { enemiesById } from "../data/enemies";
@@ -52,6 +53,7 @@ export type PersistedCityState = {
   buildingLevels: Record<string, number>;
   magicules: number;
   lastCollectAt: number;
+  workerProgress?: Record<string, number>;
 };
 
 export type PersistedAlly = {
@@ -59,6 +61,7 @@ export type PersistedAlly = {
   defId: AllyDef["id"];
   name: string;
   level: number;
+  xp?: number;
   role: "idle" | "companion" | "worker";
   buildingId: string | null;
 };
@@ -273,7 +276,11 @@ const validateCity = (raw: unknown): PersistedCityState | null => {
     if (!def || !Number.isInteger(level) || (level as number) < 0 || (level as number) > def.maxLevel) return null;
     buildingLevels[id] = level as number;
   }
-  return { buildingLevels, magicules: raw.magicules, lastCollectAt: raw.lastCollectAt };
+  const workerProgress: Record<string, number> = {};
+  if (isObject(raw.workerProgress)) {
+    for (const [id, value] of Object.entries(raw.workerProgress)) if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1000) workerProgress[id] = value;
+  }
+  return { buildingLevels, magicules: raw.magicules, lastCollectAt: raw.lastCollectAt, workerProgress };
 };
 
 const allyRoles = ["idle", "companion", "worker"] as const;
@@ -288,7 +295,9 @@ const validateAllies = (raw: unknown): PersistedAllyState | null => {
     if (typeof id !== "string" || typeof defId !== "string" || !allyDefsById[defId as keyof typeof allyDefsById]
       || typeof name !== "string" || !name.trim() || !Number.isInteger(level) || (level as number) < 1
       || !allyRoles.includes(role as (typeof allyRoles)[number]) || !validBuilding) return null;
-    allies.push({ id, defId: defId as AllyDef["id"], name, level: level as number, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
+    const safeLevel = Math.min(ALLY_MAX_LEVEL, level as number);
+    const xp = typeof entry.xp === "number" && Number.isFinite(entry.xp) && entry.xp >= 0 && safeLevel < ALLY_MAX_LEVEL ? Math.floor(entry.xp) : 0;
+    allies.push({ id, defId: defId as AllyDef["id"], name, level: safeLevel, xp, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
   }
   return { allies };
 };

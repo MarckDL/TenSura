@@ -83,9 +83,9 @@ describe("roles", () => {
 describe("magicule production", () => {
   it("collect pays 5 per building level per minute, +10% per worker, capped at 8 hours", () => {
     city({ "council-hall": 1 }, 0);
-    useCityStore.getState().collect(1000, 1); // primera llamada: solo fija la hora
+    useCityStore.getState().collect(1000, []); // primera llamada: solo fija la hora
     expect(useCityStore.getState().magicules).toBe(0);
-    useCityStore.getState().collect(1000 + 100 * HOUR, 1);
+    useCityStore.getState().collect(1000 + 100 * HOUR, [{ id: "w", defId: "goblin-clan", level: 1, role: "worker", buildingId: "council-hall" }]);
     expect(useCityStore.getState().magicules).toBe(Math.floor(5 * 1.1 * 480));
   });
 });

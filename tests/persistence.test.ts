@@ -168,7 +168,7 @@ describe("guardado versión 2: etapas, ciudad y aliados", () => {
     useGameStore.getState().recordVictory("common-slime", emptyRewards);
     useGameStore.getState().recordStageClear("jura-cave");
     useCityStore.setState({ buildingLevels: { "council-hall": 2 }, magicules: 321, lastCollectAt: 1234 });
-    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, role: "worker", buildingId: "council-hall" }] });
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, xp: 0, role: "worker", buildingId: "council-hall" }] });
   };
 
   it("v2 round-trips through export/import", () => {
@@ -178,7 +178,7 @@ describe("guardado versión 2: etapas, ciudad y aliados", () => {
     usePersistenceStore.getState().importSave(payload);
     expect(useGameStore.getState().clearedStageIds).toEqual(["jura-cave"]);
     expect(useCityStore.getState()).toMatchObject({ buildingLevels: { "council-hall": 2 }, magicules: 321, lastCollectAt: 1234 });
-    expect(useAllyStore.getState().allies).toEqual([{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, role: "worker", buildingId: "council-hall" }]);
+    expect(useAllyStore.getState().allies).toEqual([{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 1, xp: 0, role: "worker", buildingId: "council-hall" }]);
   });
 
   it("a v1 snapshot loads keeping player, inventory and defeated enemies, with empty city and allies", () => {
@@ -286,5 +286,39 @@ describe("missions persistence", () => {
     useMissionStore.setState({ accepted: {}, completed: ["recruit-goblin"] });
     usePersistenceStore.getState().wipeAll();
     expect(useMissionStore.getState().completed).toEqual([]);
+  });
+});
+
+describe("ally growth persistence", () => {
+  it("keeps ally level/xp and worker progress, and old saves default to xp 0 and no progress", () => {
+    useCityStore.setState({ buildingLevels: { forge: 1 }, workerProgress: { "ally-1": 0.25 } });
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "Gobta", level: 3, xp: 40, role: "worker", buildingId: "forge" }] });
+    usePersistenceStore.getState().saveNow();
+    useCityStore.getState().resetCity();
+    useAllyStore.getState().resetAllies();
+    usePersistenceStore.getState().loadSave();
+    expect(useAllyStore.getState().allies[0]).toMatchObject({ level: 3, xp: 40 });
+    expect(useCityStore.getState().workerProgress).toEqual({ "ally-1": 0.25 });
+
+    const key = Object.keys(localStorage).find((name) => name.includes("save"))!;
+    const raw = JSON.parse(localStorage.getItem(key)!);
+    delete raw.allies.allies[0].xp;
+    delete raw.city.workerProgress;
+    localStorage.setItem(key, JSON.stringify(raw));
+    usePersistenceStore.getState().loadSave();
+    expect(useAllyStore.getState().allies[0].xp).toBe(0);
+    expect(useCityStore.getState().workerProgress).toEqual({});
+  });
+
+  it("clamps an edited ally level to the cap and rejects a negative xp by resetting it", () => {
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "goblin-clan", name: "G", level: 1, xp: 0, role: "idle", buildingId: null }] });
+    usePersistenceStore.getState().saveNow();
+    const key = Object.keys(localStorage).find((name) => name.includes("save"))!;
+    const raw = JSON.parse(localStorage.getItem(key)!);
+    raw.allies.allies[0].level = 999;
+    raw.allies.allies[0].xp = -5;
+    localStorage.setItem(key, JSON.stringify(raw));
+    usePersistenceStore.getState().loadSave();
+    expect(useAllyStore.getState().allies[0]).toMatchObject({ level: 20, xp: 0 });
   });
 });

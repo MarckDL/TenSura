@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { buildings, type BuildingDef } from "../../data/buildings";
-import { useAllyStore } from "../../store/useAllyStore";
+import { tickCity } from "../../store/cityTick";
 import { useCityStore } from "../../store/useCityStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { costStatus } from "../../utils/costStatus";
@@ -54,15 +54,13 @@ const detail: Record<string, () => ReactElement> = {
 };
 
 export function TempestScreen() {
-  const workers = useAllyStore((state) => state.allies.filter((member) => member.role === "worker").length);
-  const collect = useCityStore((state) => state.collect);
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
-    collect(Date.now(), workers);
-    const timer = setInterval(() => collect(Date.now(), workers), 30_000);
+    tickCity(Date.now());
+    const timer = setInterval(() => tickCity(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, [collect, workers]);
+  }, []);
 
   const Detail = openId ? detail[openId] : null;
   return (

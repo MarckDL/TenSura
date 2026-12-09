@@ -88,8 +88,12 @@ const buildDefinition = (a: SkillDefinition, b: SkillDefinition, id: string, nam
 
 const generationOf = (id: string, records: FusedSkillRecord[]) => records.find((record) => record.id === id)?.generation ?? 0;
 
+// Cada aliado trabajando en el Taller abarata la fusión un 5 % (máximo 20 %).
+export const workshopWorkerDiscount = (allies: { role: string; buildingId: string | null }[]): number =>
+  Math.min(0.2, allies.filter((member) => member.role === "worker" && member.buildingId === "skill-workshop").length * 0.05);
+
 // Calcula (sin tocar nada) qué saldría de fusionar dos habilidades y cuánto costaría.
-export const planFusion = (player: FusionPlayer, aId: string, bId: string, workshopLevel: number, customName?: string): FusionPlan => {
+export const planFusion = (player: FusionPlayer, aId: string, bId: string, workshopLevel: number, customName?: string, workerDiscount = 0): FusionPlan => {
   if (workshopLevel < 1) return fail("Construye el Taller de Habilidades para fusionar.");
   const owned = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
   if (!owned("degenerate") && !owned("fusionist")) return fail("Necesitas Degenerate o Fusionist para fusionar.");
@@ -104,7 +108,7 @@ export const planFusion = (player: FusionPlayer, aId: string, bId: string, works
   const name = customName?.trim().slice(0, 40) || `${a.name} + ${b.name}`;
   const generation = 1 + Math.max(generationOf(aId, player.fusedSkills), generationOf(bId, player.fusedSkills));
   const record: FusedSkillRecord = { id, name, parentIds: [aId, bId], generation };
-  const discount = workshopLevel >= 3 ? 0.8 : 1;
+  const discount = (workshopLevel >= 3 ? 0.8 : 1) * (1 - Math.min(0.2, Math.max(0, workerDiscount)));
   const generationFactor = FUSION_GENERATION_COST ** (generation - 1);
 
   let def: SkillDefinition;

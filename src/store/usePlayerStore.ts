@@ -120,7 +120,7 @@ export type PlayerStore = {
   addSkillFragments: (skillId: string, amount?: number) => void;
   captureSkills: (skillIds: string[]) => void;
   fuseSkill: (recipeId: string) => void;
-  fuseSkills: (aId: string, bId: string, workshopLevel: number, name?: string) => FusionResult;
+  fuseSkills: (aId: string, bId: string, workshopLevel: number, name?: string, workerDiscount?: number) => FusionResult;
   decomposeSkill: (skillId: string) => void;
   evolveSkill: (evolutionId: string) => void;
   equipItem: (itemId: string) => void;
@@ -434,8 +434,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
   }),
 
-  fuseSkills: (aId, bId, workshopLevel, name) => {
-    const plan = planFusion(get().player, aId, bId, workshopLevel, name);
+  fuseSkills: (aId, bId, workshopLevel, name, workerDiscount = 0) => {
+    const plan = planFusion(get().player, aId, bId, workshopLevel, name, workerDiscount);
     if (!plan.ok) return plan;
     if (!plan.affordable) return { ok: false, reason: `Faltan almas: cuesta ${plan.soulCost}.` };
     skillsById[plan.def.id] = plan.def;
