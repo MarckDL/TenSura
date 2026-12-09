@@ -248,7 +248,7 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
     const factor = part.power * (1 + Math.min(0.5, actor.stats.mag * 0.002));
     const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
     const targets = part.healAllies
-      ? ctx.actors.filter((other) => other === actor || (sameCamp(other) && !isDead(other) && Math.abs(other.x - actor.x) <= HEAL_ALLY_RANGE))
+      ? ctx.actors.filter((other) => other === actor || (sameCamp(other) && !isDead(other) && Math.abs(other.x - actor.x) <= Math.max(HEAL_ALLY_RANGE, part.healRangePx ?? 0)))
       : [actor];
     for (const target of targets) target.hp = Math.min(target.maxHp, target.hp + target.maxHp * factor);
   }

@@ -24,6 +24,7 @@ export type ArenaPart = {
   rangePx: number; // area: radio
   debuff?: Debuff; // se aplica al objetivo golpeado
   healAllies?: boolean; // heal: cura también a los aliados vivos de tu bando en HEAL_ALLY_RANGE
+  healRangePx?: number; // heal: radio propio (el rango lo amplía)
 };
 
 export type Debuff = { stat: StatKey; multiplier: number; durationMs: number };
@@ -44,6 +45,7 @@ export type ArenaSkillSpec = {
   buffMultiplier?: number;
   durationMs?: number; // buff y summon
   healAllies?: boolean; // heal: alcanza a los aliados cercanos
+  healRangePx?: number; // heal: radio propio (el rango lo amplía)
   summonCount?: number; // summon: copias por lanzamiento (el rango las aumenta)
   summonId?: string; // summon: clave de summons.ts (por defecto "clone")
 };
