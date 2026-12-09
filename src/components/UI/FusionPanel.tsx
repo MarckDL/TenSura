@@ -53,7 +53,7 @@ export function FusionPanel() {
                 <ul className="mt-2 space-y-0.5 text-xs text-slate-300">
                   {fusionComparison(skillsById[plan.record.parentIds[0]], skillsById[plan.record.parentIds[1]], plan.def).map((text) => <li key={text}>{text}</li>)}
                 </ul>
-                <p className="mt-1 text-xs text-slate-400">Cada parte conserva el 80 % de su poder, pero la suma supera a cualquiera de las dos y se lanza con una sola recarga: el promedio de ambas, no la más larga.</p>
+                <p className="mt-1 text-xs text-slate-400">Cada parte conserva el 80 % de su poder, pero la suma supera a cualquiera de las dos y se lanza con una sola recarga (el promedio de ambas) y un MP moderado: la más cara más el 40 % de la otra.</p>
               </>
             )}
             <p className={`mt-1 text-xs ${plan.affordable ? "text-emerald-300" : "text-rose-300"}`}>

@@ -31,7 +31,7 @@ describe("planFusion · actives", () => {
     expect(plan.def.id).toBe(fusedId("black-ray", "flame-breath"));
     expect(plan.def.name).toBe("Rayo Negro + Aliento de Llamas");
     expect(plan.def.actionType).toBe("active");
-    expect(plan.def.mpCost.toNumber()).toBe(24); // (20+10) * 0.8
+    expect(plan.def.mpCost.toNumber()).toBe(24); // 20 + 0.4 * 10
     expect(plan.def.combatEffect).toEqual({ kind: "fusion", parts: [
       { shape: "projectile", element: "fire", power: 24 },
       { shape: "projectile", element: "dark", power: 20 },
@@ -193,5 +193,22 @@ describe("fusion cooldown balance", () => {
     skillsById["flame-breath"] = saved;
     if (!mixed.ok) throw new Error("fusion failed");
     expect(mixed.def.cooldownTurns).toBe(4); // (2 + 6) / 2, no 6
+  });
+});
+
+describe("planFusion · mp growth", () => {
+  it("chained fusions raise power but keep mp near the strongest parent", () => {
+    let fused: FusedSkillRecord[] = [];
+    let current = "black-ray";
+    const base = skillsById["black-ray"].mpCost.toNumber();
+    for (const other of ["flame-breath", "reaper", "thrower"]) {
+      const p = player({ fusedSkills: fused, skillIds: ["degenerate", "black-ray", "reaper", "thrower", ...fused.map((f) => f.id)], intrinsicSkillIds: ["flame-breath"] });
+      const plan = planFusion(p, current, other, 3);
+      if (!plan.ok) throw new Error(plan.reason);
+      registerFusedSkills([plan.record]);
+      fused = [...fused, plan.record];
+      current = plan.record.id;
+    }
+    expect(skillsById[current].mpCost.toNumber()).toBeLessThanOrEqual(base * 2.5);
   });
 });
