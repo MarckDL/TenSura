@@ -1,4 +1,4 @@
-import { DEFINITIVE_ECHO, clampRank, rankCooldownMult, rankDurationMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
+import { DEFINITIVE_ECHO, clampRank, summonCountForRank, rankCooldownMult, rankDurationMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
 import { skillsById } from "../data/skills";
 import type { SkillDefinition } from "../types/game";
 import { MAX_RESISTANCE } from "./constants";
@@ -28,6 +28,7 @@ const applyRank = (spec: ArenaSkillSpec, rank: number): ArenaSkillSpec => {
     debuff: scaled.debuff,
     cooldownMs: spec.cooldownMs * rankCooldownMult(rank),
     ...(extra || echo.length ? { extra: [...(extra ?? []), ...echo] } : {}),
+    ...(spec.kind === "summon" ? { summonCount: summonCountForRank(rank) } : {}),
     ...(spec.durationMs ? { durationMs: spec.durationMs * rankDurationMult(rank) } : {}),
     ...(spec.buffs ? { buffs: spec.buffs.map((buff) => ({ ...buff, multiplier: 1 + (buff.multiplier - 1) * rankPassiveMult(rank) })) } : {}),
     ...(spec.buffMultiplier ? { buffMultiplier: 1 + (spec.buffMultiplier - 1) * rankPassiveMult(rank) } : {}),
@@ -94,6 +95,7 @@ export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[], rank
         next.resistances[single.element] = Math.min(MAX_RESISTANCE, (next.resistances[single.element] ?? 0) + single.percent * m);
       } else if (single.kind === "advisor") {
         next.flags = { ...next.flags, analysis: true };
+        next.perks.analysis = Math.max(next.perks.analysis ?? 0, clampRank(ranks[id]));
       } else if (single.kind === "regeneration") {
         next.regenPctPerSec += single.percentMaxHp * m;
       } else if (single.kind === "lifesteal") {

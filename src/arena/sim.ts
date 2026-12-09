@@ -274,15 +274,17 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
   } else if (spec.kind === "summon") {
     const summon = summonDefs[spec.summonId ?? "clone"] ?? summonDefs.clone;
     const stats = scaleStats(actor.stats, summon.statFactor);
-    ctx.spawned.push(createActor({
-      id: `${actor.id}-${spec.summonId ?? "clone"}-${ctx.timeMs}`,
-      side: actor.side === "enemy" ? "enemy" : "ally",
-      defId: summon.defId,
-      stats: summon.skills ? { ...stats, mp: Math.max(stats.mp, 100) } : stats,
-      skills: summon.skills ?? [],
-      x: actor.x - actor.facing * 40,
-      lifetimeMs: spec.durationMs ?? 10000,
-    }));
+    for (let i = 0; i < (spec.summonCount ?? 1); i++) {
+      ctx.spawned.push(createActor({
+        id: `${actor.id}-${spec.summonId ?? "clone"}-${ctx.timeMs}-${i}`,
+        side: actor.side === "enemy" ? "enemy" : "ally",
+        defId: summon.defId,
+        stats: summon.skills ? { ...stats, mp: Math.max(stats.mp, 100) } : stats,
+        skills: summon.skills ?? [],
+        x: actor.x - actor.facing * (40 + 30 * i),
+        lifetimeMs: spec.durationMs ?? 10000,
+      }));
+    }
   }
   return true;
 };

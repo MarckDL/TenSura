@@ -13,6 +13,7 @@ export const rankPowerMult = (rank: number): number => 1 + 0.25 * clampRank(rank
 export const rankCooldownMult = (rank: number): number => 1 - 0.08 * clampRank(rank);
 export const rankPassiveMult = (rank: number): number => 1 + 0.3 * clampRank(rank); // % de pasivas, buffs y debuffs
 export const rankDurationMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // buffs e invocaciones
+export const summonCountForRank = (rank: number): number => 1 + (clampRank(rank) >= 1 ? 1 : 0) + (clampRank(rank) >= 3 ? 1 : 0); // Clonación: 1 → 2 (Avanzada) → 3 (Definitiva)
 export const DEFINITIVE_ECHO = 0.5; // rango 3: las activas de daño añaden un eco con el 50 % del poder
 
 const SOUL_BASE: Record<SkillDefinition["category"], number> = { intrinsic: 100, support: 150, unique: 300, ultimate: 600 };
@@ -34,3 +35,7 @@ export const rankCost = (skill: SkillDefinition, nextRank: number): RankCost => 
     ...(rank === MAX_RANK ? { requiresStageId: ORC_LORD_STAGE_ID } : {}),
   };
 };
+
+// Una híbrida nace con el rango medio (hacia abajo) de sus dos partes: fusionar habilidades mejoradas conserva parte de su mejora.
+export const inheritedRank = (ranks: Record<string, number>, aId: string, bId: string): number =>
+  Math.floor((clampRank(ranks[aId]) + clampRank(ranks[bId])) / 2);

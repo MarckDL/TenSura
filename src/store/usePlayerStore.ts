@@ -11,7 +11,7 @@ import { materialSellValues } from "../data/materialEconomy";
 import { recipesById } from "../data/recipes";
 import { shopOffersById } from "../data/shopOffers";
 import { skillsById } from "../data/skills";
-import { MAX_RANK, rankCost } from "../data/skillRanks";
+import { MAX_RANK, inheritedRank, rankCost } from "../data/skillRanks";
 import { practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
 import type { CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
@@ -446,7 +446,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     if (!plan.affordable) return { ok: false, reason: `Faltan almas: cuesta ${plan.soulCost}.` };
     skillsById[plan.def.id] = plan.def;
     set((state) => {
-      const next = { ...state.player, souls: state.player.souls.minus(plan.soulCost), skillIds: [...state.player.skillIds, plan.def.id], fusedSkills: [...state.player.fusedSkills, plan.record] };
+      const inherited = inheritedRank(state.player.skillRanks, aId, bId);
+      const next = { ...state.player, souls: state.player.souls.minus(plan.soulCost), skillIds: [...state.player.skillIds, plan.def.id], fusedSkills: [...state.player.fusedSkills, plan.record], skillRanks: inherited > 0 ? { ...state.player.skillRanks, [plan.def.id]: inherited } : state.player.skillRanks };
       return { player: { ...next, ...sanitizeLoadout(next, next.activeSkillLoadoutIds, next.passiveSkillLoadoutIds, next.spiritSkillLoadoutId) } };
     });
     return { ok: true, name: plan.def.name };

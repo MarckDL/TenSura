@@ -44,6 +44,7 @@ export type ArenaSkillSpec = {
   buffMultiplier?: number;
   durationMs?: number; // buff y summon
   healAllies?: boolean; // heal: alcanza a los aliados cercanos
+  summonCount?: number; // summon: copias por lanzamiento (el rango las aumenta)
   summonId?: string; // summon: clave de summons.ts (por defecto "clone")
 };
 

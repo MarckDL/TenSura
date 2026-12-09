@@ -1,5 +1,5 @@
 import { toArenaSkill } from "../arena/skills";
-import { RANK_NAMES, clampRank, rankPassiveMult, rankPowerMult } from "./skillRanks";
+import { RANK_NAMES, clampRank, rankPassiveMult, rankPowerMult, summonCountForRank } from "./skillRanks";
 import { ownershipPerks } from "./skillEffects";
 import type { CombatEffectDefinition, FusionPart, SkillDefinition } from "../types/game";
 
@@ -58,7 +58,7 @@ const ownershipText = (skill: SkillDefinition): string => {
 const summarize = (skill: SkillDefinition, rank = 0): string => {
   const m = rankPassiveMult(rank);
   const effect = skill.combatEffect;
-  if (skill.id === "great-sage") return "Análisis: muestra el nombre y la vida de cada enemigo sobre su cabeza.";
+  if (skill.id === "great-sage") return `Análisis: muestra el nombre y la vida de cada enemigo${rank >= 1 ? ", su nivel" : ""}${rank >= 2 ? ", inmunidades y resistencias" : ""}${rank >= 3 ? " y avisa cuando va a atacar" : ""}.`;
   if (skill.id === "predator") return "Pulsa L junto a un cadáver para devorarlo: gana práctica de habilidad y fragmentos.";
 
   if (skill.id === "degenerate" || skill.id === "fusionist") return "No se equipa ni se lanza: permite fusionar habilidades en el Taller de Habilidades de Tempest.";
@@ -75,7 +75,7 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
     const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent * m)}`).join(", ");
     return `${skill.actionType === "spirit" ? "Espíritu: " : ""}${effect.allies ? "Tú y tus aliados" : "Tú"}: ${list} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   }
-  if (effect?.kind === "summon") return `Invoca ${summonLabel(effect.summonId)} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
+  if (effect?.kind === "summon") return `Invoca ${summonCountForRank(rank) > 1 ? `${summonCountForRank(rank)} copias de ` : ""}${summonLabel(effect.summonId)} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   const spec = toArenaSkill(skill, rank);
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;

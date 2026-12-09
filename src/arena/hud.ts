@@ -16,7 +16,14 @@ export const analysisLabels = (state: ArenaState): { x: number; y: number; text:
   for (const actor of foes) {
     // Etiquetas de enemigos pegados se apilan hacia arriba para no pisarse.
     const crowd = placed.filter((label) => Math.abs(label.x - actor.x) < LABEL_WIDTH).length;
-    placed.push({ x: actor.x, y: actor.y - crowd * LABEL_LINE, text: `${enemiesById[actor.defId]?.name ?? actor.defId} ${Math.ceil(actor.hp)}/${Math.ceil(actor.maxHp)}` });
+    const tier = player.perks.analysis ?? 0; // rango de la habilidad de análisis: 1 nivel, 2 resistencias, 3 aviso de ataque
+    const def = enemiesById[actor.defId];
+    const extra = [
+      tier >= 1 && def ? `Nv ${def.recommendedLevel}` : "",
+      tier >= 2 && def ? [...def.immunities.map((e) => `inmune ${e}`), ...Object.entries(def.resistances).filter(([, v]) => (v ?? 0) >= 0.3).map(([e]) => `resiste ${e}`)].join(", ") : "",
+      tier >= 3 && actor.state === "attack" ? "¡ATACA!" : "",
+    ].filter(Boolean).join(" · ");
+    placed.push({ x: actor.x, y: actor.y - crowd * LABEL_LINE, text: `${def?.name ?? actor.defId} ${Math.ceil(actor.hp)}/${Math.ceil(actor.maxHp)}${extra ? ` · ${extra}` : ""}` });
   }
   return placed;
 };
