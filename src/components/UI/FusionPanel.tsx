@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { combatSummary } from "../../data/skillHelp";
+import { combatSummary, fusionComparison } from "../../data/skillHelp";
 import { skillsById } from "../../data/skills";
 import { useAllyStore } from "../../store/useAllyStore";
 import { useCityStore } from "../../store/useCityStore";
@@ -32,7 +32,7 @@ export function FusionPanel() {
     <section className="rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
       <h3 className="font-semibold text-fuchsia-100">Fusión libre</h3>
       <p className="mt-1 text-xs text-slate-400">
-        Combina dos habilidades activas (o dos pasivas desde el Taller nivel 2) en una híbrida que hace lo de ambas. Las originales se conservan.
+        Combina dos habilidades activas (o dos pasivas desde el Taller nivel 2) en una híbrida que hace lo de ambas. Las originales se conservan, y una híbrida puede fusionarse otra vez con cualquier habilidad (cada generación cuesta ×1,5; no evolucionan por la ruta lineal).
         Cada parte pierde un 20 % de poder, pero la híbrida gasta un solo hueco y un solo enfriamiento. Híbridas: {player.fusedSkills.length}/{fusionLimit(workshopLevel)}.{workerDiscount > 0 ? ` Tus aliados del Taller abaratan un ${Math.round(workerDiscount * 100)} %.` : ""}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -48,6 +48,14 @@ export function FusionPanel() {
           <>
             <p className="font-semibold text-white">{plan.def.name}</p>
             <p className="mt-1 text-xs text-emerald-200">{combatSummary(plan.def)}</p>
+            {plan.def.actionType === "active" && (
+              <>
+                <ul className="mt-2 space-y-0.5 text-xs text-slate-300">
+                  {fusionComparison(skillsById[plan.record.parentIds[0]], skillsById[plan.record.parentIds[1]], plan.def).map((text) => <li key={text}>{text}</li>)}
+                </ul>
+                <p className="mt-1 text-xs text-slate-400">Cada parte conserva el 80 % de su poder, pero la suma supera a cualquiera de las dos y se lanza con una sola recarga: el promedio de ambas, no la más larga.</p>
+              </>
+            )}
             <p className={`mt-1 text-xs ${plan.affordable ? "text-emerald-300" : "text-rose-300"}`}>
               Costo: {plan.soulCost} almas (tienes {Math.floor(player.souls.toNumber())}){plan.def.actionType === "active" ? ` · ${plan.def.mpCost.toNumber()} MP` : ""}
             </p>

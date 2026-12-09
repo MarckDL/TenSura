@@ -178,3 +178,20 @@ describe("persistence of hybrids", () => {
     expect(deserializePlayer(saved)?.fusedSkills).toEqual([]);
   });
 });
+
+describe("fusion cooldown balance", () => {
+  it("uses the rounded-up average of both parents, not the longest", () => {
+    const player = { skillIds: ["degenerate", "black-ray"], intrinsicSkillIds: ["flame-breath"], souls: decimal(5000), fusedSkills: [] };
+    const plan = planFusion(player, "black-ray", "flame-breath", 1);
+    if (!plan.ok) throw new Error("fusion failed");
+    const [a, b] = [skillsById["black-ray"].cooldownTurns, skillsById["flame-breath"].cooldownTurns];
+    expect(plan.def.cooldownTurns).toBe(Math.ceil((a + b) / 2));
+    const slow = { ...skillsById["flame-breath"], cooldownTurns: 6 };
+    const saved = skillsById["flame-breath"];
+    skillsById["flame-breath"] = slow;
+    const mixed = planFusion(player, "black-ray", "flame-breath", 1);
+    skillsById["flame-breath"] = saved;
+    if (!mixed.ok) throw new Error("fusion failed");
+    expect(mixed.def.cooldownTurns).toBe(4); // (2 + 6) / 2, no 6
+  });
+});

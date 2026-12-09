@@ -125,7 +125,7 @@ export const planFusion = (player: FusionPlayer, aId: string, bId: string, works
     def = buildDefinition(a, b, id, name, {
       actionType: "active",
       mpCost: decimal(Math.round((a.mpCost.toNumber() + b.mpCost.toNumber()) * FUSION_VALUE_FACTOR)),
-      cooldownTurns: Math.max(a.cooldownTurns, b.cooldownTurns),
+      cooldownTurns: Math.ceil((a.cooldownTurns + b.cooldownTurns) / 2), // equilibrio: ni la más larga ni la más corta
       power: decimal(round2(damage.reduce((sum, part) => sum + part.power, 0))),
       element,
       combatEffect: { kind: "fusion", parts },

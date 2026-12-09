@@ -69,3 +69,16 @@ describe("fusion panel · workshop workers", () => {
     useAllyStore.getState().resetAllies();
   });
 });
+
+describe("fusion panel · what improves", () => {
+  it("compares both parents with the hybrid: power, MP and cooldown", () => {
+    render(<FusionPanel />);
+    pick("black-ray", "flame-breath");
+    const preview = screen.getByLabelText("Vista previa");
+    expect(preview).toHaveTextContent("Rayo Negro: poder 25");
+    expect(preview).toHaveTextContent("Aliento de Llamas: poder 30");
+    expect(preview).toHaveTextContent("Híbrida: poder total 44");
+    expect(preview).toHaveTextContent(/recarga \d+ s/);
+    expect(preview).toHaveTextContent("Cada parte conserva el 80 % de su poder");
+  });
+});

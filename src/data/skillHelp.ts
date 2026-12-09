@@ -48,3 +48,11 @@ export const combatSummary = (skill: SkillDefinition): string => {
   }
   return "Sin efecto en combate todavía.";
 };
+
+const cooldownSeconds = (skill: SkillDefinition): number => Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000);
+
+// Líneas "antes → después" de una fusión de activas: poder, MP y recarga de cada padre y de la híbrida.
+export const fusionComparison = (a: SkillDefinition, b: SkillDefinition, hybrid: SkillDefinition): string[] => {
+  const line = (label: string, skill: SkillDefinition) => `${label}: poder ${Math.round(skill.power.toNumber())} · ${skill.mpCost.toNumber()} MP · recarga ${cooldownSeconds(skill)} s`;
+  return [line(a.name, a), line(b.name, b), line("Híbrida", { ...hybrid, power: hybrid.power }).replace("poder ", "poder total ")];
+};
