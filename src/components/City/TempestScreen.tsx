@@ -10,6 +10,7 @@ import { ShopPanel } from "../UI/ShopPanel";
 import { SkillLabPanel } from "../UI/SkillLabPanel";
 import { GettingStarted } from "../Game/GettingStarted";
 import { AlliesPanel } from "./AlliesPanel";
+import { MissionBoard } from "./MissionBoard";
 
 function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open: boolean; onOpen: () => void }) {
   const player = usePlayerStore((state) => state.player);
@@ -47,8 +48,23 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
   );
 }
 
+function CouncilHall() {
+  const [tab, setTab] = useState<"missions" | "allies">("missions");
+  return (
+    <div>
+      <div className="mb-3 flex gap-1" role="tablist" aria-label="Sala del Consejo">
+        {([["missions", "Tablón de misiones"], ["allies", "Aliados"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === id ? "bg-amber-300 text-slate-950" : "text-slate-300 hover:bg-slate-800"}`}>{label}</button>
+        ))}
+      </div>
+      {tab === "missions" ? <MissionBoard /> : <AlliesPanel />}
+    </div>
+  );
+}
+
 const detail: Record<string, () => ReactElement> = {
-  "council-hall": () => <AlliesPanel />,
+  "council-hall": () => <CouncilHall />,
   forge: () => <><CraftingPanel /><ShopPanel /><MaterialExchangePanel /></>,
   "skill-workshop": () => <SkillLabPanel />,
 };

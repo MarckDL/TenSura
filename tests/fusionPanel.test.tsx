@@ -53,3 +53,19 @@ describe("fusion panel", () => {
     expect(screen.getByLabelText("Vista previa")).toHaveTextContent(/Degenerate o Fusionist/);
   });
 });
+
+describe("fusion panel · workshop workers", () => {
+  it("allies working in the workshop lower the previewed cost", async () => {
+    const { useAllyStore } = await import("../src/store/useAllyStore");
+    useAllyStore.setState({ allies: [
+      { id: "a", defId: "goblin-clan", name: "A", level: 1, xp: 0, role: "worker", buildingId: "skill-workshop" },
+      { id: "b", defId: "goblin-clan", name: "B", level: 1, xp: 0, role: "worker", buildingId: "skill-workshop" },
+    ] });
+    render(<FusionPanel />);
+    pick("black-ray", "flame-breath");
+    expect(screen.getByLabelText("Vista previa")).toHaveTextContent("297 almas"); // 330 - 10 %
+    fireEvent.click(screen.getByRole("button", { name: "Fusionar" }));
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(1000 - 297);
+    useAllyStore.getState().resetAllies();
+  });
+});

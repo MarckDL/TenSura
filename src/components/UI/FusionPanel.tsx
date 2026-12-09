@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { combatSummary } from "../../data/skillHelp";
 import { skillsById } from "../../data/skills";
+import { useAllyStore } from "../../store/useAllyStore";
 import { useCityStore } from "../../store/useCityStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
-import { fusionLimit, planFusion } from "../../utils/skillFusion";
+import { fusionLimit, planFusion, workshopWorkerDiscount } from "../../utils/skillFusion";
 
 export function FusionPanel() {
   const player = usePlayerStore((state) => state.player);
   const fuseSkills = usePlayerStore((state) => state.fuseSkills);
   const workshopLevel = useCityStore((state) => state.buildingLevels["skill-workshop"] ?? 0);
+  const workerDiscount = useAllyStore((state) => workshopWorkerDiscount(state.allies));
   const [aId, setAId] = useState("");
   const [bId, setBId] = useState("");
   const [name, setName] = useState("");
@@ -17,7 +19,7 @@ export function FusionPanel() {
   const options = [...player.skillIds, ...player.intrinsicSkillIds]
     .map((id) => skillsById[id])
     .filter((skill) => skill && (skill.actionType === "active" || skill.actionType === "passive") && skill.id !== "degenerate" && skill.id !== "fusionist");
-  const plan = aId && bId ? planFusion(player, aId, bId, workshopLevel, name) : null;
+  const plan = aId && bId ? planFusion(player, aId, bId, workshopLevel, name, workerDiscount) : null;
 
   const select = (label: string, value: string, set: (id: string) => void) => (
     <select aria-label={label} value={value} onChange={(event) => { set(event.target.value); setMessage(null); }} className="rounded-lg bg-slate-800 px-2 py-1 text-sm text-white">
@@ -31,7 +33,7 @@ export function FusionPanel() {
       <h3 className="font-semibold text-fuchsia-100">Fusión libre</h3>
       <p className="mt-1 text-xs text-slate-400">
         Combina dos habilidades activas (o dos pasivas desde el Taller nivel 2) en una híbrida que hace lo de ambas. Las originales se conservan.
-        Cada parte pierde un 20 % de poder, pero la híbrida gasta un solo hueco y un solo enfriamiento. Híbridas: {player.fusedSkills.length}/{fusionLimit(workshopLevel)}.
+        Cada parte pierde un 20 % de poder, pero la híbrida gasta un solo hueco y un solo enfriamiento. Híbridas: {player.fusedSkills.length}/{fusionLimit(workshopLevel)}.{workerDiscount > 0 ? ` Tus aliados del Taller abaratan un ${Math.round(workerDiscount * 100)} %.` : ""}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {select("Habilidad A", aId, setAId)}
@@ -53,7 +55,7 @@ export function FusionPanel() {
         )}
       </div>
       <button type="button" disabled={!plan?.ok || !plan.affordable} onClick={() => {
-        const result = fuseSkills(aId, bId, workshopLevel, name);
+        const result = fuseSkills(aId, bId, workshopLevel, name, workerDiscount);
         setMessage(result.ok ? `Creaste «${result.name}». Equípala en Habilidades.` : result.reason);
         if (result.ok) { setAId(""); setBId(""); setName(""); }
       }} className="mt-3 rounded-lg bg-fuchsia-300 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">Fusionar</button>
