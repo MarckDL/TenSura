@@ -13,7 +13,7 @@ export function ShopPanel() {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <section className="mt-6 rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4">
+    <section className="mt-3 rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4">
       <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-yellow-200">Tienda de equipo</h3>
       <p className="mt-1 text-xs text-slate-400">Equipo fijo con stock ilimitado. Las compras utilizan Almas.</p>
       {message && <p className="mt-2 text-xs text-yellow-100">{message}</p>}

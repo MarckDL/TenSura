@@ -9,6 +9,7 @@ export type BuildingDef = {
   maxLevel: 3;
   costs: BuildingCost[]; // índice 0 = construir (nivel 1)
   unlocks: string[][]; // funciones que se desbloquean al alcanzar cada nivel
+  perks: string[]; // texto para el jugador: qué da cada nivel
 };
 
 // Costos de balance inicial, ajustables jugando.
@@ -24,6 +25,7 @@ export const buildings: BuildingDef[] = [
       { souls: 1200, materials: { "Colmillo de Lobo": 3 } },
     ],
     unlocks: [["naming", "companion-1"], ["companion-2"], []],
+    perks: ["Nombrar aliados y llevar 1 compañero al combate", "Una segunda plaza de compañero", "Mejora de nivel máximo"],
   },
   {
     id: "forge",
@@ -36,6 +38,7 @@ export const buildings: BuildingDef[] = [
       { souls: 1200, materials: { "Colmillo de Lobo": 2 } },
     ],
     unlocks: [["crafting"], [], []],
+    perks: ["Fabricar equipo, comprarlo en la tienda y vender materiales", "Sin mejora propia todavía", "Sin mejora propia todavía"],
   },
   {
     id: "skill-workshop",
@@ -48,6 +51,7 @@ export const buildings: BuildingDef[] = [
       { souls: 1200, materials: { "Colmillo de Lobo": 3 } },
     ],
     unlocks: [["skill-lab"], [], []],
+    perks: ["Fusionar, descomponer y evolucionar habilidades", "Sin mejora propia todavía", "Sin mejora propia todavía"],
   },
 ];
 

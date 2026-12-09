@@ -13,7 +13,7 @@ export function CraftingPanel() {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <section className="mt-6 rounded-xl border border-orange-400/20 bg-orange-400/5 p-4">
+    <section className="mt-3 rounded-xl border border-orange-400/20 bg-orange-400/5 p-4">
       <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-orange-200">Crafting</h3>
       <p className="mt-1 text-xs text-slate-400">Convierte materiales y Almas en equipo fijo. Las recetas se desbloquean con progreso.</p>
       {message && <p className="mt-2 text-xs text-orange-100">{message}</p>}

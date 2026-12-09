@@ -1,3 +1,4 @@
+import { combatSummary } from "../../data/skillHelp";
 import { skillsById } from "../../data/skills";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { SkillDefinition } from "../../types/game";
@@ -33,10 +34,10 @@ export function SkillLoadoutPanel() {
   };
 
   return (
-    <section className="mt-6 rounded-xl border border-violet-400/20 bg-violet-400/5 p-4">
+    <section className="rounded-xl border border-violet-400/20 bg-violet-400/5 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-200">Loadout de habilidades</h3>
+          <h3 className="font-semibold text-violet-100">Equipadas en combate</h3>
           <p className="mt-1 text-xs text-slate-400">Elige hasta 4 activas, 2 pasivas y 1 espíritu. El ataque básico siempre está disponible.</p>
         </div>
         <button type="button" onClick={reset} className="rounded-lg border border-violet-300/50 px-3 py-2 text-xs font-semibold text-violet-100 hover:border-violet-200">Restaurar recomendado</button>
@@ -62,6 +63,7 @@ export function SkillLoadoutPanel() {
               </button>
             </div>
             <p className="mt-2 text-xs text-slate-300">{skill.description}</p>
+            <p className="mt-1 text-xs text-emerald-200">En combate: {combatSummary(skill)}</p>
           </div>;
         }) : <p className="text-sm text-slate-400">Todavía no tienes habilidades seleccionables.</p>}
       </div>

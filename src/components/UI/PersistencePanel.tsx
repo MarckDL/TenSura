@@ -31,12 +31,12 @@ export function PersistencePanel() {
   };
 
   return (
-    <section className="mx-auto mb-5 max-w-6xl rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 sm:px-6 lg:px-8">
+    <section className="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Persistencia</p>
+          <h3 className="font-semibold text-white">Guardado</h3>
           <p className="mt-1 text-sm text-slate-300">Guardado automático activo · Último guardado: {formatDate(lastSavedAt)}</p>
-          <p className="mt-1 text-xs text-slate-500">El combate activo no se guarda; al cargar vuelve a estado idle.</p>
+          <p className="mt-1 text-xs text-slate-500">El combate en curso no se guarda.</p>
           {message && <p className={`mt-1 text-xs ${status === "error" ? "text-rose-300" : "text-emerald-300"}`}>{message}</p>}
         </div>
         <div className="flex flex-wrap gap-2">

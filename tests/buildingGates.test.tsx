@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PlayerDemo } from "../src/components/UI/PlayerDemo";
+import { TempestScreen } from "../src/components/City/TempestScreen";
 import { useCityStore } from "../src/store/useCityStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 
@@ -10,17 +10,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("buildings unlock panels in the character tab", () => {
-  it("crafting and the skill lab show a hint until their building exists", () => {
-    render(<PlayerDemo />);
-    expect(screen.getByText(/Construye la Forja/)).toBeInTheDocument();
-    expect(screen.getByText(/Construye el Taller de Habilidades/)).toBeInTheDocument();
+describe("buildings open their feature panels", () => {
+  it("nothing can be opened before building", () => {
+    render(<TempestScreen />);
+    expect(screen.queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
   });
 
-  it("the hints disappear once the buildings are built", () => {
+  it("the forge opens crafting, the workshop opens the skill lab", () => {
     useCityStore.setState({ buildingLevels: { forge: 1, "skill-workshop": 1 } });
-    render(<PlayerDemo />);
-    expect(screen.queryByText(/Construye la Forja/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Construye el Taller de Habilidades/)).not.toBeInTheDocument();
+    render(<TempestScreen />);
+    const [forge, workshop] = screen.getAllByRole("button", { name: "Abrir" });
+    fireEvent.click(forge);
+    expect(screen.getByText(/Crafting/)).toBeInTheDocument();
+    fireEvent.click(workshop);
+    expect(screen.getByText(/Laboratorio de habilidades/)).toBeInTheDocument();
   });
 });

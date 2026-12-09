@@ -12,7 +12,7 @@ export function SkillLabPanel() {
   const unlocked = useGameStore((state) => state.evolutionUnlockIds.includes("base-evolution-route"));
   const owns = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
 
-  return <section className="mt-6 rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
+  return <section className="mt-3 rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
     <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-fuchsia-200">Laboratorio de habilidades</h3>
     <p className="mt-1 text-xs text-slate-400">Fusiona habilidades con Fusionist y descompón resultados con Degenerate. Las habilidades originales se conservan.</p>
     <div className="mt-4 grid gap-3 md:grid-cols-2">

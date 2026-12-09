@@ -9,7 +9,7 @@ export function MaterialExchangePanel() {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <section className="mt-6 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4">
+    <section className="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4">
       <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">Venta de materiales</h3>
       <p className="mt-1 text-xs text-slate-400">Precios fijos. Los materiales vendidos no se recuperan en este sprint.</p>
       {message && <p className="mt-2 text-xs text-emerald-100">{message}</p>}
