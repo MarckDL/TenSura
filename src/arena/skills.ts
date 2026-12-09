@@ -1,7 +1,7 @@
 import { skillsById } from "../data/skills";
 import type { SkillDefinition } from "../types/game";
 import { MAX_RESISTANCE } from "./constants";
-import type { ArenaActor, ArenaSkillSpec } from "./types";
+import type { ArenaActor, ArenaPart, ArenaSkillSpec } from "./types";
 
 const TURN_MS = 1500; // equivalencia turno -> milisegundos para reutilizar los datos de habilidades
 const AREA_RADIUS = 140;
@@ -31,6 +31,12 @@ export const toArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
         ? { ...base, kind: "area", element, power, rangePx: AREA_RADIUS }
         : { ...base, kind: "projectile", element, power };
     }
+    case "fusion": {
+      const [first, ...rest] = effect.parts;
+      if (!first) return null;
+      const toPart = (part: typeof first): ArenaPart => ({ kind: part.shape, element: part.element, power: part.power, rangePx: part.shape === "area" ? AREA_RADIUS : 0 });
+      return { ...base, ...toPart(first), extra: rest.map(toPart) };
+    }
     case "heal":
       return { ...base, kind: "heal", power: effect.percentMaxHp };
     case "stat-buff":
@@ -48,17 +54,19 @@ export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[]): Are
     const def = skillsById[id];
     const effect = def?.combatEffect;
     if (!def || def.actionType !== "passive" || !effect) continue;
-    if (effect.kind === "resistance") {
-      next.resistances[effect.element] = Math.min(MAX_RESISTANCE, (next.resistances[effect.element] ?? 0) + effect.percent);
-    } else if (effect.kind === "advisor") {
-      next.flags = { ...next.flags, analysis: true };
-    } else if (effect.kind === "regeneration") {
-      next.regenPctPerSec += effect.percentMaxHp;
-    } else if (effect.kind === "stat-buff" && effect.durationTurns === undefined) {
-      next.stats[effect.stat] *= 1 + effect.percent;
-      if (effect.stat === "hp") {
-        next.maxHp *= 1 + effect.percent;
-        next.hp *= 1 + effect.percent;
+    for (const single of effect.kind === "multi" ? effect.effects : [effect]) {
+      if (single.kind === "resistance") {
+        next.resistances[single.element] = Math.min(MAX_RESISTANCE, (next.resistances[single.element] ?? 0) + single.percent);
+      } else if (single.kind === "advisor") {
+        next.flags = { ...next.flags, analysis: true };
+      } else if (single.kind === "regeneration") {
+        next.regenPctPerSec += single.percentMaxHp;
+      } else if (single.kind === "stat-buff" && single.durationTurns === undefined) {
+        next.stats[single.stat] *= 1 + single.percent;
+        if (single.stat === "hp") {
+          next.maxHp *= 1 + single.percent;
+          next.hp *= 1 + single.percent;
+        }
       }
     }
   }

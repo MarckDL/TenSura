@@ -119,3 +119,49 @@ describe("Great Sage reaches the arena through the real player", () => {
     expect(buildPlayerActor(usePlayerStore.getState().player).flags.analysis).toBe(true);
   });
 });
+
+describe("fused skills in the arena", () => {
+  const fusionDef = (parts: unknown[]) => ({
+    ...skillsById["black-ray"],
+    id: "fusion:test",
+    combatEffect: { kind: "fusion", parts },
+  }) as never;
+
+  it("toArenaSkill turns the first part into the main action and the rest into extra", () => {
+    const spec = toArenaSkill(fusionDef([
+      { shape: "projectile", element: "dark", power: 20 },
+      { shape: "area", element: "physical", power: 15 },
+    ]))!;
+    expect(spec).toMatchObject({ kind: "projectile", element: "dark", power: 20 });
+    expect(spec.extra).toEqual([{ kind: "area", element: "physical", power: 15, rangePx: 140 }]);
+  });
+
+  it("one cast fires every part but spends mp and cooldown once", () => {
+    const spec = toArenaSkill(fusionDef([
+      { shape: "projectile", element: "fire", power: 20 },
+      { shape: "heal", element: "physical", power: 0.2 },
+    ]))!;
+    const hurt = caster({ hp: 50, skills: [spec] });
+    const state = stepArena(arena([hurt, target()]), { p: press({ skillSlot: 0 }) }, 16);
+    expect(state.projectiles).toHaveLength(1);
+    expect(find(state, "p").hp).toBeCloseTo(70, 0);
+    expect(find(state, "p").mp).toBeCloseTo(50 - spec.mpCost, 0);
+  });
+
+  it("a multi passive applies every effect it holds", () => {
+    const multi = { ...skillsById["fire-resistance"], id: "fusion:p", combatEffect: { kind: "multi", effects: [
+      { kind: "resistance", element: "fire", percent: 0.3 },
+      { kind: "regeneration", percentMaxHp: 0.05 },
+    ] } } as never;
+    skillsById["fusion:p"] = multi;
+    const actor = applyPassives(caster(), ["fusion:p"]);
+    expect(actor.resistances.fire).toBeCloseTo(0.3);
+    expect(actor.regenPctPerSec).toBeCloseTo(0.05);
+    delete skillsById["fusion:p"];
+  });
+
+  it("Degenerate and Fusionist are no longer castable projectiles", () => {
+    expect(toArenaSkill(skillsById["degenerate"])).toBeNull();
+    expect(toArenaSkill(skillsById["fusionist"])).toBeNull();
+  });
+});

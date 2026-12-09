@@ -70,7 +70,11 @@ export type CombatElement = "physical" | "fire" | "magic" | "dark";
 
 export type SkillActionType = "active" | "passive" | "spirit";
 
+export type FusionPart = { shape: "projectile" | "area" | "heal"; element: CombatElement; power: number };
+
 export type CombatEffectDefinition =
+  | { kind: "fusion"; parts: FusionPart[] }
+  | { kind: "multi"; effects: CombatEffectDefinition[] }
   | { kind: "resistance"; element: CombatElement; percent: number }
   | { kind: "regeneration"; percentMaxHp: number }
   | { kind: "advisor" }

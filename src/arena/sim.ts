@@ -25,6 +25,7 @@ import {
   moveSpeed,
 } from "./constants";
 import type {
+  ArenaPart,
   ActorStats,
   ArenaActor,
   ArenaEvent,
@@ -197,6 +198,29 @@ const scaleStats = (stats: ActorStats, factor: number): ActorStats => ({
   mag: stats.mag * factor, def: stats.def * factor, spd: stats.spd,
 });
 
+const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepContext): void => {
+  if (part.kind === "projectile") {
+    ctx.projectiles.push({
+      id: `${actor.id}-${tag}-${ctx.timeMs}`,
+      ownerId: actor.id,
+      x: actor.x + actor.facing * 20,
+      y: actor.y,
+      vx: actor.facing * PROJECTILE_SPEED,
+      damage: part.power,
+      element: part.element,
+      ttlMs: PROJECTILE_TTL_MS,
+    });
+  } else if (part.kind === "area") {
+    for (const target of ctx.actors) {
+      if (canHit(actor, target) && Math.abs(target.x - actor.x) <= part.rangePx && Math.abs(target.y - actor.y) <= ATTACK_REACH_Y) {
+        dealDamage(actor, target, part.power, part.element, ctx);
+      }
+    }
+  } else {
+    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * part.power);
+  }
+};
+
 const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => {
   const spec = actor.skills[slot];
   if (!spec || actor.mp < spec.mpCost || (actor.cooldownsMs[spec.id] ?? 0) > 0) return false;
@@ -205,25 +229,9 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
   actor.cooldownsMs[spec.id] = spec.cooldownMs;
   ctx.events.push({ type: "cast", actorId: actor.id, skillId: spec.id });
 
-  if (spec.kind === "projectile") {
-    ctx.projectiles.push({
-      id: `${actor.id}-${spec.id}-${ctx.timeMs}`,
-      ownerId: actor.id,
-      x: actor.x + actor.facing * 20,
-      y: actor.y,
-      vx: actor.facing * PROJECTILE_SPEED,
-      damage: spec.power,
-      element: spec.element,
-      ttlMs: PROJECTILE_TTL_MS,
-    });
-  } else if (spec.kind === "area") {
-    for (const target of ctx.actors) {
-      if (canHit(actor, target) && Math.abs(target.x - actor.x) <= spec.rangePx && Math.abs(target.y - actor.y) <= ATTACK_REACH_Y) {
-        dealDamage(actor, target, spec.power, spec.element, ctx);
-      }
-    }
-  } else if (spec.kind === "heal") {
-    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * spec.power);
+  if (spec.kind === "projectile" || spec.kind === "area" || spec.kind === "heal") {
+    applyPart(actor, spec as ArenaPart, `${spec.id}-0`, ctx);
+    (spec.extra ?? []).forEach((part, index) => applyPart(actor, part, `${spec.id}-${index + 1}`, ctx));
   } else if (spec.kind === "buff" && spec.buffStat) {
     actor.buffs.push({ stat: spec.buffStat, multiplier: spec.buffMultiplier ?? 1, remainingMs: spec.durationMs ?? 5000 });
   } else if (spec.kind === "summon") {

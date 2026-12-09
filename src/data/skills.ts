@@ -179,6 +179,8 @@ export const skills: SkillDefinition[] = [
     "fire-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "fire", percent: 0.3 } },
     "regenerative-body": { implemented: true, combatEffect: { kind: "regeneration", percentMaxHp: 0.05 } },
     "great-sage": { implemented: true, actionType: "passive", combatEffect: { kind: "advisor" } },
+    degenerate: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
+    fusionist: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
     "predator": { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 2, power: decimal(20), element: "magic", combatEffect: { kind: "analysis" } },
     "pain-nullification": { implemented: true, actionType: "passive", combatEffect: { kind: "control-immunity" } },
     "black-ray": { implemented: true, actionType: "active", mpCost: decimal(20), cooldownTurns: 2, power: decimal(25), element: "dark" },

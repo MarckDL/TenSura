@@ -16,6 +16,14 @@ export type ActorSide = "player" | "enemy" | "ally";
 
 export type ActorState = "idle" | "run" | "attack" | "dodge" | "hurt" | "dead";
 
+// Una parte de una habilidad: lo que hace de verdad al lanzarse. Las híbridas tienen varias.
+export type ArenaPart = {
+  kind: "projectile" | "area" | "heal";
+  power: number; // heal: fracción de la vida máxima
+  element: CombatElement;
+  rangePx: number; // area: radio
+};
+
 export type ArenaSkillSpec = {
   id: string;
   kind: "projectile" | "area" | "heal" | "buff" | "summon";
@@ -24,6 +32,7 @@ export type ArenaSkillSpec = {
   power: number; // heal: fracción de la vida máxima
   element: CombatElement;
   rangePx: number; // area: radio
+  extra?: ArenaPart[]; // partes adicionales de una habilidad híbrida
   buffStat?: StatKey;
   buffMultiplier?: number;
   durationMs?: number; // buff y summon
