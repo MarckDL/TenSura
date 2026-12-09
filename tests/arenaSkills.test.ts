@@ -111,6 +111,16 @@ describe("Great Sage analysis", () => {
   });
 });
 
+describe("analysis labels do not overlap", () => {
+  it("stack upward when enemies are close together and stay put when far apart", () => {
+    const sage = applyPassives(caster(), ["great-sage"]);
+    const close = analysisLabels(arena([sage, target({ id: "a", x: 300 }), target({ id: "b", x: 330 }), target({ id: "c", x: 1000 })]));
+    const ys = Object.fromEntries(close.map((label, i) => [i, label.y]));
+    expect(ys[0]).toBeGreaterThan(ys[1]);
+    expect(ys[2]).toBe(ys[0]);
+  });
+});
+
 describe("Great Sage reaches the arena through the real player", () => {
   it("a player who owns Great Sage gets the analysis flag from buildPlayerActor", async () => {
     const { usePlayerStore } = await import("../src/store/usePlayerStore");

@@ -37,6 +37,12 @@ export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput =>
   const def = arenaEnemyDefs[actor.defId];
   const target = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
   if (!def || !target) return NO_INPUT;
+  const distance = Math.abs(target.x - actor.x);
+  const spec = actor.skills[0];
+  if (spec && def.castRangePx && distance <= def.castRangePx && distance > def.attackRange
+    && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
+    return { ...NO_INPUT, left: target.x < actor.x, right: target.x > actor.x, skillSlot: 0 };
+  }
   return chase(actor, target, def.attackRange, def.aggroRange);
 };
 
@@ -80,6 +86,16 @@ export const applyBossPhases = (state: ArenaState): ArenaState => {
       next = mapActors(next, (actor) => (actor.id === boss.id ? { ...actor, flags: { ...actor.flags, summoned: true } } : actor));
       next = { ...next, actors: [...next.actors, ...wolves], events: [...next.events, { type: "summon", actorId: boss.id }] };
     }
+  }
+  // Ifrit y Geld se enfurecen una vez al quedar a media vida (más fuerza y velocidad).
+  const rage: Record<string, { stat: "str" | "spd"; multiplier: number }[]> = {
+    ifrit: [{ stat: "str", multiplier: 1.4 }],
+    geld: [{ stat: "str", multiplier: 1.3 }, { stat: "spd", multiplier: 1.4 }],
+  };
+  for (const boss of next.actors.filter((actor) => rage[actor.defId] && alive(actor) && !actor.flags.enraged && actor.hp <= actor.maxHp / 2)) {
+    next = mapActors(next, (actor) => actor.id === boss.id
+      ? { ...actor, flags: { ...actor.flags, enraged: true }, buffs: [...actor.buffs, ...rage[boss.defId].map((buff) => ({ ...buff, remainingMs: 600_000 }))] }
+      : actor);
   }
   return next;
 };

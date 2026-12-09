@@ -40,6 +40,10 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
   const rewards = sumRewards(killed.map((actor) => actor.defId));
   usePlayerStore.getState().grantCombatRewards(rewards);
   useGameStore.getState().recordStageClear(stage.id);
+  for (const actor of killed) {
+    const unlock = enemiesById[actor.defId].rewards.evolutionUnlockId;
+    if (unlock) useGameStore.setState((game) => ({ evolutionUnlockIds: [...new Set([...game.evolutionUnlockIds, unlock])] }));
+  }
   useAllyStore.getState().grantCompanionXp(rewards.experience);
   useGameStore.getState().recordKills(killed.map((actor) => actor.defId));
   useCityStore.getState().addMagicules(killed.reduce((total, actor) => total + enemiesById[actor.defId].recommendedLevel * 2, 0));

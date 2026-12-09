@@ -2,18 +2,21 @@ import type { SkillEvolutionDefinition, SkillFusionRecipe } from "../types/game"
 import { decimal } from "../utils/decimal";
 
 export const practiceSkillsByEnemyId: Record<string, string[]> = {
-  "common-slime": ["absorb-dissolve", "hunger"],
-  "goblin-scout": ["fighter", "survivor"],
-  "horn-rabbit": ["seeker", "thrower"],
-  "giant-bat": ["sniper", "wind-transform"],
-  "forest-wolf": ["shadow-striker", "ultra-smell"],
-  "skeleton-soldier": ["reaper", "undead-body"],
-  "lizardman-scout": ["scale-armor", "water-breathing"],
-  "orc-soldier": ["berserker", "guardian"],
+  "common-slime": ["absorb-dissolve", "hunger", "regenerative-body", "sloth"],
+  "goblin-scout": ["fighter", "survivor", "physical-resistance", "martial-master"],
+  "horn-rabbit": ["seeker", "thrower", "spearhead", "traveler"],
+  "giant-bat": ["sniper", "wind-transform", "bewilder", "suppressor"],
+  "forest-wolf": ["shadow-striker", "ultra-smell", "murderer", "royal-beast"],
+  "skeleton-soldier": ["reaper", "undead-body", "merciless", "villain"],
+  "lizardman-scout": ["scale-armor", "water-breathing", "fire-resistance", "reverser", "absolute-severance", "severer", "reflector"],
+  "orc-soldier": ["berserker", "guardian", "wrath", "pride", "greed", "gourmand", "gourmet", "engorger", "oppressor", "usurper", "berserk"],
 };
 
+// Devorar un enemigo da 1 de práctica a cada habilidad de su lista; las poderosas piden más.
+const STRONG_PRACTICE = 12;
+const strongPractice = ["martial-master", "royal-beast", "absolute-severance", "pride", "engorger", "severer"];
 export const practiceRequiredProgress: Record<string, number> = Object.fromEntries(
-  [...new Set(Object.values(practiceSkillsByEnemyId).flat())].map((skillId) => [skillId, 5]),
+  [...new Set(Object.values(practiceSkillsByEnemyId).flat())].map((skillId) => [skillId, strongPractice.includes(skillId) ? STRONG_PRACTICE : 5]),
 );
 
 export const skillFusionRecipes: SkillFusionRecipe[] = [

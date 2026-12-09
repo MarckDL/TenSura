@@ -80,4 +80,18 @@ export const stages: StageDef[] = [
       { enemyId: "orc-soldier", count: 3 },
     ],
   },
+  {
+    id: "jura-ifrit-cavern",
+    name: "Caverna de Ifrit",
+    width: 1600,
+    requiresStageId: "jura-goblin-village",
+    waves: [{ enemyId: "ifrit", count: 1 }],
+  },
+  {
+    id: "jura-orc-lord",
+    name: "Campamento del Orc Lord",
+    width: 1800,
+    requiresStageId: "jura-orc-land",
+    waves: [{ enemyId: "geld", count: 1 }],
+  },
 ];

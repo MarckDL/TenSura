@@ -28,6 +28,14 @@ export const missions: MissionDef[] = [
   { id: "hunt-skeletons", title: "Segadores", description: "Destruye a 10 soldados esqueleto.", enemyId: "skeleton-soldier", count: 10, requiresStageId: "jura-swamp", reward: { souls: 200, skillId: "reaper" } },
   { id: "recruit-orc", title: "Reclutar a los Orcos", description: "Derrota a 6 soldados orco.", enemyId: "orc-soldier", count: 6, requiresStageId: "jura-orc-land", reward: { recruit: "orc-guardian" } },
   { id: "hunt-orcs", title: "Furia orca", description: "Derrota a 12 soldados orco.", enemyId: "orc-soldier", count: 12, requiresStageId: "jura-orc-land", reward: { souls: 300, skillId: "berserker" } },
+  { id: "hunt-commander", title: "Capitán de la aldea", description: "Dirige el asalto: derrota a 20 goblins.", enemyId: "goblin-scout", count: 20, requiresStageId: "jura-goblin-village", reward: { souls: 180, skillId: "commander" } },
+  { id: "hunt-chosen", title: "La elegida de la manada", description: "Sobrevive a 25 lobos del bosque.", enemyId: "forest-wolf", count: 25, requiresStageId: "jura-forest", reward: { souls: 250, skillId: "chosen-one" } },
+  { id: "hunt-falsifier", title: "Ilusiones del nido", description: "Derrota a 15 murciélagos gigantes.", enemyId: "giant-bat", count: 15, requiresStageId: "jura-bat-nest", reward: { souls: 120, skillId: "falsifier" } },
+  { id: "hunt-lust", title: "Banquete de la pradera", description: "Caza 20 conejos cornudos.", enemyId: "horn-rabbit", count: 20, requiresStageId: "jura-goblin-village", reward: { souls: 150, skillId: "lust" } },
+  { id: "hunt-envy", title: "La envidia del pantano", description: "Derrota a 15 exploradores lizardman.", enemyId: "lizardman-scout", count: 15, requiresStageId: "jura-swamp", reward: { souls: 220, skillId: "envy" } },
+  { id: "hunt-godly", title: "Huesos para la forja", description: "Reúne el material de 20 esqueletos.", enemyId: "skeleton-soldier", count: 20, requiresStageId: "jura-swamp", reward: { souls: 260, skillId: "godly-craftsman" } },
+  { id: "hunt-divine", title: "Furia imparable", description: "Derrota a 25 soldados orco.", enemyId: "orc-soldier", count: 25, requiresStageId: "jura-orc-land", reward: { souls: 600, skillId: "divine-berserker" } },
+  { id: "hunt-ifrit", title: "Jaula de llamas", description: "Derrota a Ifrit 2 veces.", enemyId: "ifrit", count: 2, requiresStageId: "jura-ifrit-cavern", reward: { souls: 500, skillId: "infinity-prison" } },
 ];
 
 export const missionsById = Object.fromEntries(missions.map((mission) => [mission.id, mission])) as Record<string, MissionDef>;
