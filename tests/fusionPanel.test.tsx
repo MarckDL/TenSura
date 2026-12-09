@@ -1,0 +1,55 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FusionPanel } from "../src/components/UI/FusionPanel";
+import { skillsById } from "../src/data/skills";
+import { useCityStore } from "../src/store/useCityStore";
+import { usePlayerStore } from "../src/store/usePlayerStore";
+import { decimal } from "../src/utils/decimal";
+
+beforeEach(() => {
+  for (const id of Object.keys(skillsById)) if (id.startsWith("fusion:")) delete skillsById[id];
+  usePlayerStore.getState().resetPlayer();
+  useCityStore.getState().resetCity();
+  useCityStore.setState({ buildingLevels: { "skill-workshop": 1 } });
+  usePlayerStore.setState((state) => ({ player: { ...state.player, souls: decimal(1000), skillIds: ["degenerate", "black-ray"], intrinsicSkillIds: ["flame-breath"], fusedSkills: [] } }));
+});
+afterEach(cleanup);
+
+const pick = (a: string, b: string) => {
+  fireEvent.change(screen.getByLabelText("Habilidad A"), { target: { value: a } });
+  fireEvent.change(screen.getByLabelText("Habilidad B"), { target: { value: b } });
+};
+
+describe("fusion panel", () => {
+  it("previews what the hybrid does and its cost before fusing", () => {
+    render(<FusionPanel />);
+    pick("black-ray", "flame-breath");
+    const preview = screen.getByLabelText("Vista previa");
+    expect(preview).toHaveTextContent("Rayo Negro + Aliento de Llamas");
+    expect(preview).toHaveTextContent("330 almas");
+    expect(preview).toHaveTextContent(/proyectil de fire 24/);
+  });
+
+  it("explains why a fusion is not possible and disables the button", () => {
+    render(<FusionPanel />);
+    pick("black-ray", "black-ray");
+    expect(screen.getByLabelText("Vista previa")).toHaveTextContent(/distintas/);
+    expect(screen.getByRole("button", { name: "Fusionar" })).toBeDisabled();
+  });
+
+  it("fusing creates the hybrid and shows the usage counter", () => {
+    render(<FusionPanel />);
+    pick("black-ray", "flame-breath");
+    fireEvent.change(screen.getByLabelText("Nombre de la híbrida"), { target: { value: "Llama Umbría" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fusionar" }));
+    expect(usePlayerStore.getState().player.fusedSkills[0].name).toBe("Llama Umbría");
+    expect(screen.getByText(/Híbridas: 1\/5/)).toBeInTheDocument();
+  });
+
+  it("says Degenerate is needed when the player lacks it", () => {
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["black-ray"] } }));
+    render(<FusionPanel />);
+    pick("black-ray", "flame-breath");
+    expect(screen.getByLabelText("Vista previa")).toHaveTextContent(/Degenerate o Fusionist/);
+  });
+});
