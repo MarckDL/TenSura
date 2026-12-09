@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skillsById } from "../src/data/skills";
+import { analysisLabels } from "../src/arena/hud";
 import { applyPassives, toArenaSkill } from "../src/arena/skills";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import type { ArenaActor, ArenaInput, ArenaSkillSpec, ArenaState } from "../src/arena/types";
@@ -90,5 +91,31 @@ describe("real-time skills", () => {
     };
     expect(damageTaken([])).toBe(75);
     expect(damageTaken(["fire-resistance"])).toBe(Math.floor(75 * 0.7));
+  });
+});
+
+describe("Great Sage analysis", () => {
+  it("marks the player with the analysis flag", () => {
+    expect(applyPassives(caster(), ["great-sage"]).flags.analysis).toBe(true);
+    expect(applyPassives(caster(), []).flags.analysis).toBeUndefined();
+  });
+
+  it("labels each living enemy with name and hp only when the player has the flag", () => {
+    const slime = target({ hp: 30 });
+    const dead = target({ id: "d", hp: 0, state: "dead" });
+    const withSage = arena([applyPassives(caster(), ["great-sage"]), slime, dead]);
+    expect(analysisLabels(withSage)).toEqual([{ x: 300, y: slime.y, text: "Slime común 30/500" }]);
+    expect(analysisLabels(arena([caster(), slime]))).toEqual([]);
+    expect(analysisLabels(arena([applyPassives(caster(), ["great-sage"])]))).toEqual([]);
+  });
+});
+
+describe("Great Sage reaches the arena through the real player", () => {
+  it("a player who owns Great Sage gets the analysis flag from buildPlayerActor", async () => {
+    const { usePlayerStore } = await import("../src/store/usePlayerStore");
+    const { buildPlayerActor } = await import("../src/arena/fromPlayer");
+    usePlayerStore.getState().resetPlayer();
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["great-sage"], intrinsicSkillIds: [], passiveSkillLoadoutIds: ["great-sage"] } }));
+    expect(buildPlayerActor(usePlayerStore.getState().player).flags.analysis).toBe(true);
   });
 });

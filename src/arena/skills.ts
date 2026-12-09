@@ -43,13 +43,15 @@ export const toArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
 };
 
 export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[]): ArenaActor => {
-  const next: ArenaActor = { ...actor, resistances: { ...actor.resistances }, stats: { ...actor.stats } };
+  const next: ArenaActor = { ...actor, flags: { ...actor.flags }, resistances: { ...actor.resistances }, stats: { ...actor.stats } };
   for (const id of passiveSkillIds) {
     const def = skillsById[id];
     const effect = def?.combatEffect;
     if (!def || def.actionType !== "passive" || !effect) continue;
     if (effect.kind === "resistance") {
       next.resistances[effect.element] = Math.min(MAX_RESISTANCE, (next.resistances[effect.element] ?? 0) + effect.percent);
+    } else if (effect.kind === "advisor") {
+      next.flags = { ...next.flags, analysis: true };
     } else if (effect.kind === "regeneration") {
       next.regenPctPerSec += effect.percentMaxHp;
     } else if (effect.kind === "stat-buff" && effect.durationTurns === undefined) {

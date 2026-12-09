@@ -1,0 +1,18 @@
+import { enemiesById } from "../data/enemies";
+import { skillsById } from "../data/skills";
+import type { ArenaActor, ArenaState } from "./types";
+
+const alive = (actor: ArenaActor) => actor.hp > 0 && actor.state !== "dead";
+
+// Gran Sabio: etiqueta con nombre y vida sobre cada enemigo vivo. Sin el flag no hay etiquetas.
+export const analysisLabels = (state: ArenaState): { x: number; y: number; text: string }[] => {
+  const player = state.actors.find((actor) => actor.side === "player");
+  if (!player?.flags.analysis) return [];
+  return state.actors.filter((actor) => actor.side === "enemy" && alive(actor)).map((actor) => ({
+    x: actor.x,
+    y: actor.y,
+    text: `${enemiesById[actor.defId]?.name ?? actor.defId} ${Math.ceil(actor.hp)}/${Math.ceil(actor.maxHp)}`,
+  }));
+};
+
+export const skillName = (id: string): string => skillsById[id]?.name ?? id;

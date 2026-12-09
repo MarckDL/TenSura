@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { arenaEnemyDefs } from "../data/arenaEnemies";
+import { analysisLabels, skillName } from "./hud";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { drawShape, type ShapeKind } from "./shapes";
@@ -16,6 +17,7 @@ export class ArenaScene extends Phaser.Scene {
   private graphics!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
+  private labels: Phaser.GameObjects.Text[] = [];
 
   constructor(private readonly runner: ArenaRunner, private readonly stageName: string) {
     super("arena");
@@ -52,10 +54,17 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(projectile.element === "fire" ? 0xf97316 : 0xa78bfa, 1).fillCircle(projectile.x, projectile.y - 28, 9);
     }
 
+    const labels = analysisLabels(state);
+    labels.forEach((label, index) => {
+      const text = (this.labels[index] ??= this.add.text(0, 0, "", { fontFamily: "monospace", fontSize: "12px", color: "#fde68a" }).setOrigin(0.5, 1).setDepth(9));
+      text.setText(label.text).setPosition(label.x, label.y - 84).setVisible(true);
+    });
+    this.labels.slice(labels.length).forEach((text) => text.setVisible(false));
+
     if (player) {
       const cooldowns = player.skills.map((skill, index) => {
         const left = Math.ceil((player.cooldownsMs[skill.id] ?? 0) / 1000);
-        return `${index + 1}:${skill.id}${left > 0 ? ` (${left}s)` : ""}`;
+        return `${index + 1}:${skillName(skill.id)}${left > 0 ? ` (${left}s)` : ""}`;
       });
       this.hud.setText([
         `HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}   MP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`,
