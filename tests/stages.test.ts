@@ -75,3 +75,19 @@ describe("Jura stages", () => {
     expect(run.arena.status).toBe("won");
   });
 });
+
+describe("materials for building upgrades", () => {
+  it("every material that a building level costs can be dropped by some stage", async () => {
+    const { buildings } = await import("../src/data/buildings");
+    const droppable = new Set(stages.flatMap((stage) => stage.waves.flatMap((wave) => enemiesById[wave.enemyId].rewards.materials)));
+    const needed = new Set(buildings.flatMap((building) => building.costs.flatMap((cost) => Object.keys(cost.materials))));
+    for (const material of needed) expect(droppable.has(material), material).toBe(true);
+  });
+
+  it("each new farming stage unlocks from an earlier one and has at least one wave", () => {
+    for (const id of ["jura-bat-nest", "jura-goblin-village", "jura-swamp", "jura-orc-land"]) {
+      expect(stageById(id).waves.length).toBeGreaterThan(0);
+      expect(stageById(id).requiresStageId).toBeDefined();
+    }
+  });
+});

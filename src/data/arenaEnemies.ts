@@ -19,6 +19,9 @@ export const arenaEnemyDefs: Record<string, ArenaEnemyDef> = {
   "horn-rabbit": { enemyId: "horn-rabbit", behavior: "melee", aggroRange: 450, attackRange: 55, attackCooldownMs: 1100, shape: { kind: "beast", color: "#d4a373", w: 44, h: 36 } },
   "giant-bat": { enemyId: "giant-bat", behavior: "melee", aggroRange: 500, attackRange: 50, attackCooldownMs: 1000, shape: { kind: "bat", color: "#7b2cbf", w: 50, h: 30 } },
   "forest-wolf": { enemyId: "forest-wolf", behavior: "melee", aggroRange: 500, attackRange: 60, attackCooldownMs: 1100, shape: { kind: "beast", color: "#8d99ae", w: 64, h: 42 } },
+  "skeleton-soldier": { enemyId: "skeleton-soldier", behavior: "melee", aggroRange: 450, attackRange: 55, attackCooldownMs: 1200, shape: { kind: "biped", color: "#d6d3d1", w: 36, h: 60 } },
+  "lizardman-scout": { enemyId: "lizardman-scout", behavior: "melee", aggroRange: 480, attackRange: 60, attackCooldownMs: 1100, shape: { kind: "biped", color: "#2a9d8f", w: 40, h: 62 } },
+  "orc-soldier": { enemyId: "orc-soldier", behavior: "melee", aggroRange: 450, attackRange: 62, attackCooldownMs: 1300, shape: { kind: "biped", color: "#6b705c", w: 50, h: 68 } },
   "leader-wolf": { enemyId: "leader-wolf", behavior: "boss-wolf", aggroRange: 600, attackRange: 65, attackCooldownMs: 1000, shape: { kind: "beast", color: "#2b2d42", w: 96, h: 64 } },
 };
 

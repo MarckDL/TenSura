@@ -126,3 +126,12 @@ describe("tempest screen", () => {
     expect(screen.getByLabelText("Detalle del edificio")).toBeInTheDocument();
   });
 });
+
+describe("stage cards", () => {
+  it("show the recommended level and which materials the stage drops", () => {
+    render(<CombatScreen />);
+    const nest = screen.getByRole("button", { name: /^Nido de Murciélagos/ });
+    expect(nest).toHaveTextContent(/Botín: Membrana de Ala/);
+    expect(nest).toHaveTextContent(/Nivel recomendado/);
+  });
+});

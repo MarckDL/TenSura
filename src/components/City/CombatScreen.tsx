@@ -1,10 +1,14 @@
 import { useRef, useState } from "react";
 import { canDevour } from "../../arena/outcome";
-import { stages } from "../../data/stages";
+import { enemiesById } from "../../data/enemies";
+import { stages, type StageDef } from "../../data/stages";
 import { useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { CombatRewards } from "../../types/game";
 import { ArenaCanvas } from "../Arena/ArenaCanvas";
+
+const stageDrops = (stage: StageDef): string => [...new Set(stage.waves.flatMap((wave) => enemiesById[wave.enemyId].rewards.materials))].join(", ");
+const stageLevel = (stage: StageDef): number => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
 
 const stageName = (id: string) => stages.find((stage) => stage.id === id)?.name ?? id;
 
@@ -84,6 +88,8 @@ export function CombatScreen() {
               <span className="mt-1 block text-xs text-slate-400">
                 {locked ? `Bloqueada: completa «${stageName(stage.requiresStageId ?? "")}»` : clearedStageIds.includes(stage.id) ? "Completada" : "Disponible"}
               </span>
+              <span className="mt-2 block text-xs text-slate-300">Nivel recomendado {stageLevel(stage)}</span>
+              <span className="block text-xs text-emerald-200">Botín: {stageDrops(stage)}</span>
             </button>
           );
         })}
