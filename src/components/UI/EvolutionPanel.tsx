@@ -62,6 +62,14 @@ function EvolutionOption({ evolution }: { evolution: EvolutionDefinition }) {
   );
 }
 
+// Camino completo hasta la(s) forma(s) final(es); marca las ramas cuando hay mas de una opcion.
+const pathFrom = (id: string): string => {
+  const next = allRacesById[id].evolutionIds;
+  if (next.length === 0) return allRacesById[id].name;
+  const tails = next.map(pathFrom);
+  return `${allRacesById[id].name} → ${tails.length > 1 ? `(${tails.join(" | ")})` : tails[0]}`;
+};
+
 export function EvolutionPanel() {
   const raceId = usePlayerStore((state) => state.player.raceId);
   const race = allRacesById[raceId];
@@ -71,6 +79,7 @@ export function EvolutionPanel() {
     <section>
       <h3 className="font-semibold text-white">Evolución</h3>
       <p className="mt-1 text-sm text-slate-300">Raza actual: <b className="text-white">{race?.name ?? raceId}</b>. La evolución es permanente.</p>
+      {race && <p data-testid="evolution-path" className="mt-1 text-xs text-slate-400">Linaje: {pathFrom(race.id)}</p>}
       {options.length === 0 ? (
         <p className="mt-3 rounded-xl border border-slate-600/40 p-3 text-sm text-slate-300">Has alcanzado la forma final de tu linaje: no hay más evoluciones disponibles.</p>
       ) : (

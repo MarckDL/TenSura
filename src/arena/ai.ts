@@ -8,6 +8,8 @@ import {
 import { stepArena } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
+const CHARGE_RUN = "charge-run"; // cuenta atrás: aviso (telegraphMs) + carrera (runMs)
+
 const NO_INPUT: ArenaInput = {
   left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false,
 };
@@ -38,11 +40,21 @@ export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput =>
   const target = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
   if (!def || !target) return NO_INPUT;
   const distance = Math.abs(target.x - actor.x);
+  const toward = { left: target.x < actor.x, right: target.x > actor.x };
+
+  // Embestida: quieto durante el aviso; después corre hacia el objetivo (golpea al llegar).
+  const run = actor.cooldownsMs[CHARGE_RUN] ?? 0;
+  if (def.charge && run > def.charge.runMs) return NO_INPUT;
+  if (def.charge && run > 0) return chase(actor, target, def.attackRange, Infinity);
+
   const spec = actor.skills[0];
-  if (spec && def.castRangePx && distance <= def.castRangePx && distance > def.attackRange
+  if (spec && def.castRangePx && distance <= def.castRangePx && (distance > def.attackRange || def.kite)
     && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
-    return { ...NO_INPUT, left: target.x < actor.x, right: target.x > actor.x, skillSlot: 0 };
+    return { ...NO_INPUT, ...toward, skillSlot: 0 };
   }
+  const cornered = actor.x <= 0 || actor.x >= state.width;
+  if (def.kite && distance < def.kite.minPx && !cornered) return { ...NO_INPUT, left: toward.right, right: toward.left };
+  if (def.kite && distance <= (def.castRangePx ?? 0) && distance >= def.kite.minPx) return NO_INPUT; // mantiene la distancia
   return chase(actor, target, def.attackRange, def.aggroRange);
 };
 
@@ -63,7 +75,7 @@ const mapActors = (state: ArenaState, update: (actor: ArenaActor) => ArenaActor)
   actors: state.actors.map(update),
 });
 
-// Fases del Líder Lobo (GDD: Aullido reduce DEF; al quedar a media vida invoca lobos).
+// Fases de jefe: el aullido del Líder Lobo (reduce DEF) y las fases por datos (ArenaEnemyDef.phases).
 export const applyBossPhases = (state: ArenaState): ArenaState => {
   let next = state;
   for (const boss of state.actors.filter((actor) => actor.defId === "leader-wolf" && alive(actor))) {
@@ -78,29 +90,68 @@ export const applyBossPhases = (state: ArenaState): ArenaState => {
       });
       next = { ...next, events: [...next.events, { type: "howl", actorId: boss.id }] };
     }
-
-    if (!boss.flags.summoned && boss.hp <= boss.maxHp / 2) {
-      const wolves = [-80, 80].map((offset, index) =>
-        createEnemyActor("forest-wolf", `${boss.id}-wolf-${index + 1}`, Math.min(next.width, Math.max(0, boss.x + offset))),
-      );
-      next = mapActors(next, (actor) => (actor.id === boss.id ? { ...actor, flags: { ...actor.flags, summoned: true } } : actor));
-      next = { ...next, actors: [...next.actors, ...wolves], events: [...next.events, { type: "summon", actorId: boss.id }] };
-    }
   }
-  // Ifrit y Geld se enfurecen una vez al quedar a media vida (más fuerza y velocidad).
-  const rage: Record<string, { stat: "str" | "spd"; multiplier: number }[]> = {
-    ifrit: [{ stat: "str", multiplier: 1.4 }],
-    geld: [{ stat: "str", multiplier: 1.3 }, { stat: "spd", multiplier: 1.4 }],
-  };
-  for (const boss of next.actors.filter((actor) => rage[actor.defId] && alive(actor) && !actor.flags.enraged && actor.hp <= actor.maxHp / 2)) {
-    next = mapActors(next, (actor) => actor.id === boss.id
-      ? { ...actor, flags: { ...actor.flags, enraged: true }, buffs: [...actor.buffs, ...rage[boss.defId].map((buff) => ({ ...buff, remainingMs: 600_000 }))] }
-      : actor);
+  for (const boss of state.actors.filter((actor) => arenaEnemyDefs[actor.defId]?.phases && alive(actor))) {
+    for (const phase of arenaEnemyDefs[boss.defId].phases!) {
+      const current = next.actors.find((actor) => actor.id === boss.id)!;
+      if (current.flags[phase.flag] || current.hp > current.maxHp * phase.hpBelow) continue;
+      next = mapActors(next, (actor) => actor.id === boss.id
+        ? { ...actor, flags: { ...actor.flags, [phase.flag]: true }, buffs: [...actor.buffs, ...(phase.buffs ?? []).map((buff) => ({ ...buff, remainingMs: 600_000 }))] }
+        : actor);
+      if (phase.summon) {
+        const { enemyId, count } = phase.summon;
+        const minions = Array.from({ length: count }, (_, index) =>
+          createEnemyActor(enemyId, `${boss.id}-${enemyId}-${index + 1}`, Math.min(next.width, Math.max(0, boss.x + (index % 2 ? 1 : -1) * 80 * (1 + Math.floor(index / 2))))));
+        next = { ...next, actors: [...next.actors, ...minions], events: [...next.events, { type: "summon", actorId: boss.id }] };
+      }
+    }
   }
   return next;
 };
 
-// Un paso completo: decide enemigos y aliados, avanza la simulación y aplica las fases del jefe.
+// Habilidades de comportamiento de los enemigos: inicio de embestida (con aviso), grito/cura de soporte y debuff al golpear.
+export const applyEnemySpecials = (state: ArenaState): ArenaState => {
+  const events = [...state.events];
+  const hits = state.events.filter((event) => event.type === "hit" && event.combo !== undefined);
+  const actors = state.actors.map((actor) => ({ ...actor, buffs: [...actor.buffs], cooldownsMs: { ...actor.cooldownsMs } }));
+  const byId = new Map(actors.map((actor) => [actor.id, actor]));
+
+  for (const hit of hits) {
+    const debuff = arenaEnemyDefs[byId.get(hit.actorId)?.defId ?? ""]?.onHitDebuff;
+    const victim = byId.get(hit.targetId ?? "");
+    if (debuff && victim && alive(victim) && victim.side !== "enemy") {
+      victim.buffs.push({ stat: debuff.stat, multiplier: debuff.multiplier, remainingMs: debuff.durationMs });
+    }
+  }
+
+  for (const actor of actors.filter((candidate) => candidate.side === "enemy" && alive(candidate))) {
+    const def = arenaEnemyDefs[actor.defId];
+    const target = nearest(actor, actors.filter((other) => alive(other) && opposing(actor, other)));
+    if (!def || !target) continue;
+    const distance = Math.abs(target.x - actor.x);
+    const { charge, rally } = def;
+
+    if (charge && (actor.cooldownsMs.charge ?? 0) <= 0 && (actor.cooldownsMs[CHARGE_RUN] ?? 0) <= 0 && distance >= charge.minPx && distance <= charge.rangePx) {
+      const remainingMs = charge.telegraphMs + charge.runMs;
+      actor.cooldownsMs.charge = charge.cooldownMs;
+      actor.cooldownsMs[CHARGE_RUN] = remainingMs;
+      actor.buffs.push({ stat: "spd", multiplier: charge.speedMult, remainingMs }, { stat: "str", multiplier: charge.strMult, remainingMs });
+    }
+
+    if (rally && (actor.cooldownsMs.rally ?? 0) <= 0 && distance <= def.aggroRange) {
+      actor.cooldownsMs.rally = rally.cooldownMs;
+      for (const ally of actors.filter((other) => other.side === "enemy" && alive(other) && Math.abs(other.x - actor.x) <= rally.rangePx
+        && (!rally.allyDefIds || rally.allyDefIds.includes(other.defId)))) {
+        for (const buff of rally.buffs) ally.buffs.push({ ...buff, remainingMs: rally.durationMs });
+        if (rally.healPct && ally.id !== actor.id) ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * rally.healPct);
+      }
+      events.push({ type: "cast", actorId: actor.id, skillId: "rally" });
+    }
+  }
+  return { ...state, actors, events };
+};
+
+// Un paso completo: decide enemigos y aliados, avanza la simulación y aplica fases de jefe y habilidades de comportamiento.
 export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: number): ArenaState => {
   const inputs: Record<string, ArenaInput> = {};
   const actors = state.actors.map((actor) => {
@@ -116,5 +167,5 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
     return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: cooldown } };
   });
   const next = stepArena({ ...state, actors }, inputs, dt);
-  return next.status === "running" ? applyBossPhases(next) : next;
+  return next.status === "running" ? applyEnemySpecials(applyBossPhases(next)) : next;
 };

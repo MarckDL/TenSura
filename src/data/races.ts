@@ -185,6 +185,26 @@ export const races: RaceDefinition[] = [
     traits: ["Cuerpo espiritual", "Resistencia a daño físico"],
     ...preset(["spirit", "magic", "elemental", "nature"], ["elemental-body", "magic-resistance"]),
   }),
+  race({
+    id: "black-spider",
+    name: "Araña Negra",
+    family: "Arácnido",
+    tier: "uncommon",
+    baseWeight: 4,
+    baseStats: { hp: 95, mp: 75, str: 30, mag: 28, def: 28, spd: 42 },
+    traits: ["Hilo resistente", "Cazadora paciente"],
+    ...preset(["predator", "shadow", "agility", "nature"], ["magic-sense", "material-creation"]),
+  }),
+  race({
+    id: "naga",
+    name: "Naga",
+    family: "Demi-humano",
+    tier: "uncommon",
+    baseWeight: 3,
+    baseStats: { hp: 115, mp: 90, str: 32, mag: 30, def: 28, spd: 30 },
+    traits: ["Cuerpo serpentino", "Afinidad con el agua"],
+    ...preset(["reptile", "water", "magic", "shadow"], ["water-breathing", "magic-resistance"]),
+  }),
 ].map((raceDefinition) => {
   const growthProfiles: Record<string, GrowthProfileId> = {
     human: "balanced",
@@ -203,6 +223,8 @@ export const races: RaceDefinition[] = [
     "lesser-demon": "magic",
     "lesser-dragon": "dragon",
     spirit: "spirit",
+    "black-spider": "agile",
+    naga: "magic",
   };
 
   return { ...raceDefinition, growthProfileId: growthProfiles[raceDefinition.id] ?? "balanced" };

@@ -32,9 +32,9 @@ describe("combat screen", () => {
     expect(screen.getByRole("button", { name: /^Cueva de Jura/ })).toBeEnabled();
     const forest = screen.getByRole("button", { name: /^Bosque de Jura/ });
     expect(forest).toBeDisabled();
-    expect(forest).toHaveTextContent(/completa «Guarida de la Araña Negra»/);
+    expect(forest).toHaveTextContent(/completa «Madriguera de la Araña Negra Gigante»/);
     cleanup();
-    useGameStore.getState().recordStageClear("jura-spider-den");
+    useGameStore.getState().recordStageClear("jura-spider-boss");
     render(<CombatScreen />);
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toHaveTextContent(/Capítulo 2/);

@@ -77,6 +77,9 @@ const unique = (
     ...options,
   });
 
+const ultimate = (id: string, name: string, description: string, compatibilityTags: string[]): SkillDefinition =>
+  ({ ...unique(id, name, description, compatibilityTags, { origin: "evolution" }), category: "ultimate" as const });
+
 export const skills: SkillDefinition[] = [
   support("physical-resistance", "Resistencia Física", "Reduce el daño físico recibido.", ["resilience", "strength"]),
   support("fire-resistance", "Resistencia al Fuego", "Reduce el daño y la duración de efectos de fuego.", ["fire", "elemental"]),
@@ -149,6 +152,30 @@ export const skills: SkillDefinition[] = [
   unique("black-ray", "Rayo Negro", "Descarga oscura obtenida al derrotar al Líder Lobo.", ["dark", "magic"], { origin: "boss", implemented: true }),
   unique("cloning", "Clonación", "Crea duplicados temporales durante el combate.", ["magic", "spirit"], { origin: "boss", implemented: true }),
 
+  // Evoluciones nombradas (solo se obtienen evolucionando la habilidad origen, ver skillProgression.ts).
+  ultimate("lucifer", "Lucifer", "Soberano del Orgullo: evolución final de Pride.", ["strength", "shadow"]),
+  ultimate("satan", "Satan", "Soberano de la Envidia: evolución final de Envy.", ["predator", "shadow"]),
+  ultimate("samael", "Samael", "Soberano de la Ira: evolución final de Wrath.", ["strength", "resilience"]),
+  ultimate("belphegor", "Belphegor", "Soberano de la Pereza: evolución final de Sloth.", ["resilience", "shadow"]),
+  ultimate("mammon", "Mammon", "Soberano de la Codicia: evolución final de Greed.", ["hunger", "strength"]),
+  ultimate("asmodeus", "Asmodeus", "Soberano de la Lujuria: evolución final de Lust.", ["shadow", "spirit"]),
+  unique("sage-healer", "Sabio Sanador", "Curación mayor: evolución de Healer.", ["nature", "spirit"], { origin: "evolution" }),
+  unique("black-storm", "Tormenta Negra", "Evolución del Rayo Negro: descarga oscura en área.", ["dark", "magic"], { origin: "evolution" }),
+  unique("hellflare-breath", "Aliento Infernal", "Evolución del Aliento de Llamas: fuego que quiebra defensas.", ["fire", "elemental"], { origin: "evolution" }),
+  unique("immortal", "Inmortal", "Evolución de Survivor: resistir a la muerte y regenerarse.", ["resilience", "adaptable"], { origin: "evolution" }),
+  unique("soul-reaper", "Segador de Almas", "Evolución de Reaper: siega la vida y la absorbe.", ["undead", "shadow"], { origin: "evolution" }),
+
+  // Recetas de fusión con resultado fijo (ver skillFusionRecipes).
+  unique("analytic-devourer", "Devorador Analítico", "Fusión de Gran Sabio y Depredador: analiza y devora.", ["magic", "predator"], { origin: "fusion", actionType: "passive" }),
+  unique("superior-regeneration", "Regeneración Superior", "Fusión de Healer y Cuerpo Regenerativo.", ["nature", "resilience"], { origin: "fusion", actionType: "passive" }),
+  unique("wind-shot", "Disparo del Viento", "Fusión de Sniper y Transformación de Viento.", ["agility", "sky"], { origin: "fusion" }),
+  unique("assassin-art", "Arte del Asesino", "Fusión de Shadow Striker y Murderer.", ["shadow", "agility"], { origin: "fusion" }),
+  unique("iron-fortress", "Fortaleza de Hierro", "Fusión de Guardian y Armadura Corporal.", ["resilience", "strength"], { origin: "fusion", actionType: "passive" }),
+
+  intrinsic("ifrit-summon", "Invocar a Ifrit", "Llama a un espíritu de fuego para que luche a tu lado.", ["fire", "spirit"], { actionType: "spirit" }),
+  intrinsic("wind-spirit", "Espíritu del Viento", "Los espíritus del viento aceleran a tu equipo.", ["sky", "spirit"], { actionType: "spirit" }),
+  intrinsic("water-spirit", "Espíritu del Agua", "Los espíritus del agua restauran tu cuerpo.", ["water", "spirit"], { actionType: "spirit" }),
+  intrinsic("earth-spirit", "Espíritu de la Tierra", "Los espíritus de la tierra endurecen a tu equipo.", ["stone", "spirit"], { actionType: "spirit" }),
   intrinsic("human-adaptability", "Adaptabilidad Humana", "Aumenta la capacidad de aprender y adaptarse.", ["adaptable"]),
   intrinsic("goblin-vitality", "Vitalidad Goblin", "Mejora la resistencia física básica.", ["strength", "resilience"]),
   intrinsic("absorb-dissolve", "Absorción y Disolución", "Permite absorber y disolver materiales compatibles.", ["amorphous", "magic"]),

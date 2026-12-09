@@ -30,7 +30,8 @@ import { decimal } from "../utils/decimal";
  *  spirit -> greater-spirit -> spirit-lord    [N] espiritu mayor / [A] soberano
  *
  * Todas exigen la ruta 'base-evolution-route' (derrotar a Geld). Las formas finales exigen ademas jefes.
- * No hay arana negra/Arachne en los datos de razas: sin cadena (pendiente).
+ *  black-spider -> arachne -> tempest-arachne [N] Arachne (Apito/Arachne de Tempest); el orden y la forma "de Tempest" son [A]
+ *  naga -> high-naga                          [A] (Naga: raza real de la novela; la evolucion es nuestra)
  */
 const evolution = (definition: Omit<EvolutionDefinition, "soulCost"> & { soulCost: DecimalSource }): EvolutionDefinition => ({
   ...definition,
@@ -78,6 +79,9 @@ export const evolutions: EvolutionDefinition[] = [
   link("lesser-dragon", "true-dragon", "Ascension Dragon Verdadero", "El Dragon menor madura hasta un dragon verdadero.", 25, 3000, { "Escama Lizardman": 10, "Núcleo Ígneo": 4 }, [ifrit]),
   link("spirit", "greater-spirit", "Ascension Espiritu Mayor", "El Espiritu crece en poder y presencia.", 15, 900, { "Hueso Antiguo": 3, "Núcleo Ígneo": 2 }),
   link("greater-spirit", "spirit-lord", "Ascension Soberano Espiritual", "El Espiritu mayor domina a otros espiritus.", 30, 5000, { "Núcleo Ígneo": 5, "Núcleo de Orc Lord": 1 }, [ifrit]),
+  link("black-spider", "arachne", "Ascension Arachne", "La Araña Negra adopta un torso humanoide sobre su cuerpo arácnido.", 12, 800, { "Seda de Araña": 6, "Caparazón Acorazado": 2 }),
+  link("arachne", "tempest-arachne", "Ascension Arachne de Tempest", "La Arachne se consolida como tejedora de la ciudad.", 24, 3000, { "Seda de Araña": 12, "Núcleo Ígneo": 3 }, [ifrit, orcLord]),
+  link("naga", "high-naga", "Ascension Alta Naga", "La Naga refina su cuerpo serpentino y su magia.", 14, 900, { "Escama Lizardman": 6, "Núcleo Ígneo": 1 }, [ifrit]),
 ];
 
 export const evolutionsById = Object.fromEntries(evolutions.map((definition) => [definition.id, definition])) as Record<string, EvolutionDefinition>;

@@ -98,6 +98,8 @@ export class ArenaScene extends Phaser.Scene {
     const dodging = actor.state === "dodge";
     drawShape(g, shape.kind as ShapeKind, actor.x, actor.y, shape.w, shape.h, toColor(shape.color), actor.facing);
     if (dodging || (this.flashUntil.get(actor.id) ?? 0) > this.time.now) g.fillStyle(0xffffff, 0.45).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
+    // Aviso de embestida: el enemigo parpadea en rojo mientras se prepara.
+    if (def?.charge && (actor.cooldownsMs["charge-run"] ?? 0) > def.charge.runMs) g.fillStyle(0xef4444, 0.5).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
     if (actor.state === "attack") {
       g.lineStyle(4, 0xfef08a, 1).lineBetween(actor.x, actor.y - shape.h / 2, actor.x + actor.facing * 70, actor.y - shape.h / 2);
     }

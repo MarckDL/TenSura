@@ -16,8 +16,8 @@ describe("quiz de reencarnación", () => {
     expect(quizQuestions.every((question) => question.answers.length >= 2)).toBe(true);
   });
 
-  it("mantiene etiquetas e intrínsecas para las 16 razas", () => {
-    expect(races).toHaveLength(16);
+  it("mantiene etiquetas e intrínsecas para las 18 razas", () => {
+    expect(races).toHaveLength(18);
     expect(races.every((race) => race.affinityTags.length > 0)).toBe(true);
     expect(races.every((race) => race.intrinsicSkillIds.length > 0)).toBe(true);
   });
@@ -69,5 +69,24 @@ describe("quiz de reencarnación", () => {
     expect(result.raceId).toBeTruthy();
     expect(result.supportSkillId).toBeTruthy();
     expect(result.uniqueSkillId).toBeTruthy();
+  });
+
+  it("toda raza base tiene probabilidad > 0 en cualquier combinación de respuestas y los bonos apuntan a razas reales", () => {
+    const ids = new Set(races.map((race) => race.id));
+    const combos = quizQuestions.reduce<typeof answers[]>((acc, q) => acc.flatMap((c) => q.answers.map((a) => [...c, a])), [[]]);
+    expect(combos.length).toBeGreaterThan(100);
+    for (const combo of combos) {
+      const weights = calculateRaceWeights(combo);
+      for (const race of races) expect(weights[race.id], race.id).toBeGreaterThan(0);
+      for (const a of combo) for (const id of Object.keys(a.raceBonuses ?? {})) expect(ids.has(id), id).toBe(true);
+    }
+  });
+
+  it("la Araña Negra y la Naga suben con sus afinidades", () => {
+    const all = quizQuestions.flatMap((q) => q.answers);
+    const best = (id: string) => Math.max(...all.map((a) => calculateRaceWeights([a])[id]));
+    const base = calculateRaceWeights([])["black-spider"];
+    expect(best("black-spider")).toBeGreaterThan(base);
+    expect(best("naga")).toBeGreaterThan(calculateRaceWeights([])["naga"]);
   });
 });

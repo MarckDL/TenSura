@@ -293,6 +293,7 @@ export type SkillEvolutionDefinition = {
   requiredLevel: number;
   soulCost: Decimal;
   materialCosts: Record<string, number>;
+  requiredStageIds?: string[];
 };
 
 export type AutoHuntStatus = "idle" | "completed" | "stopped" | "failed";

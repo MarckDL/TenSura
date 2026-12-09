@@ -28,6 +28,8 @@ export const ownershipPerks: Record<string, OwnershipPerks> = {
   beelzebuth: { devourHeal: 0.25, devourMp: 0.1 },
   "devouring-core": { devourHeal: 0.2 },
   hunger: { devourHeal: 0.05 },
+  mammon: { sellBonus: 0.25 },
+  "analytic-devourer": { devourHeal: 0.18 },
   gourmand: { devourMp: 0.1 },
   gourmet: { devourMp: 0.05 },
   researcher: { fragmentBonus: 0.2 },
@@ -99,6 +101,32 @@ export const skillEffectPatches: Record<string, Patch> = {
   usurper: strike(16, 3, "dark", 30, "projectile", "Arrebata fuerza al objetivo.", { stat: "str", percent: -0.3, turns: 3 }),
   villain: strike(12, 3, "dark", 18, "area", "Intimidación: baja la fuerza de los enemigos cercanos.", { stat: "str", percent: -0.25, turns: 3 }),
   wrath: passive(multi({ kind: "damage-modifier", percent: 0.4, condition: "low-hp" }, stat("str", 0.08)), "Ira: más fuerza y mucho más daño al estar herido."),
+
+  // --- Evoluciones nombradas (formas aproximadas; los Soberanos de los pecados siguen la novela, los números son de juego) ---
+  lucifer: passive(multi({ kind: "damage-modifier", percent: 0.4 }, { kind: "reflect", percent: 0.2 }, stat("str", 0.15)), "Soberano del Orgullo: +40 % de daño, devuelves el 20 % del daño y más fuerza."),
+  satan: strike(28, 4, "dark", 50, "area", "Soberano de la Envidia: golpe oscuro en área que arrebata fuerza.", { stat: "str", percent: -0.5, turns: 4 }),
+  samael: passive(multi({ kind: "damage-modifier", percent: 0.8, condition: "low-hp" }, stat("str", 0.2), { kind: "lifesteal", percent: 0.08 }), "Soberano de la Ira: mucha fuerza, robo de vida y daño enorme al estar herido."),
+  belphegor: strike(30, 5, "dark", 35, "area", "Soberano de la Pereza: golpe en área que casi paraliza a los enemigos.", { stat: "spd", percent: -0.8, turns: 5 }),
+  mammon: passive(multi(stat("str", 0.2), stat("mag", 0.2), { kind: "lifesteal", percent: 0.06 }), "Soberano de la Codicia: más fuerza y magia, robo de vida y vendes materiales un 25 % más caro."),
+  asmodeus: { actionType: "active", mpCost: decimal(28), cooldownTurns: 4, power: decimal(40), element: "dark", combatEffect: { kind: "fusion", parts: [{ shape: "area", element: "dark", power: 40 }, { shape: "heal", element: "dark", power: 0.12 }] }, effectDescription: "Soberano de la Lujuria: golpe oscuro en área que además te cura un 12 %." },
+  "sage-healer": active(25, 3, { kind: "heal", percentMaxHp: 0.35 }, "Curación mayor: recuperas el 35 % de tu vida máxima."),
+  "black-storm": strike(32, 3, "dark", 50, "area", "Tormenta de rayos negros en área."),
+  "hellflare-breath": strike(20, 3, "fire", 55, "area", "Aliento infernal: quema en área y quiebra la defensa de los enemigos.", { stat: "def", percent: -0.3, turns: 3 }),
+  immortal: passive(multi({ kind: "survive" }, { kind: "regeneration", percentMaxHp: 0.015 }, resist("physical", 0.15)), "Inmortal: sobrevives a un golpe mortal, te regeneras y recibes menos daño físico."),
+  "soul-reaper": { actionType: "active", mpCost: decimal(22), cooldownTurns: 3, power: decimal(55), element: "dark", combatEffect: { kind: "fusion", parts: [{ shape: "projectile", element: "dark", power: 55 }, { shape: "heal", element: "dark", power: 0.1 }] }, effectDescription: "Siega el alma: proyectil oscuro que te cura un 10 %." },
+
+  // --- Resultados de recetas de fusión ---
+  "analytic-devourer": passive(multi({ kind: "advisor" }, { kind: "lifesteal", percent: 0.08 }, stat("mag", 0.12)), "Analizas a los enemigos, robas vida al golpear y ganas magia; devorar cura un 18 %."),
+  "superior-regeneration": passive(multi({ kind: "regeneration", percentMaxHp: 0.025 }, stat("hp", 0.1)), "Regeneración superior: recuperas vida muy rápido y tienes más vida máxima."),
+  "wind-shot": strike(16, 3, "physical", 60, "projectile", "Disparo cargado de viento: proyectil veloz y potente."),
+  "assassin-art": strike(18, 3, "dark", 65, "area", "Ataque de asesino desde las sombras: gran golpe en área."),
+  "iron-fortress": passive(multi(resist("physical", 0.35), { kind: "reflect", percent: 0.1 }), "Fortaleza: 35 % menos de daño físico y devuelves el 10 % del daño."),
+
+  // --- Espíritus ---
+  "ifrit-summon": { ...active(45, 10, { kind: "summon", summonId: "ifrit", durationTurns: 8 }, "Invocas un espíritu de fuego que combate a tu lado."), actionType: "spirit" },
+  "wind-spirit": { ...buffs(14, 6, [["spd", 0.3]], 8, "Los espíritus del viento aceleran a todo tu equipo (+30 % velocidad).", true), actionType: "spirit" },
+  "water-spirit": { ...active(18, 5, { kind: "heal", percentMaxHp: 0.25 }, "Los espíritus del agua te curan el 25 % de la vida."), actionType: "spirit" },
+  "earth-spirit": { ...buffs(16, 6, [["def", 0.35], ["str", 0.1]], 8, "Los espíritus de la tierra endurecen a tu equipo (+35 % defensa).", true), actionType: "spirit" },
 
   // --- Intrínsecas de raza ---
   "absorb-dissolve": passive(multi({ kind: "regeneration", percentMaxHp: 0.01 }, resist("physical", 0.15)), "Cuerpo de slime: regeneras y reduces el daño físico."),

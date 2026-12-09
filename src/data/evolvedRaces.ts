@@ -98,6 +98,9 @@ const derived: Derived[] = [
   { id: "true-dragon", name: "Dragón Verdadero", from: "lesser-dragon", tier: "mythic", mult: 1.5, traits: ["Dragón maduro"], skills: ["magic-resistance"] },
   { id: "greater-spirit", name: "Espíritu Mayor", from: "spirit", tier: "exceptional", mult: 1.4, traits: ["Presencia espiritual"], skills: ["magic-sense"] },
   { id: "spirit-lord", name: "Soberano Espiritual", from: "greater-spirit", tier: "mythic", mult: 1.5, traits: ["Domina espíritus"], skills: ["dragon-eye"] },
+  { id: "arachne", name: "Arachne", from: "black-spider", tier: "rare", mult: 1.4, traits: ["Cuerpo mitad humano, mitad araña"], skills: ["body-armor"] },
+  { id: "tempest-arachne", name: "Arachne de Tempest", from: "arachne", tier: "exceptional", mult: 1.5, traits: ["Tejedora de Tempest"], skills: ["magic-resistance"] },
+  { id: "high-naga", name: "Alta Naga", from: "naga", tier: "rare", mult: 1.4, traits: ["Escamas místicas"], skills: ["scale-armor"] },
 ];
 
 const built: RaceDefinition[] = [...handMade];

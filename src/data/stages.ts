@@ -51,12 +51,23 @@ export const stages: StageDef[] = [
     ],
   },
   {
+    id: "jura-spider-boss",
+    name: "Madriguera de la Araña Negra Gigante",
+    chapter: 1,
+    chapterName: "Cueva de Jura",
+    width: 1600,
+    requiresStageId: "jura-spider-den",
+    waves: [
+      { enemyId: "giant-black-spider", count: 1 },
+    ],
+  },
+  {
     id: "jura-forest",
     name: "Bosque de Jura",
     chapter: 2,
     chapterName: "Bosque de Jura",
     width: 2600,
-    requiresStageId: "jura-spider-den",
+    requiresStageId: "jura-spider-boss",
     waves: [
       { enemyId: "goblin-scout", count: 3 },
       { enemyId: "horn-rabbit", count: 2 },
@@ -181,12 +192,23 @@ export const stages: StageDef[] = [
     ],
   },
   {
+    id: "jura-lizard-chief",
+    name: "Cámara de Gabil",
+    chapter: 5,
+    chapterName: "Pantano Lizardman",
+    width: 1800,
+    requiresStageId: "jura-lizard-fortress",
+    waves: [
+      { enemyId: "gabil", count: 1 },
+    ],
+  },
+  {
     id: "jura-orc-land",
     name: "Territorio Orco",
     chapter: 6,
     chapterName: "Tierra Orca",
     width: 2800,
-    requiresStageId: "jura-lizard-fortress",
+    requiresStageId: "jura-lizard-chief",
     waves: [
       { enemyId: "orc-soldier", count: 3 },
       { enemyId: "skeleton-soldier", count: 2 },
@@ -208,12 +230,23 @@ export const stages: StageDef[] = [
     ],
   },
   {
+    id: "jura-orc-general",
+    name: "Tienda del Orc General",
+    chapter: 6,
+    chapterName: "Tierra Orca",
+    width: 1800,
+    requiresStageId: "jura-orc-vanguard",
+    waves: [
+      { enemyId: "orc-general", count: 1 },
+    ],
+  },
+  {
     id: "jura-orc-lord",
     name: "Campamento del Orc Lord",
     chapter: 7,
     chapterName: "Campamento del Orc Lord",
     width: 1800,
-    requiresStageId: "jura-orc-vanguard",
+    requiresStageId: "jura-orc-general",
     waves: [
       { enemyId: "geld", count: 1 },
     ],

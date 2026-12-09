@@ -31,4 +31,9 @@ describe("EvolutionPanel", () => {
     render(<EvolutionPanel />);
     expect(screen.getByText(/forma final/)).toBeInTheDocument();
   });
+
+  it("muestra el camino completo del linaje", () => {
+    render(<EvolutionPanel />);
+    expect(screen.getByTestId("evolution-path")).toHaveTextContent("Slime → Demon Slime → Verdadero Rey Demonio → Slime Divino");
+  });
 });

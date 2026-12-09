@@ -44,4 +44,9 @@ describe("demo balance (bot playthrough)", () => {
     expect(playStage("jura-wolf-lair", 9000)).toEqual({ status: "lost", level: 6 });
     expect(playStage("jura-wolf-lair", 14000)).toEqual({ status: "won", level: 8 });
   });
+
+  it("the giant black spider (level 4) is too strong for level 3 but beatable by the bot at level 6", () => {
+    expect(playStage("jura-spider-boss", 700)).toEqual({ status: "lost", level: 3 });
+    expect(playStage("jura-spider-boss", 9000)).toEqual({ status: "won", level: 6 });
+  });
 });

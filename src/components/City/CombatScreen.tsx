@@ -6,6 +6,7 @@ import { useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { CombatRewards } from "../../types/game";
 import { ArenaCanvas } from "../Arena/ArenaCanvas";
+import { Bestiary } from "./Bestiary";
 
 const stageDrops = (stage: StageDef): string => [...new Set(stage.waves.flatMap((wave) => enemiesById[wave.enemyId].rewards.materials))].join(", ");
 const stageLevel = (stage: StageDef): number => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
@@ -95,6 +96,7 @@ export function CombatScreen() {
           );
         })}
       </div>
+      <Bestiary />
     </div>
   );
 }

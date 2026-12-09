@@ -98,7 +98,7 @@ describe("player progression", () => {
   });
 
   it("defines a valid growth profile for all sixteen races", () => {
-    expect(Object.keys(racesById)).toHaveLength(16);
+    expect(Object.keys(racesById)).toHaveLength(18);
     for (const race of Object.values(racesById)) {
       expect(race.growthProfileId).toBeTruthy();
       expect(Object.values(race.baseStats).every((value) => value.gt(0))).toBe(true);

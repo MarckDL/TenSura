@@ -474,7 +474,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   evolveSkill: (evolutionId) => set((state) => {
     const evolution = skillEvolutionDefinitionsById[evolutionId];
     const player = state.player;
-    if (!evolution || !skillsById[evolution.toSkillId] || !useGameStore.getState().evolutionUnlockIds.includes("base-evolution-route") || !player.skillIds.includes(evolution.fromSkillId) || player.skillEvolutionHistory.includes(evolution.id) || player.level < evolution.requiredLevel || player.souls.lt(evolution.soulCost)) return state;
+    const owns = player.skillIds.includes(evolution?.fromSkillId ?? "") || player.intrinsicSkillIds.includes(evolution?.fromSkillId ?? "");
+    if (!evolution || !skillsById[evolution.toSkillId] || !useGameStore.getState().evolutionUnlockIds.includes("base-evolution-route") || !owns || player.skillEvolutionHistory.includes(evolution.id) || player.level < evolution.requiredLevel || player.souls.lt(evolution.soulCost)) return state;
+    const cleared = useGameStore.getState().clearedStageIds;
+    if (!(evolution.requiredStageIds ?? []).every((stageId) => cleared.includes(stageId))) return state;
     for (const [materialId, amount] of Object.entries(evolution.materialCosts)) if (!(player.materials[materialId]?.gte(amount) ?? false)) return state;
     let materials = { ...player.materials };
     for (const [materialId, amount] of Object.entries(evolution.materialCosts)) {
@@ -482,11 +485,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       if (!nextMaterials) return state;
       materials = nextMaterials;
     }
-    const skillIds = player.skillIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
-    const activeSkillLoadoutIds = player.activeSkillLoadoutIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
-    const passiveSkillLoadoutIds = player.passiveSkillLoadoutIds.map((id) => id === evolution.fromSkillId ? evolution.toSkillId : id);
-    const nextPlayer = { ...player, souls: player.souls.minus(evolution.soulCost), materials, skillIds, activeSkillLoadoutIds, passiveSkillLoadoutIds, skillEvolutionHistory: [...player.skillEvolutionHistory, evolution.id], skillRanks: Object.fromEntries(Object.entries(player.skillRanks).filter(([id]) => id !== evolution.fromSkillId)) };
-    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, activeSkillLoadoutIds, passiveSkillLoadoutIds, player.spiritSkillLoadoutId) } };
+    const swap = (id: string) => id === evolution.fromSkillId ? evolution.toSkillId : id;
+    // La habilidad destino siempre queda en skillIds (también si la origen era intrínseca de raza).
+    const skillIds = [...new Set([...player.skillIds.map(swap), evolution.toSkillId])];
+    const intrinsicSkillIds = player.intrinsicSkillIds.filter((id) => id !== evolution.fromSkillId);
+    const activeSkillLoadoutIds = player.activeSkillLoadoutIds.map(swap);
+    const passiveSkillLoadoutIds = player.passiveSkillLoadoutIds.map(swap);
+    const spirit = player.spiritSkillLoadoutId ? swap(player.spiritSkillLoadoutId) : null;
+    const nextPlayer = { ...player, souls: player.souls.minus(evolution.soulCost), materials, skillIds, intrinsicSkillIds, activeSkillLoadoutIds, passiveSkillLoadoutIds, skillEvolutionHistory: [...player.skillEvolutionHistory, evolution.id], skillRanks: Object.fromEntries(Object.entries(player.skillRanks).filter(([id]) => id !== evolution.fromSkillId)) };
+    return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, activeSkillLoadoutIds, passiveSkillLoadoutIds, spirit) } };
   }),
 
   rankUpSkill: (skillId) => {

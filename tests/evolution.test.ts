@@ -59,8 +59,8 @@ describe("evolucion de razas", () => {
     expect(usePlayerStore.getState().player.raceId).toBe("orc-lord");
   });
 
-  it("registra las evoluciones validas y conserva las dieciseis razas base", () => {
-    expect(races).toHaveLength(16);
+  it("registra las evoluciones validas y conserva las dieciocho razas base", () => {
+    expect(races).toHaveLength(18);
     expect(evolvedRaces).toHaveLength(evolutions.length);
     for (const evolution of evolutions) {
       expect(evolutionsById[evolution.id]).toBe(evolution);
@@ -146,5 +146,12 @@ describe("evolucion de razas", () => {
     expect(after.raceId).toBe(before.raceId);
     expect(after.souls.eq(before.souls)).toBe(true);
     expect(after.evolutionHistory).toEqual(["slime-to-demon-slime"]);
+  });
+
+  it("las cadenas de Araña Negra y Naga llegan a su forma final heredando intrínsecas", () => {
+    const chain = (id: string): string[] => (allRacesById[id].evolutionIds[0] ? [id, ...chain(allRacesById[id].evolutionIds[0])] : [id]);
+    expect(chain("black-spider")).toEqual(["black-spider", "arachne", "tempest-arachne"]);
+    expect(chain("naga")).toEqual(["naga", "high-naga"]);
+    expect(allRacesById["tempest-arachne"].intrinsicSkillIds).toEqual(expect.arrayContaining(allRacesById["black-spider"].intrinsicSkillIds));
   });
 });

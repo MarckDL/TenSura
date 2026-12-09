@@ -4,8 +4,8 @@ import { races } from "../src/data/races";
 const validTiers = new Set(["common", "uncommon", "rare", "exceptional", "mythic"]);
 
 describe("catálogo de razas", () => {
-  it("registra las 16 razas base", () => {
-    expect(races).toHaveLength(16);
+  it("registra las 18 razas base", () => {
+    expect(races).toHaveLength(18);
   });
 
   it("mantiene estadísticas positivas y tiers válidos", () => {
