@@ -70,6 +70,8 @@ export type CombatElement = "physical" | "fire" | "magic" | "dark";
 
 export type SkillActionType = "active" | "passive" | "spirit";
 
+export type FusedSkillRecord = { id: string; name: string; parentIds: [string, string]; generation: number };
+
 export type FusionPart = { shape: "projectile" | "area" | "heal"; element: CombatElement; power: number };
 
 export type CombatEffectDefinition =
@@ -144,6 +146,7 @@ export type PlayerState = {
   evolutionHistory: string[];
   skillPractice: Record<string, number>;
   skillFragments: Record<string, number>;
+  fusedSkills: FusedSkillRecord[];
   capturedSkillIds: string[];
   skillEvolutionHistory: string[];
   materials: Record<string, Decimal>;

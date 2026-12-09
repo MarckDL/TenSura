@@ -1,4 +1,4 @@
-import type { QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
+import type { FusedSkillRecord, QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
 import { allyDefsById, type AllyDef } from "../data/allies";
 import { buildingsById } from "../data/buildings";
@@ -9,6 +9,7 @@ import { itemsById } from "../data/items";
 import { quizQuestions } from "../data/quizQuestions";
 import { skillsById } from "../data/skills";
 import { decimal } from "./decimal";
+import { registerFusedSkills } from "./skillFusion";
 
 export const SAVE_VERSION = 2;
 export const SAVE_STORAGE_KEY = "tensura-save-v1";
@@ -177,6 +178,8 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     }
   }
 
+  // Las híbridas deben existir en el catálogo antes de validar las listas de habilidades.
+  const fusedSkills = registerFusedSkills(source.fusedSkills as FusedSkillRecord[]);
   const skillIds = validStringArray(source.skillIds, skillsById);
   const intrinsicSkillIds = validStringArray(source.intrinsicSkillIds, skillsById);
   const ownedSkillIds = new Set([...skillIds, ...intrinsicSkillIds]);
@@ -209,6 +212,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     evolutionHistory: validStringArray(source.evolutionHistory, evolutionsById),
     skillPractice,
     skillFragments,
+    fusedSkills: fusedSkills.filter((record) => skillIds.includes(record.id)),
     capturedSkillIds: validStringArray(source.capturedSkillIds, skillsById),
     skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],

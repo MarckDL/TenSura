@@ -16,6 +16,7 @@ import { emptyEquipment, summarizeEquipment } from "../utils/equipment";
 import { calculateEp } from "../utils/epCalculator";
 import { applyExperience, createAttributeBonuses, statsForLevel } from "../utils/progression";
 import { mergeStats } from "../utils/stats";
+import { planFusion } from "../utils/skillFusion";
 import { useGameStore } from "./useGameStore";
 import { addInventoryItem, addMaterial, normalizeDecimalRecord, normalizeQuantityRecord, removeMaterial } from "../utils/inventory";
 
@@ -72,6 +73,7 @@ const buildPlayer = (raceId: string): PlayerState => {
     evolutionHistory: [],
     skillPractice: {},
     skillFragments: {},
+    fusedSkills: [],
     capturedSkillIds: [],
     skillEvolutionHistory: [],
     materials: {},
@@ -118,6 +120,7 @@ export type PlayerStore = {
   addSkillFragments: (skillId: string, amount?: number) => void;
   captureSkills: (skillIds: string[]) => void;
   fuseSkill: (recipeId: string) => void;
+  fuseSkills: (aId: string, bId: string, workshopLevel: number, name?: string) => FusionResult;
   decomposeSkill: (skillId: string) => void;
   evolveSkill: (evolutionId: string) => void;
   equipItem: (itemId: string) => void;
@@ -128,7 +131,9 @@ export type PlayerStore = {
   resetPlayer: () => void;
 };
 
-export const usePlayerStore = create<PlayerStore>((set) => ({
+export type FusionResult = { ok: true; name: string } | { ok: false; reason: string };
+
+export const usePlayerStore = create<PlayerStore>((set, get) => ({
   player: buildPlayer(defaultRaceId),
 
   setRace: (raceId) =>
@@ -429,7 +434,28 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
     return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
   }),
 
+  fuseSkills: (aId, bId, workshopLevel, name) => {
+    const plan = planFusion(get().player, aId, bId, workshopLevel, name);
+    if (!plan.ok) return plan;
+    if (!plan.affordable) return { ok: false, reason: `Faltan almas: cuesta ${plan.soulCost}.` };
+    skillsById[plan.def.id] = plan.def;
+    set((state) => {
+      const next = { ...state.player, souls: state.player.souls.minus(plan.soulCost), skillIds: [...state.player.skillIds, plan.def.id], fusedSkills: [...state.player.fusedSkills, plan.record] };
+      return { player: { ...next, ...sanitizeLoadout(next, next.activeSkillLoadoutIds, next.passiveSkillLoadoutIds, next.spiritSkillLoadoutId) } };
+    });
+    return { ok: true, name: plan.def.name };
+  },
+
   decomposeSkill: (skillId) => set((state) => {
+    const fused = state.player.fusedSkills.find((record) => record.id === skillId);
+    if (fused) {
+      const owns = (id: string) => state.player.skillIds.includes(id) || state.player.intrinsicSkillIds.includes(id);
+      if (!state.player.skillIds.includes(skillId) || (!owns("degenerate") && !owns("fusionist"))) return state;
+      const skillFragments = { ...state.player.skillFragments };
+      for (const parentId of fused.parentIds) skillFragments[parentId] = (skillFragments[parentId] ?? 0) + 1;
+      const next = { ...state.player, skillIds: state.player.skillIds.filter((id) => id !== skillId), fusedSkills: state.player.fusedSkills.filter((record) => record.id !== skillId), skillFragments };
+      return { player: { ...next, ...sanitizeLoadout(next, next.activeSkillLoadoutIds, next.passiveSkillLoadoutIds, next.spiritSkillLoadoutId) } };
+    }
     const recipe = Object.values(skillFusionRecipesById).find((candidate) => candidate.outputSkillId === skillId);
     if (!recipe || !state.player.skillIds.includes("degenerate") || !state.player.skillIds.includes(skillId)) return state;
     const skillIds = state.player.skillIds.filter((id) => id !== skillId);
