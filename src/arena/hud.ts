@@ -1,6 +1,6 @@
 import { enemiesById } from "../data/enemies";
 import { skillsById } from "../data/skills";
-import type { ArenaActor, ArenaState } from "./types";
+import type { ArenaActor, ArenaEvent, ArenaState } from "./types";
 
 const alive = (actor: ArenaActor) => actor.hp > 0 && actor.state !== "dead";
 
@@ -16,3 +16,22 @@ export const analysisLabels = (state: ArenaState): { x: number; y: number; text:
 };
 
 export const skillName = (id: string): string => skillsById[id]?.name ?? id;
+
+export type HitPopup = { x: number; y: number; text: string; kind: "damage" | "finisher" | "hurt"; shake: boolean; targetId: string };
+
+// Retroalimentación de golpes: número flotante sobre el objetivo y temblor al recibir daño o cerrar un combo.
+export const hitPopups = (state: ArenaState, events: ArenaEvent[]): HitPopup[] =>
+  events.flatMap((event) => {
+    const target = event.type === "hit" ? state.actors.find((actor) => actor.id === event.targetId) : undefined;
+    if (!target || event.amount === undefined) return [];
+    const hurt = target.side === "player";
+    const finisher = !hurt && event.combo === 2;
+    return [{
+      x: target.x,
+      y: target.y - 70,
+      text: finisher ? `${event.amount}!` : String(event.amount),
+      kind: hurt ? "hurt" : finisher ? "finisher" : "damage",
+      shake: hurt || finisher,
+      targetId: target.id,
+    } as HitPopup];
+  });

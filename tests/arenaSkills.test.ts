@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skillsById } from "../src/data/skills";
-import { analysisLabels } from "../src/arena/hud";
+import { analysisLabels, hitPopups } from "../src/arena/hud";
 import { applyPassives, toArenaSkill } from "../src/arena/skills";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import type { ArenaActor, ArenaInput, ArenaSkillSpec, ArenaState } from "../src/arena/types";
@@ -163,5 +163,21 @@ describe("fused skills in the arena", () => {
   it("Degenerate and Fusionist are no longer castable projectiles", () => {
     expect(toArenaSkill(skillsById["degenerate"])).toBeNull();
     expect(toArenaSkill(skillsById["fusionist"])).toBeNull();
+  });
+});
+
+describe("hit feedback", () => {
+  const ev = (patch: Record<string, unknown>) => ({ type: "hit", actorId: "p", targetId: "e", amount: 40, ...patch }) as never;
+
+  it("turns hit events into popups: normal, combo finisher, and damage taken", () => {
+    const state = arena([caster(), target()]);
+    expect(hitPopups(state, [ev({})])).toEqual([{ x: 300, y: state.actors[1].y - 70, text: "40", kind: "damage", shake: false, targetId: "e" }]);
+    expect(hitPopups(state, [ev({ combo: 2 })])[0]).toMatchObject({ text: "40!", kind: "finisher", shake: true });
+    expect(hitPopups(state, [ev({ actorId: "e", targetId: "p" })])[0]).toMatchObject({ kind: "hurt", shake: true, targetId: "p" });
+  });
+
+  it("ignores events about actors that no longer exist and non-hit events", () => {
+    const state = arena([caster(), target()]);
+    expect(hitPopups(state, [ev({ targetId: "ghost" }), { type: "kill", actorId: "p", targetId: "e" } as never])).toEqual([]);
   });
 });

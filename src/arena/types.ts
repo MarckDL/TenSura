@@ -56,6 +56,8 @@ export type ArenaActor = {
   stats: ActorStats;
   state: ActorState;
   stateMs: number;
+  comboStep: number; // 0..2: posición del golpe actual en la cadena
+  comboMs: number; // ventana restante para encadenar
   invulnMs: number;
   cooldownsMs: Record<string, number>;
   resistances: Partial<Record<CombatElement, number>>;
@@ -84,6 +86,7 @@ export type ArenaEvent = {
   actorId: string;
   targetId?: string;
   amount?: number;
+  combo?: number; // en "hit" cuerpo a cuerpo: paso de la cadena (0..2)
   skillId?: string;
 };
 

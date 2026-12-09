@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { arenaEnemyDefs } from "../data/arenaEnemies";
-import { analysisLabels, skillName } from "./hud";
+import { analysisLabels, hitPopups, skillName } from "./hud";
 import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
@@ -19,6 +19,7 @@ export class ArenaScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
   private labels: Phaser.GameObjects.Text[] = [];
+  private flashUntil = new Map<string, number>();
 
   constructor(private readonly runner: ArenaRunner, private readonly stageName: string) {
     super("arena");
@@ -55,6 +56,14 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(projectile.element === "fire" ? 0xf97316 : 0xa78bfa, 1).fillCircle(projectile.x, projectile.y - 28, 9);
     }
 
+    for (const popup of hitPopups(state, this.runner.events)) {
+      this.flashUntil.set(popup.targetId, this.time.now + 90);
+      const color = popup.kind === "hurt" ? "#f87171" : popup.kind === "finisher" ? "#fb923c" : "#f8fafc";
+      const text = this.add.text(popup.x, popup.y, popup.text, { fontFamily: "monospace", fontSize: popup.kind === "finisher" ? "24px" : "16px", color, stroke: "#0f172a", strokeThickness: 3 }).setOrigin(0.5).setDepth(11);
+      this.tweens.add({ targets: text, y: popup.y - 36, alpha: 0, duration: 650, ease: "Cubic.easeOut", onComplete: () => text.destroy() });
+      if (popup.shake) this.cameras.main.shake(popup.kind === "hurt" ? 120 : 70, popup.kind === "hurt" ? 0.006 : 0.003);
+    }
+
     const labels = analysisLabels(state);
     labels.forEach((label, index) => {
       const text = (this.labels[index] ??= this.add.text(0, 0, "", { fontFamily: "monospace", fontSize: "12px", color: "#fde68a" }).setOrigin(0.5, 1).setDepth(9));
@@ -70,6 +79,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hud.setText([
         `HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}   MP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`,
         cooldowns.join("  ") || "Sin habilidades activas",
+        player.comboStep > 0 && (player.state === "attack" || player.comboMs > 0) ? `Combo ${player.comboStep + 1}/3` : "",
         `A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades${canDevour() ? " · L devorar" : ""}`,
       ]);
     }
@@ -87,7 +97,7 @@ export class ArenaScene extends Phaser.Scene {
     const shape = def?.shape ?? { kind: "biped" as ShapeKind, color: actor.side === "player" ? "#38bdf8" : "#4ade80", w: 38, h: 58 };
     const dodging = actor.state === "dodge";
     drawShape(g, shape.kind as ShapeKind, actor.x, actor.y, shape.w, shape.h, toColor(shape.color), actor.facing);
-    if (dodging) g.fillStyle(0xffffff, 0.35).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
+    if (dodging || (this.flashUntil.get(actor.id) ?? 0) > this.time.now) g.fillStyle(0xffffff, 0.45).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
     if (actor.state === "attack") {
       g.lineStyle(4, 0xfef08a, 1).lineBetween(actor.x, actor.y - shape.h / 2, actor.x + actor.facing * 70, actor.y - shape.h / 2);
     }

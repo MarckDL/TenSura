@@ -7,6 +7,8 @@ import {
   ATTACK_HIT_AT_MS,
   ATTACK_MS,
   ATTACK_RANGE,
+  COMBO_MULTIPLIERS,
+  COMBO_WINDOW_MS,
   ATTACK_REACH_Y,
   DODGE_COOLDOWN_MS,
   DODGE_INVULN_MS,
@@ -76,6 +78,8 @@ export const createActor = (init: ActorInit): ArenaActor => ({
   maxMp: init.stats.mp,
   state: "idle",
   stateMs: 0,
+  comboStep: 0,
+  comboMs: 0,
   invulnMs: 0,
   cooldownsMs: {},
   resistances: {},
@@ -129,6 +133,8 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
     } else if (input.skillSlot !== null && tryCast(actor, input.skillSlot, ctx)) {
       actor.state = dir !== 0 ? "run" : "idle";
     } else if (input.attack) {
+      actor.comboStep = actor.comboMs > 0 ? (actor.comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
+      actor.comboMs = 0;
       actor.state = "attack";
       actor.stateMs = 0;
       actor.vx = 0;
@@ -169,10 +175,13 @@ const dealDamage = (
   power: number,
   element: CombatElement,
   ctx: StepContext,
+  multiplier = 1,
+  combo?: number,
 ): void => {
-  const amount = damageBetween(effectiveStats(attacker), effectiveStats(target), power, element, target.resistances[element]);
+  const raw = damageBetween(effectiveStats(attacker), effectiveStats(target), power, element, target.resistances[element]);
+  const amount = multiplier === 1 ? raw : Math.max(1, Math.floor(raw * multiplier));
   target.hp = Math.max(0, target.hp - amount);
-  ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount });
+  ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, ...(combo === undefined ? {} : { combo }) });
 
   if (target.hp <= 0) {
     target.state = "dead";
@@ -189,7 +198,7 @@ const resolveMelee = (attacker: ArenaActor, ctx: StepContext): void => {
     if (!canHit(attacker, target)) continue;
     const ahead = (target.x - attacker.x) * attacker.facing;
     if (ahead < 0 || ahead > ATTACK_RANGE || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
-    dealDamage(attacker, target, 0, "physical", ctx);
+    dealDamage(attacker, target, 0, "physical", ctx, COMBO_MULTIPLIERS[attacker.comboStep] ?? 1, attacker.comboStep);
   }
 };
 
@@ -285,6 +294,7 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
   for (const actor of actors) {
     actor.stateMs += dt;
     actor.invulnMs = Math.max(0, actor.invulnMs - dt);
+    actor.comboMs = Math.max(0, actor.comboMs - dt);
     for (const key of Object.keys(actor.cooldownsMs)) {
       actor.cooldownsMs[key] = Math.max(0, actor.cooldownsMs[key] - dt);
     }
@@ -300,7 +310,10 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       if (actor.lifetimeMs <= 0) actor.hp = 0;
     }
     if (actor.hp <= 0) actor.state = "dead";
-    if (actor.state === "attack" && actor.stateMs >= ATTACK_MS) actor.state = "idle";
+    if (actor.state === "attack" && actor.stateMs >= ATTACK_MS) {
+      actor.state = "idle";
+      actor.comboMs = COMBO_WINDOW_MS;
+    }
     if (actor.state === "dodge" && actor.stateMs >= DODGE_MS) {
       actor.state = "idle";
       actor.vx = 0;

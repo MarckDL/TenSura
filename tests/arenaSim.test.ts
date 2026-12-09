@@ -112,3 +112,63 @@ describe("arena simulation core", () => {
     expect(Object.values(actor).every((value) => !Number.isNaN(value))).toBe(true);
   });
 });
+
+describe("melee combo", () => {
+  const hero = () => player({ stats: { ...stats, str: 100, spd: 40 }, x: 100 });
+  const dummy = () => enemy("e", { x: 150, stats: { ...stats, hp: 1_000_000, def: 0 } });
+
+  // Mantiene J pulsado y devuelve el daño de cada golpe en orden.
+  const holdAttack = (steps: number, stepMs = 50) => {
+    let state = arena([hero(), dummy()]);
+    const amounts: number[] = [];
+    for (let i = 0; i < steps; i += 1) {
+      state = stepArena(state, { p: press({ attack: true }) }, stepMs);
+      amounts.push(...state.events.filter((event) => event.type === "hit").map((event) => event.amount!));
+    }
+    return amounts;
+  };
+
+  it("chained attacks hit for x1, x1.15 and x1.6, and the fourth starts over", () => {
+    const [first, second, third, fourth] = holdAttack(32); // ~4 ataques de 350 ms
+    expect(second).toBe(Math.floor(first * 1.15));
+    expect(third).toBe(Math.floor(first * 1.6));
+    expect(fourth).toBe(first);
+  });
+
+  it("waiting longer than the combo window resets it", () => {
+    let state = arena([hero(), dummy()]);
+    const hits: number[] = [];
+    const run = (input: ArenaInput, steps: number) => {
+      for (let i = 0; i < steps; i += 1) {
+        state = stepArena(state, { p: input }, 50);
+        hits.push(...state.events.filter((event) => event.type === "hit").map((event) => event.amount!));
+      }
+    };
+    run(press({ attack: true }), 7); // un solo ataque completo (350 ms)
+    run(none, 20); // 1000 ms quieto: la ventana (450 ms) caduca
+    run(press({ attack: true }), 7);
+    expect(hits).toHaveLength(2);
+    expect(hits[1]).toBe(hits[0]);
+  });
+
+  it("hit events say which combo step they were", () => {
+    let state = arena([hero(), dummy()]);
+    const steps: (number | undefined)[] = [];
+    for (let i = 0; i < 22; i += 1) {
+      state = stepArena(state, { p: press({ attack: true }) }, 50);
+      steps.push(...state.events.filter((event) => event.type === "hit").map((event) => event.combo));
+    }
+    expect(steps).toEqual([0, 1, 2]);
+  });
+
+  it("enemies with a slow attack cooldown never combo", () => {
+    let state = arena([player({ x: 300 }), enemy("e", { x: 260, stats: { ...stats, str: 100 }, facing: 1 as const })]);
+    const hits: number[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      const attack = i % 20 === 0; // un golpe cada segundo
+      state = stepArena(state, { e: press({ attack }) }, 50);
+      hits.push(...state.events.filter((event) => event.type === "hit" && event.actorId === "e").map((event) => event.amount!));
+    }
+    expect(new Set(hits).size).toBe(1);
+  });
+});
