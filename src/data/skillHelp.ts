@@ -21,7 +21,7 @@ const partText = (part: FusionPart): string =>
 
 const passiveText = (raw: CombatEffectDefinition, m = 1): string | null => {
   const effect = scalePassive(raw, m);
-  if (effect.kind === "resistance") return `${pct(effect.percent)} menos daño ${effect.element}`;
+  if (effect.kind === "resistance") return `${pct(Math.min(0.9, effect.percent))} menos daño ${effect.element}`;
   if (effect.kind === "regeneration") return `regenera ${pct(effect.percentMaxHp)} de la vida por segundo`;
   if (effect.kind === "advisor") return "muestra nombre y vida de los enemigos";
   if (effect.kind === "stat-buff" && effect.durationTurns === undefined) return `${effect.stat} +${pct(effect.percent)}`;

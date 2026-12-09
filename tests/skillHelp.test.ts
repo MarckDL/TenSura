@@ -55,3 +55,9 @@ describe("combatSummary · fusion", () => {
     expect(combatSummary(def)).toMatch(/30 % menos daño fire.*5 % de la vida por segundo/);
   });
 });
+
+describe("combatSummary · resistance cap", () => {
+  it("never shows more than the 90 % the game actually applies", () => {
+    expect(combatSummary(skillsById["flame-immunity"], 3)).toMatch(/90 % menos daño fire/);
+  });
+});
