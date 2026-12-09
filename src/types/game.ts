@@ -86,7 +86,7 @@ export type CombatEffectDefinition =
   | { kind: "buffs"; buffs: { stat: StatKey; percent: number }[]; durationTurns: number; allies?: boolean }
   | { kind: "lifesteal"; percent: number }
   | { kind: "survive" }
-  | { kind: "heal"; percentMaxHp: number }
+  | { kind: "heal"; percentMaxHp: number; allies?: boolean }
   | { kind: "status"; statusId: string; durationTurns: number }
   | { kind: "stat-buff"; stat: StatKey; percent: number; durationTurns?: number }
   | { kind: "damage-modifier"; percent: number; condition?: "low-hp" | "execute" }

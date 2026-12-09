@@ -37,6 +37,8 @@ const passiveText = (raw: CombatEffectDefinition, m = 1): string | null => {
   return null;
 };
 
+const summonLabel = (id: string): string => (id === "ifrit" ? "a Ifrit, un espíritu de fuego que ataca a distancia con bolas de fuego," : id === "construct" ? "un constructo resistente que pelea cuerpo a cuerpo" : "un aliado temporal");
+
 const statNames: Record<string, string> = { hp: "vida", mp: "MP", str: "fuerza", mag: "magia", def: "defensa", spd: "velocidad" };
 
 const ownershipText = (skill: SkillDefinition): string => {
@@ -73,14 +75,14 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
     const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent * m)}`).join(", ");
     return `${skill.actionType === "spirit" ? "Espíritu: " : ""}${effect.allies ? "Tú y tus aliados" : "Tú"}: ${list} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   }
-  if (effect?.kind === "summon") return `Invoca un aliado temporal durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
+  if (effect?.kind === "summon") return `Invoca ${summonLabel(effect.summonId)} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   const spec = toArenaSkill(skill, rank);
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;
     switch (spec.kind) {
       case "area": return `Golpe en área ${spec.element} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
       case "projectile": return `Proyectil de ${spec.element}${debuffText(spec.debuff)} (${cost}).`;
-      case "heal": return `Te cura ${pct(spec.power)} de la vida máxima (${cost}).`;
+      case "heal": return `${spec.healAllies ? "Cura a ti y a tus aliados cercanos" : "Te cura"} ${pct(spec.power)} de la vida máxima (${cost}).`;
       case "buff": return `Mejora tu ${spec.buffStat} un tiempo (${cost}).`;
       default: return `Efecto activo (${cost}).`;
     }

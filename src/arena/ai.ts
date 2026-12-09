@@ -1,6 +1,9 @@
 import { arenaEnemyDefs, createEnemyActor } from "../data/arenaEnemies";
 import {
   ALLY_AGGRO_RANGE,
+  ALLY_CAST_RANGE,
+  KITE_MAX_MS,
+  KITE_WALL_MARGIN,
   ALLY_ATTACK_COOLDOWN_MS,
   ALLY_ATTACK_RANGE,
   ALLY_FOLLOW_DISTANCE,
@@ -8,6 +11,7 @@ import {
 import { stepArena } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
+const KITE_SPENT = "kite-spent";
 const CHARGE_RUN = "charge-run"; // cuenta atrás: aviso (telegraphMs) + carrera (runMs)
 
 const NO_INPUT: ArenaInput = {
@@ -52,15 +56,21 @@ export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput =>
     && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
     return { ...NO_INPUT, ...toward, skillSlot: 0 };
   }
-  const cornered = actor.x <= 0 || actor.x >= state.width;
-  if (def.kite && distance < def.kite.minPx && !cornered) return { ...NO_INPUT, left: toward.right, right: toward.left };
-  if (def.kite && distance <= (def.castRangePx ?? 0) && distance >= def.kite.minPx) return NO_INPUT; // mantiene la distancia
+  // Sin pared a la espalda ni cansancio de retroceso (flag kiteGaveUp): si no, pelea cuerpo a cuerpo.
+  const cornered = toward.left ? actor.x >= state.width - KITE_WALL_MARGIN : actor.x <= KITE_WALL_MARGIN;
+  const kiting = def.kite && !actor.flags.kiteGaveUp;
+  if (kiting && distance < def.kite!.minPx && !cornered) return { ...NO_INPUT, left: toward.right, right: toward.left };
+  if (kiting && distance <= (def.castRangePx ?? 0) && distance >= def.kite!.minPx) return NO_INPUT; // mantiene la distancia
   return chase(actor, target, def.attackRange, def.aggroRange);
 };
 
 export const decideAlly = (actor: ArenaActor, state: ArenaState): ArenaInput => {
   const foe = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
   if (foe && Math.abs(foe.x - actor.x) <= ALLY_AGGRO_RANGE) {
+    const spec = actor.skills[0];
+    if (spec && Math.abs(foe.x - actor.x) <= ALLY_CAST_RANGE && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
+      return { ...NO_INPUT, left: foe.x < actor.x, right: foe.x > actor.x, skillSlot: 0 };
+    }
     return chase(actor, foe, ALLY_ATTACK_RANGE, ALLY_AGGRO_RANGE);
   }
   const leader = state.actors.find((other) => other.side === "player" && alive(other));
@@ -138,6 +148,15 @@ export const applyEnemySpecials = (state: ArenaState): ArenaState => {
       actor.buffs.push({ stat: "spd", multiplier: charge.speedMult, remainingMs }, { stat: "str", multiplier: charge.strMult, remainingMs });
     }
 
+    if (def.summonEveryMs && def.summonDefId && (actor.cooldownsMs.summon ?? 0) <= 0 && distance <= def.aggroRange) {
+      const living = actors.filter((other) => other.id.startsWith(`${actor.id}-`) && other.defId === def.summonDefId && alive(other)).length;
+      if (living < (def.summonCap ?? 1)) {
+        actor.cooldownsMs.summon = def.summonEveryMs;
+        actors.push(createEnemyActor(def.summonDefId, `${actor.id}-${def.summonDefId}-t${Math.round(state.timeMs)}`, Math.min(state.width, Math.max(0, actor.x - 60))));
+        events.push({ type: "summon", actorId: actor.id });
+      }
+    }
+
     if (rally && (actor.cooldownsMs.rally ?? 0) <= 0 && distance <= def.aggroRange) {
       actor.cooldownsMs.rally = rally.cooldownMs;
       for (const ally of actors.filter((other) => other.side === "enemy" && alive(other) && Math.abs(other.x - actor.x) <= rally.rangePx
@@ -154,7 +173,8 @@ export const applyEnemySpecials = (state: ArenaState): ArenaState => {
 // Un paso completo: decide enemigos y aliados, avanza la simulación y aplica fases de jefe y habilidades de comportamiento.
 export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: number): ArenaState => {
   const inputs: Record<string, ArenaInput> = {};
-  const actors = state.actors.map((actor) => {
+  const actors = state.actors.map((original) => {
+    let actor = original;
     if (!alive(actor)) return actor;
     if (actor.side === "player") {
       inputs[actor.id] = playerInput;
@@ -162,6 +182,14 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
     }
     const input = actor.side === "ally" ? decideAlly(actor, state) : decideEnemy(actor, state);
     inputs[actor.id] = input;
+    if (actor.side === "enemy" && arenaEnemyDefs[actor.defId]?.kite) {
+      const foe = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
+      const away = foe && ((input.left && foe.x > actor.x) || (input.right && foe.x < actor.x));
+      // Acumula tiempo retrocediendo (el contador decae solo en la sim, por eso 2 x dt); al pasar el tope, deja de huir.
+      const spent = (actor.cooldownsMs[KITE_SPENT] ?? 0) + (away ? 2 * dt : 0);
+      const gaveUp = actor.flags.kiteGaveUp || spent >= (arenaEnemyDefs[actor.defId].kiteMaxMs ?? KITE_MAX_MS);
+      actor = { ...actor, flags: { ...actor.flags, kiteGaveUp: gaveUp }, cooldownsMs: { ...actor.cooldownsMs, [KITE_SPENT]: spent } };
+    }
     if (!input.attack) return actor;
     const cooldown = actor.side === "ally" ? ALLY_ATTACK_COOLDOWN_MS : (arenaEnemyDefs[actor.defId]?.attackCooldownMs ?? 1000);
     return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: cooldown } };

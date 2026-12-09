@@ -38,11 +38,11 @@ describe("demo balance (bot playthrough)", () => {
     expect(playStage("jura-forest", 700)).toEqual({ status: "won", level: 3 });
   });
 
-  it("the leader wolf is too strong at level 3 and 6 but beatable at its recommended level 8", () => {
+  it("the leader wolf needs more than a plain bot: it loses at levels 3, 6 and even 8 (the competent bot in balanceBot.test.ts wins at 8)", () => {
     expect(playStage("jura-wolf-lair", 700)).toEqual({ status: "lost", level: 3 });
-    // El bot no esquiva ni usa habilidades: gana al nivel recomendado del jefe (8); una persona puede antes.
+    // El bot simple no esquiva ni usa habilidades: ya no gana al jefe (el balance de jefes se mide con el bot competente).
     expect(playStage("jura-wolf-lair", 9000)).toEqual({ status: "lost", level: 6 });
-    expect(playStage("jura-wolf-lair", 14000)).toEqual({ status: "won", level: 8 });
+    expect(playStage("jura-wolf-lair", 14000)).toEqual({ status: "lost", level: 8 });
   });
 
   it("the giant black spider (level 4) is too strong for level 3 but beatable by the bot at level 6", () => {

@@ -125,7 +125,7 @@ export const skillEffectPatches: Record<string, Patch> = {
   // --- Espíritus ---
   "ifrit-summon": { ...active(45, 10, { kind: "summon", summonId: "ifrit", durationTurns: 8 }, "Invocas un espíritu de fuego que combate a tu lado."), actionType: "spirit" },
   "wind-spirit": { ...buffs(14, 6, [["spd", 0.3]], 8, "Los espíritus del viento aceleran a todo tu equipo (+30 % velocidad).", true), actionType: "spirit" },
-  "water-spirit": { ...active(18, 5, { kind: "heal", percentMaxHp: 0.25 }, "Los espíritus del agua te curan el 25 % de la vida."), actionType: "spirit" },
+  "water-spirit": { ...active(18, 5, { kind: "heal", percentMaxHp: 0.25, allies: true }, "Los espíritus del agua curan el 25 % de la vida a ti y a tus aliados cercanos."), actionType: "spirit" },
   "earth-spirit": { ...buffs(16, 6, [["def", 0.35], ["str", 0.1]], 8, "Los espíritus de la tierra endurecen a tu equipo (+35 % defensa).", true), actionType: "spirit" },
 
   // --- Intrínsecas de raza ---

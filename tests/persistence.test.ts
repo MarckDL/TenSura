@@ -201,9 +201,7 @@ describe("guardado versión 2: etapas, ciudad y aliados", () => {
   });
 
   it.each([
-    ["a building level that is not an integer", (s: any) => { s.city.buildingLevels["council-hall"] = "x"; }],
     ["a negative magicule count", (s: any) => { s.city.magicules = -5; }],
-    ["an ally with an unknown definition", (s: any) => { s.allies.allies[0].defId = "nope"; }],
     ["a missing city section", (s: any) => { delete s.city; }],
   ])("corrupt data (%s) is rejected without throwing and keeps the current game", (_name, corrupt) => {
     seed();

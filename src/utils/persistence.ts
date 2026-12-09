@@ -1,4 +1,16 @@
+/**
+ * Migraciones de guardado (todas puras, aplicadas al cargar/importar; el formato sigue en v2):
+ * - v1 -> v2: se rellenan etapas, ciudad y aliados vacíos (migrateSnapshot).
+ * - Campos opcionales añadidos después (skillRanks, xp de aliados, workerProgress, killCounts, missions,
+ *   fusedSkills...) toman valores por defecto si faltan.
+ * - Campaña reordenada: si hay una etapa superada, se dan por superadas las previas de la cadena
+ *   requiresStageId (impliedClearedStages). Solo desbloquea; no concede recompensas.
+ * - evolutionHistory: el id antiguo "ogre-to-kijin" pasa a ["ogre-to-oni","oni-to-kijin"] (migrateEvolutionHistory).
+ * - Ids desconocidos (habilidades, razas evolutivas, misiones, edificios, aliados) se descartan sin rechazar el guardado.
+ * - Defensas: búsquedas por catálogo con hasOwn (sin "constructor"/"__proto__"), enteros seguros y arrays acotados.
+ */
 import { MAX_RANK } from "../data/skillRanks";
+import { MAX_ACTIVE_SKILLS, MAX_PASSIVE_SKILLS } from "./combatEngine";
 import type { FusedSkillRecord, QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
 import { allyDefsById, type AllyDef } from "../data/allies";
@@ -124,20 +136,40 @@ const parseDecimal = (value: unknown, allowNegative = false) => {
   return parsed;
 };
 
+const MAX_ARRAY = 2000;
+const has = (catalog: object, id: unknown): id is string => typeof id === "string" && Object.hasOwn(catalog, id);
+const safeInt = (value: unknown, min: number): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min;
+
 const validStringArray = (value: unknown, catalog: Record<string, unknown>): string[] =>
-  Array.isArray(value) ? [...new Set(value.filter((entry): entry is string => typeof entry === "string" && Boolean(catalog[entry])))] : [];
+  Array.isArray(value) ? [...new Set(value.slice(0, MAX_ARRAY).filter((entry): entry is string => has(catalog, entry)))] : [];
+
+// "ogre-to-kijin" se partió en dos evoluciones; se conserva el historial si la raza actual es kijin.
+export const migrateEvolutionHistory = (value: unknown, raceId: string): string[] => {
+  const ids = Array.isArray(value) ? value.slice(0, MAX_ARRAY).flatMap((id) => (id === "ogre-to-kijin" ? (raceId === "kijin" ? ["ogre-to-oni", "oni-to-kijin"] : []) : [id])) : [];
+  return validStringArray(ids, evolutionsById);
+};
+
+// Cada etapa exige la anterior (requiresStageId): superar una implica haber superado toda su cadena previa.
+export const impliedClearedStages = (cleared: string[]): string[] => {
+  const byId = new Map(stages.map((stage) => [stage.id, stage]));
+  const result = new Set<string>();
+  for (const id of cleared) {
+    for (let stage = byId.get(id); stage && !result.has(stage.id); stage = stage.requiresStageId ? byId.get(stage.requiresStageId) : undefined) result.add(stage.id);
+  }
+  return stages.map((stage) => stage.id).filter((id) => result.has(id));
+};
 
 const validLoadout = (value: unknown, actionType: "active" | "passive" | "spirit", ownedIds: Set<string>, limit: number): string[] => {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((entry): entry is string => {
-    const skill = typeof entry === "string" ? skillsById[entry] : undefined;
+  return [...new Set(value.slice(0, MAX_ARRAY).filter((entry): entry is string => {
+    const skill = has(skillsById, entry) ? skillsById[entry] : undefined;
     return Boolean(skill && ownedIds.has(entry) && skill.actionType === actionType);
   }))].slice(0, limit);
 };
 
 const validPositiveNumberRecord = (value: unknown): Record<string, number> => {
   if (!value || typeof value !== "object") return {};
-  return Object.fromEntries(Object.entries(value).filter(([, amount]) => typeof amount === "number" && Number.isInteger(amount) && amount > 0));
+  return Object.fromEntries(Object.entries(value).filter(([key, amount]) => key !== "__proto__" && safeInt(amount, 1)));
 };
 
 // Rangos 0..MAX de habilidades poseídas y registradas; el resto (desconocidas, huérfanas) se descarta.
@@ -145,7 +177,7 @@ const validRanks = (value: unknown, owned: Set<string>): Record<string, number> 
   if (!value || typeof value !== "object") return {};
   const ranks: Record<string, number> = {};
   for (const [id, rank] of Object.entries(value)) {
-    if (owned.has(id) && typeof rank === "number" && Number.isFinite(rank) && rank >= 1) ranks[id] = Math.min(MAX_RANK, Math.floor(rank));
+    if (owned.has(id) && Object.hasOwn(skillsById, id) && typeof rank === "number" && Number.isFinite(rank) && rank >= 1) ranks[id] = Math.min(MAX_RANK, Math.floor(rank));
   }
   return ranks;
 };
@@ -153,11 +185,10 @@ const validRanks = (value: unknown, owned: Set<string>): Record<string, number> 
 const validatePlayer = (raw: unknown): PlayerState | null => {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Partial<PersistedPlayerState>;
-  if (typeof source.raceId !== "string" || !allRacesById[source.raceId]) return null;
+  if (!has(allRacesById, source.raceId)) return null;
   const level = source.level;
   const attributePoints = source.attributePoints;
-  if (typeof level !== "number" || !Number.isInteger(level) || level < 1) return null;
-  if (typeof attributePoints !== "number" || !Number.isInteger(attributePoints) || attributePoints < 0) return null;
+  if (!safeInt(level, 1) || !safeInt(attributePoints, 0)) return null;
 
   const experience = parseDecimal(source.experience);
   const souls = parseDecimal(source.souls);
@@ -172,19 +203,19 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
   if (Object.values(stats).some((value) => !value)) return null;
 
   const attributeBonuses = source.attributeBonuses;
-  if (!attributeBonuses || statKeys.some((key) => !Number.isInteger(attributeBonuses[key]) || attributeBonuses[key] < 0)) return null;
+  if (!attributeBonuses || statKeys.some((key) => !safeInt(attributeBonuses[key], 0))) return null;
 
   const inventory: Record<string, number> = {};
   if (source.inventory && typeof source.inventory === "object") {
     for (const [itemId, quantity] of Object.entries(source.inventory)) {
-      if (itemsById[itemId] && Number.isInteger(quantity) && quantity > 0) inventory[itemId] = quantity;
+      if (has(itemsById, itemId) && safeInt(quantity, 1)) inventory[itemId] = quantity;
     }
   }
 
   const equippedItemIds = { weapon: null, armor: null, accessory: null } as PlayerState["equippedItemIds"];
   for (const slot of Object.keys(equippedItemIds) as Array<keyof typeof equippedItemIds>) {
     const itemId = source.equippedItemIds?.[slot];
-    const item = typeof itemId === "string" ? itemsById[itemId] : undefined;
+    const item = has(itemsById, itemId) ? itemsById[itemId] : undefined;
     if (item && item.slot === slot && (inventory[item.id] ?? 0) > 0 && item.requiredLevel <= level) equippedItemIds[slot] = item.id;
   }
 
@@ -197,13 +228,13 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
   }
 
   // Las híbridas deben existir en el catálogo antes de validar las listas de habilidades.
-  const fusedSkills = registerFusedSkills(source.fusedSkills as FusedSkillRecord[]);
+  const fusedSkills = registerFusedSkills((Array.isArray(source.fusedSkills) ? source.fusedSkills.slice(0, 50) : []) as FusedSkillRecord[]);
   const skillIds = validStringArray(source.skillIds, skillsById);
   const intrinsicSkillIds = validStringArray(source.intrinsicSkillIds, skillsById);
   const ownedSkillIds = new Set([...skillIds, ...intrinsicSkillIds]);
-  const activeSkillLoadoutIds = validLoadout(source.activeSkillLoadoutIds, "active", ownedSkillIds, 4);
-  const passiveSkillLoadoutIds = validLoadout(source.passiveSkillLoadoutIds, "passive", ownedSkillIds, 2);
-  const spiritCandidate = typeof source.spiritSkillLoadoutId === "string" ? skillsById[source.spiritSkillLoadoutId] : undefined;
+  const activeSkillLoadoutIds = validLoadout(source.activeSkillLoadoutIds, "active", ownedSkillIds, MAX_ACTIVE_SKILLS);
+  const passiveSkillLoadoutIds = validLoadout(source.passiveSkillLoadoutIds, "passive", ownedSkillIds, MAX_PASSIVE_SKILLS);
+  const spiritCandidate = has(skillsById, source.spiritSkillLoadoutId) ? skillsById[source.spiritSkillLoadoutId] : undefined;
   const skillPractice = validPositiveNumberRecord(source.skillPractice);
   const skillFragments = validPositiveNumberRecord(source.skillFragments);
 
@@ -227,13 +258,13 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     activeSkillLoadoutIds,
     passiveSkillLoadoutIds,
     spiritSkillLoadoutId: spiritCandidate && ownedSkillIds.has(spiritCandidate.id) && spiritCandidate.actionType === "spirit" ? spiritCandidate.id : null,
-    evolutionHistory: validStringArray(source.evolutionHistory, evolutionsById),
+    evolutionHistory: migrateEvolutionHistory(source.evolutionHistory, source.raceId),
     skillPractice,
     skillFragments,
     fusedSkills: fusedSkills.filter((record) => skillIds.includes(record.id)),
     capturedSkillIds: validStringArray(source.capturedSkillIds, skillsById),
     skillRanks: validRanks(source.skillRanks, ownedSkillIds),
-    skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.filter((id): id is string => typeof id === "string"))] : [],
+    skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.slice(0, MAX_ARRAY).filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],
   };
 };
@@ -255,8 +286,8 @@ const validateQuiz = (raw: unknown): PersistedQuizState | null => {
     }
   }
 
-  const currentResult = source.currentResult;
-  if (currentResult !== null && (!currentResult || !allRacesById[currentResult.raceId] || !skillsById[currentResult.supportSkillId] || !skillsById[currentResult.uniqueSkillId])) return null;
+  const currentResult = source.currentResult ?? null;
+  if (currentResult !== null && (!currentResult || !has(allRacesById, currentResult.raceId) || !has(skillsById, currentResult.supportSkillId) || !has(skillsById, currentResult.uniqueSkillId))) return null;
 
   return {
     status: source.status,
@@ -284,13 +315,13 @@ const validateCity = (raw: unknown): PersistedCityState | null => {
   if (!isObject(raw) || !isObject(raw.buildingLevels) || !nonNegativeNumber(raw.magicules) || !nonNegativeNumber(raw.lastCollectAt)) return null;
   const buildingLevels: Record<string, number> = {};
   for (const [id, level] of Object.entries(raw.buildingLevels)) {
+    if (!has(buildingsById, id)) continue;
     const def = buildingsById[id as keyof typeof buildingsById];
-    if (!def || !Number.isInteger(level) || (level as number) < 0 || (level as number) > def.maxLevel) return null;
-    buildingLevels[id] = level as number;
+    if (safeInt(level, 0)) buildingLevels[id] = Math.min(level, def.maxLevel);
   }
   const workerProgress: Record<string, number> = {};
   if (isObject(raw.workerProgress)) {
-    for (const [id, value] of Object.entries(raw.workerProgress)) if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1000) workerProgress[id] = value;
+    for (const [id, value] of Object.entries(raw.workerProgress)) if (id !== "__proto__" && typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1000) workerProgress[id] = value;
   }
   return { buildingLevels, magicules: raw.magicules, lastCollectAt: raw.lastCollectAt, workerProgress };
 };
@@ -300,16 +331,17 @@ const allyRoles = ["idle", "companion", "worker"] as const;
 const validateAllies = (raw: unknown): PersistedAllyState | null => {
   if (!isObject(raw) || !Array.isArray(raw.allies)) return null;
   const allies: PersistedAlly[] = [];
-  for (const entry of raw.allies as unknown[]) {
-    if (!isObject(entry)) return null;
+  for (const entry of (raw.allies as unknown[]).slice(0, 500)) {
+    if (!isObject(entry)) continue;
     const { id, defId, name, level, role, buildingId } = entry;
-    const validBuilding = buildingId === null || (typeof buildingId === "string" && Boolean(buildingsById[buildingId as keyof typeof buildingsById]));
-    if (typeof id !== "string" || typeof defId !== "string" || !allyDefsById[defId as keyof typeof allyDefsById]
-      || typeof name !== "string" || !name.trim() || !Number.isInteger(level) || (level as number) < 1
-      || !allyRoles.includes(role as (typeof allyRoles)[number]) || !validBuilding) return null;
-    const safeLevel = Math.min(ALLY_MAX_LEVEL, level as number);
+    if (typeof id !== "string" || !has(allyDefsById, defId) || typeof name !== "string" || !name.trim() || !safeInt(level, 1)) continue;
+    const validBuilding = typeof buildingId === "string" && has(buildingsById, buildingId);
+    const safeRole = allyRoles.includes(role as (typeof allyRoles)[number]) ? (role as PersistedAlly["role"]) : "idle";
+    const safeLevel = Math.min(ALLY_MAX_LEVEL, level);
     const xp = typeof entry.xp === "number" && Number.isFinite(entry.xp) && entry.xp >= 0 && safeLevel < ALLY_MAX_LEVEL ? Math.floor(entry.xp) : 0;
-    allies.push({ id, defId: defId as AllyDef["id"], name, level: safeLevel, xp, role: role as PersistedAlly["role"], buildingId: buildingId as string | null });
+    // Trabajador sin edificio válido vuelve a reposo.
+    const worker = safeRole === "worker" && validBuilding;
+    allies.push({ id, defId: defId as AllyDef["id"], name: name.slice(0, 60), level: safeLevel, xp, role: safeRole === "worker" && !worker ? "idle" : safeRole, buildingId: worker ? (buildingId as string) : null });
   }
   return { allies };
 };
@@ -318,7 +350,7 @@ const validateStages = (raw: unknown): { clearedStageIds: string[]; killCounts: 
   if (!isObject(raw) || !Array.isArray(raw.clearedStageIds)) return null;
   const known = new Set(stages.map((stage) => stage.id));
   return {
-    clearedStageIds: [...new Set((raw.clearedStageIds as unknown[]).filter((id): id is string => typeof id === "string" && known.has(id)))],
+    clearedStageIds: impliedClearedStages((raw.clearedStageIds as unknown[]).slice(0, MAX_ARRAY).filter((id): id is string => typeof id === "string" && known.has(id))),
     killCounts: validPositiveNumberRecord(raw.killCounts),
   };
 };
@@ -328,10 +360,10 @@ const validateMissions = (raw: unknown): PersistedMissions => {
   const accepted: Record<string, number> = {};
   if (isObject(raw.accepted)) {
     for (const [id, kills] of Object.entries(raw.accepted)) {
-      if (missionsById[id] && typeof kills === "number" && Number.isInteger(kills) && kills >= 0) accepted[id] = kills;
+      if (has(missionsById, id) && safeInt(kills, 0)) accepted[id] = kills;
     }
   }
-  const completed = Array.isArray(raw.completed) ? [...new Set((raw.completed as unknown[]).filter((id): id is string => typeof id === "string" && Boolean(missionsById[id])))] : [];
+  const completed = Array.isArray(raw.completed) ? [...new Set((raw.completed as unknown[]).slice(0, MAX_ARRAY).filter((id): id is string => has(missionsById, id)))] : [];
   return { accepted, completed };
 };
 
@@ -352,18 +384,19 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Partial<SaveSnapshot>;
   const savedAt = source.savedAt;
-  if (source.version !== SAVE_VERSION || typeof savedAt !== "number" || !Number.isInteger(savedAt) || savedAt < 0) return null;
+  if (source.version !== SAVE_VERSION || typeof savedAt !== "number" || !Number.isSafeInteger(savedAt) || savedAt < 0) return null;
   const player = validatePlayer(source.player);
   const quiz = validateQuiz(source.quiz);
   const stagesState = validateStages(source.stages);
   const city = validateCity(source.city);
   const allies = validateAllies(source.allies);
-  if (!player || !quiz || !source.game || !source.offline || !stagesState || !city || !allies) return null;
+  if (!player || !quiz ||  !stagesState || !city || !allies) return null;
 
-  const gameSource = source.game as Partial<PersistedGameState>;
-  const offlineSource = source.offline as Partial<OfflineHuntConfig>;
-  const lastProcessedAt = offlineSource.lastProcessedAt === null ? null : Number(offlineSource.lastProcessedAt);
-  if (typeof offlineSource.enabled !== "boolean" || (offlineSource.enemyId !== null && (typeof offlineSource.enemyId !== "string" || !enemiesById[offlineSource.enemyId])) || (lastProcessedAt !== null && (!Number.isFinite(lastProcessedAt) || lastProcessedAt < 0))) return null;
+  const gameSource = (isObject(source.game) ? source.game : {}) as Partial<PersistedGameState>;
+  const offlineSource = (isObject(source.offline) ? source.offline : { enabled: false, enemyId: null, lastProcessedAt: null }) as Partial<OfflineHuntConfig>;
+  const parsedLast = offlineSource.lastProcessedAt == null ? null : Number(offlineSource.lastProcessedAt);
+  const offlineOk = typeof offlineSource.enabled === "boolean" && (offlineSource.enemyId == null || has(enemiesById, offlineSource.enemyId)) && (parsedLast === null || (Number.isFinite(parsedLast) && parsedLast >= 0));
+  const offline: OfflineHuntConfig = offlineOk ? { enabled: offlineSource.enabled as boolean, enemyId: offlineSource.enemyId ?? null, lastProcessedAt: parsedLast } : { enabled: false, enemyId: null, lastProcessedAt: null };
 
   return {
     version: SAVE_VERSION,
@@ -380,11 +413,7 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
     missions: validateMissions(source.missions),
     city,
     allies,
-    offline: {
-      enabled: offlineSource.enabled,
-      enemyId: offlineSource.enemyId ?? null,
-      lastProcessedAt,
-    },
+    offline,
   };
 };
 

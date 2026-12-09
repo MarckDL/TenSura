@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "savedAt": 1765000000000,
+  "player": {
+    "raceId": "kijin",
+    "level": 14,
+    "experience": "120",
+    "attributePoints": 3,
+    "attributeBonuses": { "hp": 1, "mp": 0, "str": 2, "mag": 0, "def": 0, "spd": 0 },
+    "souls": "450",
+    "stats": { "hp": "300", "mp": "120", "str": "90", "mag": "40", "def": "70", "spd": "35" },
+    "equipmentEp": "0",
+    "equipmentExtraEp": "0",
+    "inventory": { "objeto-que-ya-no-existe": 2 },
+    "equippedItemIds": { "weapon": "objeto-que-ya-no-existe", "armor": null, "accessory": null },
+    "passiveEp": "0",
+    "skillEp": "0",
+    "ep": "500",
+    "skillIds": ["absolute-severance", "berserker", "bewilder", "commander", "cook", "creator", "habilidad-borrada", "physical-resistance", "fire-resistance", "regenerative-body", "analyst", "berserk", "fusion:black-ray+flame-breath"],
+    "intrinsicSkillIds": ["ifrit-summon", "wind-spirit", "otra-borrada"],
+    "activeSkillLoadoutIds": ["absolute-severance", "berserker", "bewilder", "commander", "cook", "habilidad-borrada"],
+    "passiveSkillLoadoutIds": ["physical-resistance", "fire-resistance", "regenerative-body", "analyst", "berserk"],
+    "spiritSkillLoadoutId": "espiritu-borrado",
+    "evolutionHistory": ["ogre-to-kijin", "evolucion-borrada"],
+    "skillPractice": {},
+    "skillFragments": {},
+    "fusedSkills": [{ "id": "fusion:black-ray+flame-breath", "name": "Rayo Ígneo", "parentIds": ["black-ray", "flame-breath"], "generation": 1 }],
+    "materials": {}
+  },
+  "game": { "unlockedEnemyIds": ["common-slime", "enemigo-borrado"], "defeatedEnemyIds": ["common-slime"], "autoBattleEnemyIds": [], "evolutionUnlockIds": ["base-evolution-route"] },
+  "quiz": { "status": "confirmed", "currentQuestionIndex": 0, "answers": {}, "rerollsUsed": 0, "currentResult": null },
+  "offline": { "enabled": false, "enemyId": null, "lastProcessedAt": null },
+  "stages": { "clearedStageIds": ["jura-cave", "jura-forest", "jura-wolf-lair", "etapa-borrada"] },
+  "city": { "buildingLevels": { "edificio-borrado": 1 }, "magicules": 10, "lastCollectAt": 0 },
+  "allies": { "allies": [
+    { "id": "a1", "defId": "goblin-clan", "name": "Rimuru Jr", "level": 7, "role": "idle", "buildingId": null },
+    { "id": "a2", "defId": "aliado-borrado", "name": "Fantasma", "level": 3, "role": "idle", "buildingId": null }
+  ] },
+  "missions": { "accepted": { "mision-borrada": 3 }, "completed": ["hunt-slimes", "mision-borrada"] }
+}

@@ -8,7 +8,7 @@ export const referencePlayer = (level: number): ActorStats => ({
 
 // Fracción de la vida del jugador de referencia que quita un golpe básico (sube con el nivel; los jefes pegan más).
 const biteFraction = (enemy: Pick<EnemyDefinition, "kind" | "recommendedLevel">): number =>
-  enemy.kind === "boss" ? Math.min(0.15, 0.1 + 0.002 * enemy.recommendedLevel) : Math.min(0.1, 0.05 + 0.004 * enemy.recommendedLevel);
+  enemy.kind === "boss" ? Math.min(0.22, 0.1 + 0.006 * enemy.recommendedLevel) : Math.min(0.1, 0.05 + 0.004 * enemy.recommendedLevel);
 
 // Fuerza y magia del enemigo en tiempo real: 2·str − def del jugador = mordisco. Un jugador de más nivel (más def) recibe menos.
 export const arenaEnemyPower = (enemy: Pick<EnemyDefinition, "kind" | "recommendedLevel">): number => {

@@ -88,8 +88,8 @@ describe("enemy and ally AI", () => {
   it("createEnemyActor takes hp/def/spd from enemies.ts and sets str and mag from its level", () => {
     const boss = createEnemyActor("leader-wolf", "b", 0);
     const base = toActorStats(enemiesById["leader-wolf"].baseStats);
-    expect(boss.stats).toEqual({ ...base, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) });
-    expect(boss.hp).toBe(600);
+    expect(boss.stats).toEqual({ ...base, hp: base.hp * 7.5, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) }); // hpScale 7.5 solo en arena
+    expect(boss.hp).toBe(4500);
   });
 
   it("an ally walks toward the nearest enemy and attacks when close", () => {

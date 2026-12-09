@@ -95,10 +95,10 @@ export const stages: StageDef[] = [
     width: 2400,
     requiresStageId: "jura-moth-glade",
     waves: [
+      { enemyId: "goblin-scout", count: 5 },
+      { enemyId: "horn-rabbit", count: 4 },
       { enemyId: "goblin-scout", count: 4 },
-      { enemyId: "horn-rabbit", count: 3 },
-      { enemyId: "goblin-scout", count: 3 },
-      { enemyId: "hobgoblin", count: 2 },
+      { enemyId: "hobgoblin", count: 3 },
     ],
   },
   {
@@ -123,9 +123,9 @@ export const stages: StageDef[] = [
     width: 2600,
     requiresStageId: "jura-ogre-village",
     waves: [
-      { enemyId: "forest-wolf", count: 4 },
-      { enemyId: "hobgoblin", count: 2 },
-      { enemyId: "forest-wolf", count: 4 },
+      { enemyId: "forest-wolf", count: 5 },
+      { enemyId: "hobgoblin", count: 3 },
+      { enemyId: "forest-wolf", count: 5 },
     ],
   },
   {
@@ -172,9 +172,9 @@ export const stages: StageDef[] = [
     width: 2600,
     requiresStageId: "jura-ifrit-cavern",
     waves: [
-      { enemyId: "lizardman-scout", count: 3 },
-      { enemyId: "skeleton-soldier", count: 3 },
-      { enemyId: "lizardman-scout", count: 3 },
+      { enemyId: "lizardman-scout", count: 4 },
+      { enemyId: "skeleton-soldier", count: 4 },
+      { enemyId: "lizardman-scout", count: 4 },
     ],
   },
   {

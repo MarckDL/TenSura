@@ -70,13 +70,13 @@ const baseArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
       return { ...base, ...toPart(first), extra: rest.map(toPart) };
     }
     case "heal":
-      return { ...base, kind: "heal", power: effect.percentMaxHp };
+      return { ...base, kind: "heal", power: effect.percentMaxHp, ...(effect.allies ? { healAllies: true } : {}) };
     case "buffs":
       return { ...base, kind: "buff", buffs: effect.buffs.map((buff) => ({ stat: buff.stat, multiplier: 1 + buff.percent })), buffAllies: effect.allies, durationMs: effect.durationTurns * TURN_MS };
     case "stat-buff":
       return { ...base, kind: "buff", buffStat: effect.stat, buffMultiplier: 1 + effect.percent, durationMs: (effect.durationTurns ?? 3) * TURN_MS };
     case "summon":
-      return { ...base, kind: "summon", durationMs: effect.durationTurns * TURN_MS };
+      return { ...base, kind: "summon", summonId: effect.summonId, durationMs: effect.durationTurns * TURN_MS };
     default:
       return null;
   }

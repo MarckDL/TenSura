@@ -24,9 +24,10 @@ import {
   PROJECTILE_HIT_X,
   PROJECTILE_SPEED,
   PROJECTILE_TTL_MS,
-  SUMMON_STAT_FACTOR,
+  HEAL_ALLY_RANGE,
   moveSpeed,
 } from "./constants";
+import { summonDefs } from "./summons";
 import type {
   Debuff,
   ArenaPart,
@@ -244,7 +245,12 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
     }
   } else {
     // La sanación escala con la magia: +0.2 % del porcentaje base por punto de mag (tope +50 %).
-    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * part.power * (1 + Math.min(0.5, actor.stats.mag * 0.002)));
+    const factor = part.power * (1 + Math.min(0.5, actor.stats.mag * 0.002));
+    const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
+    const targets = part.healAllies
+      ? ctx.actors.filter((other) => other === actor || (sameCamp(other) && !isDead(other) && Math.abs(other.x - actor.x) <= HEAL_ALLY_RANGE))
+      : [actor];
+    for (const target of targets) target.hp = Math.min(target.maxHp, target.hp + target.maxHp * factor);
   }
 };
 
@@ -266,11 +272,14 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
       for (const buff of list) target.buffs.push({ stat: buff.stat, multiplier: buff.multiplier, remainingMs: spec.durationMs ?? 5000 });
     }
   } else if (spec.kind === "summon") {
+    const summon = summonDefs[spec.summonId ?? "clone"] ?? summonDefs.clone;
+    const stats = scaleStats(actor.stats, summon.statFactor);
     ctx.spawned.push(createActor({
-      id: `${actor.id}-clone-${ctx.timeMs}`,
+      id: `${actor.id}-${spec.summonId ?? "clone"}-${ctx.timeMs}`,
       side: actor.side === "enemy" ? "enemy" : "ally",
-      defId: "clone",
-      stats: scaleStats(actor.stats, SUMMON_STAT_FACTOR),
+      defId: summon.defId,
+      stats: summon.skills ? { ...stats, mp: Math.max(stats.mp, 100) } : stats,
+      skills: summon.skills ?? [],
       x: actor.x - actor.facing * 40,
       lifetimeMs: spec.durationMs ?? 10000,
     }));
