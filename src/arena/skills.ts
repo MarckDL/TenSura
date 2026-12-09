@@ -1,3 +1,4 @@
+import { DEFINITIVE_ECHO, clampRank, rankCooldownMult, rankDurationMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
 import { skillsById } from "../data/skills";
 import type { SkillDefinition } from "../types/game";
 import { MAX_RESISTANCE } from "./constants";
@@ -8,7 +9,34 @@ const AREA_RADIUS = 140;
 
 // Convierte una habilidad del catálogo en una acción en tiempo real (activas y de espíritu). Pasivas y de
 // análisis (Depredador se usa con la tecla de devorar) devuelven null.
-export const toArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
+export const toArenaSkill = (def: SkillDefinition, rank = 0): ArenaSkillSpec | null => {
+  const spec = baseArenaSkill(def);
+  return spec && rank > 0 ? applyRank(spec, clampRank(rank)) : spec;
+};
+
+// Rango: +25 % poder y -8 % recarga por rango; buffs/debuffs más fuertes y largos; el rango 3 añade un eco.
+const applyRank = (spec: ArenaSkillSpec, rank: number): ArenaSkillSpec => {
+  const power = rankPowerMult(rank);
+  const scalePart = <T extends ArenaPart>(part: T): T => ({ ...part, power: part.power * power, debuff: part.debuff && scaleDebuff(part.debuff, rank) });
+  const scaled = scalePart(spec as ArenaPart);
+  const extra = spec.extra?.map(scalePart);
+  const damaging = spec.kind === "projectile" || spec.kind === "area";
+  const echo: ArenaPart[] = rank >= 3 && damaging ? [{ kind: spec.kind as ArenaPart["kind"], element: spec.element, rangePx: spec.rangePx, power: scaled.power * DEFINITIVE_ECHO, debuff: scaled.debuff }] : [];
+  return {
+    ...spec,
+    power: spec.kind === "heal" ? Math.min(1, scaled.power) : spec.kind === "buff" || spec.kind === "summon" ? spec.power : scaled.power,
+    debuff: scaled.debuff,
+    cooldownMs: spec.cooldownMs * rankCooldownMult(rank),
+    ...(extra || echo.length ? { extra: [...(extra ?? []), ...echo] } : {}),
+    ...(spec.durationMs ? { durationMs: spec.durationMs * rankDurationMult(rank) } : {}),
+    ...(spec.buffs ? { buffs: spec.buffs.map((buff) => ({ ...buff, multiplier: 1 + (buff.multiplier - 1) * rankPassiveMult(rank) })) } : {}),
+    ...(spec.buffMultiplier ? { buffMultiplier: 1 + (spec.buffMultiplier - 1) * rankPassiveMult(rank) } : {}),
+  };
+};
+
+const scaleDebuff = (debuff: NonNullable<ArenaPart["debuff"]>, rank: number) => ({ ...debuff, multiplier: 1 + (debuff.multiplier - 1) * rankPassiveMult(rank) });
+
+const baseArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
   if (def.actionType !== "active" && def.actionType !== "spirit") return null;
   const effect = def.combatEffect;
   const base = {
@@ -54,33 +82,35 @@ export const toArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
   }
 };
 
-export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[]): ArenaActor => {
+export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[], ranks: Record<string, number> = {}): ArenaActor => {
   const next: ArenaActor = { ...actor, flags: { ...actor.flags }, perks: { ...actor.perks }, resistances: { ...actor.resistances }, stats: { ...actor.stats } };
   for (const id of passiveSkillIds) {
     const def = skillsById[id];
     const effect = def?.combatEffect;
     if (!def || def.actionType !== "passive" || !effect) continue;
+    const m = rankPassiveMult(ranks[id] ?? 0);
     for (const single of effect.kind === "multi" ? effect.effects : [effect]) {
       if (single.kind === "resistance") {
-        next.resistances[single.element] = Math.min(MAX_RESISTANCE, (next.resistances[single.element] ?? 0) + single.percent);
+        next.resistances[single.element] = Math.min(MAX_RESISTANCE, (next.resistances[single.element] ?? 0) + single.percent * m);
       } else if (single.kind === "advisor") {
         next.flags = { ...next.flags, analysis: true };
       } else if (single.kind === "regeneration") {
-        next.regenPctPerSec += single.percentMaxHp;
+        next.regenPctPerSec += single.percentMaxHp * m;
       } else if (single.kind === "lifesteal") {
-        next.perks.lifesteal = (next.perks.lifesteal ?? 0) + single.percent;
+        next.perks.lifesteal = (next.perks.lifesteal ?? 0) + single.percent * m;
       } else if (single.kind === "reflect") {
-        next.perks.reflect = (next.perks.reflect ?? 0) + single.percent;
+        next.perks.reflect = (next.perks.reflect ?? 0) + single.percent * m;
       } else if (single.kind === "damage-modifier") {
         const key = single.condition === "low-hp" ? "lowHp" : single.condition === "execute" ? "execute" : "damage";
-        next.perks[key] = (next.perks[key] ?? 0) + single.percent;
+        next.perks[key] = (next.perks[key] ?? 0) + single.percent * m;
       } else if (single.kind === "survive") {
         next.flags = { ...next.flags, survive: true };
       } else if (single.kind === "stat-buff" && single.durationTurns === undefined) {
-        next.stats[single.stat] *= 1 + single.percent;
+        const gain = 1 + single.percent * m;
+        next.stats[single.stat] *= gain;
         if (single.stat === "hp") {
-          next.maxHp *= 1 + single.percent;
-          next.hp *= 1 + single.percent;
+          next.maxHp *= gain;
+          next.hp *= gain;
         }
       }
     }

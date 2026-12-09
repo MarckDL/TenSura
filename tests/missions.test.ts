@@ -32,6 +32,16 @@ describe("mission data", () => {
     }
   });
 
+  it("skill missions are demanding: strong ones need a boss stage and 15+ kills", () => {
+    const bossStages = stages.filter((stage) => stage.waves.some((wave) => enemiesById[wave.enemyId].kind === "boss")).map((stage) => stage.id);
+    for (const entry of missions.filter((candidate) => candidate.reward.skillId)) {
+      expect(entry.count, entry.id).toBeGreaterThanOrEqual(entry.id === "hunt-ifrit" ? 3 : 15);
+    }
+    for (const id of ["hunt-orcs", "hunt-envy", "hunt-godly", "hunt-divine", "hunt-chosen", "hunt-ogre-rage"]) {
+      expect(bossStages, id).toContain(missions.find((entry) => entry.id === id)!.requiresStageId);
+    }
+  });
+
   it("every ally species has exactly one recruiting mission that grants it", () => {
     for (const def of allyDefs) {
       const granting = missions.filter((entry) => entry.reward.recruit === def.id);
@@ -82,14 +92,16 @@ describe("mission lifecycle", () => {
   });
 
   it("skill and material rewards are granted", () => {
-    useGameStore.getState().recordStageClear("jura-swamp");
+    useGameStore.getState().recordStageClear("jura-cave");
+    expect(mission.getState().accept("hunt-skeletons")).toBe(false); // exige vencer a Ifrit
+    useGameStore.getState().recordStageClear("jura-ifrit-cavern");
     mission.getState().accept("hunt-skeletons");
-    kill("skeleton-soldier", 10);
+    kill("skeleton-soldier", 18);
     mission.getState().claim("hunt-skeletons");
     expect(usePlayerStore.getState().player.skillIds).toContain("reaper");
     useGameStore.getState().recordStageClear("jura-cave");
     mission.getState().accept("hunt-bats");
-    kill("giant-bat", 8);
+    kill("giant-bat", 10);
     mission.getState().claim("hunt-bats");
     expect(usePlayerStore.getState().player.materials["Membrana de Ala"].toNumber()).toBe(3);
   });
@@ -99,7 +111,7 @@ describe("mission lifecycle", () => {
     useGameStore.getState().recordStageClear("jura-forest");
     expect(useAllyStore.getState().nameAlly("goblin-clan", "Gobta")).toBe(false);
     mission.getState().accept("recruit-goblin");
-    kill("goblin-scout", 10);
+    kill("goblin-scout", 12);
     mission.getState().claim("recruit-goblin");
     expect(mission.getState().recruited()).toEqual(["goblin-clan"]);
     expect(useAllyStore.getState().nameAlly("goblin-clan", "Gobta")).toBe(true);

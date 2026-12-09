@@ -1,13 +1,15 @@
 import type { GrowthProfileId, RaceDefinition, RaceAffinityTag } from "../types/game";
 import { createStats } from "../utils/stats";
+import { nextRaceIds } from "./evolutions";
 
 const race = (
-  definition: Omit<RaceDefinition, "baseStats" | "growthProfileId"> & {
+  definition: Omit<RaceDefinition, "baseStats" | "growthProfileId" | "evolutionIds"> & {
     baseStats: Parameters<typeof createStats>[0];
     growthProfileId?: GrowthProfileId;
   },
 ): RaceDefinition => ({
   ...definition,
+  evolutionIds: nextRaceIds(definition.id),
   growthProfileId: definition.growthProfileId ?? "balanced",
   baseStats: createStats(definition.baseStats),
 });
@@ -31,7 +33,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 22,
     baseStats: { hp: 100, mp: 80, str: 25, mag: 25, def: 20, spd: 30 },
     traits: ["Ganancia de experiencia acelerada"],
-    evolutionIds: [],
     ...preset(["adaptable", "resilience", "craft"], ["human-adaptability"]),
   }),
   race({
@@ -42,7 +43,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 16,
     baseStats: { hp: 120, mp: 60, str: 35, mag: 15, def: 25, spd: 25 },
     traits: ["Afinidad con armas pesadas"],
-    evolutionIds: ["hobgoblin"],
     ...preset(["strength", "resilience", "craft"], ["goblin-vitality"]),
   }),
   race({
@@ -53,7 +53,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 16,
     baseStats: { hp: 100, mp: 150, str: 20, mag: 35, def: 20, spd: 25 },
     traits: ["Alta afinidad mágica", "No necesita respirar"],
-    evolutionIds: ["demon-slime"],
     ...preset(["magic", "amorphous", "water", "elemental"], ["absorb-dissolve"]),
   }),
   race({
@@ -64,7 +63,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 10,
     baseStats: { hp: 110, mp: 50, str: 30, mag: 20, def: 40, spd: 15 },
     traits: ["Alta defensa física", "Sin regeneración natural"],
-    evolutionIds: [],
     ...preset(["undead", "shadow", "resilience"], ["undead-body"]),
   }),
   race({
@@ -75,7 +73,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 7,
     baseStats: { hp: 105, mp: 55, str: 32, mag: 15, def: 24, spd: 38 },
     traits: ["Instinto depredador", "Alta agilidad"],
-    evolutionIds: ["star-wolf"],
     ...preset(["beast", "nature", "agility", "predator"], ["ultra-smell", "thought-communication"]),
   }),
   race({
@@ -86,7 +83,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 8,
     baseStats: { hp: 130, mp: 60, str: 38, mag: 18, def: 32, spd: 22 },
     traits: ["Resistencia al agua"],
-    evolutionIds: [],
     ...preset(["water", "reptile", "resilience"], ["scale-armor", "water-breathing"]),
   }),
   race({
@@ -97,7 +93,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 5,
     baseStats: { hp: 160, mp: 45, str: 45, mag: 10, def: 35, spd: 15 },
     traits: ["Gran vitalidad", "Resistencia física"],
-    evolutionIds: ["high-orc"],
     ...preset(["strength", "resilience", "craft"], ["body-armor", "hunger"]),
   }),
   race({
@@ -108,7 +103,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 3,
     baseStats: { hp: 180, mp: 70, str: 50, mag: 25, def: 42, spd: 18 },
     traits: ["Fuerza superior", "Gran resistencia"],
-    evolutionIds: ["kijin"],
     ...preset(["strength", "resilience", "spirit"], ["ogre-berserker"]),
   }),
   race({
@@ -119,7 +113,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 5,
     baseStats: { hp: 125, mp: 65, str: 38, mag: 20, def: 45, spd: 18 },
     traits: ["Maestría de herrería", "Defensa elevada"],
-    evolutionIds: [],
     ...preset(["stone", "craft", "strength", "resilience"], ["body-armor"]),
   }),
   race({
@@ -130,7 +123,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 2,
     baseStats: { hp: 90, mp: 120, str: 18, mag: 42, def: 18, spd: 30 },
     traits: ["Alta afinidad mágica", "Percepción espiritual"],
-    evolutionIds: [],
     ...preset(["magic", "nature", "spirit", "agility"], ["spirit-communication", "magic-sense"]),
   }),
   race({
@@ -141,7 +133,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 4,
     baseStats: { hp: 115, mp: 55, str: 35, mag: 15, def: 25, spd: 40 },
     traits: ["Instintos agudos", "Movilidad elevada"],
-    evolutionIds: [],
     ...preset(["beast", "agility", "predator", "nature"], ["beast-transformation"]),
   }),
   race({
@@ -152,7 +143,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 3,
     baseStats: { hp: 90, mp: 70, str: 25, mag: 25, def: 18, spd: 48 },
     traits: ["Vuelo", "Velocidad excepcional"],
-    evolutionIds: [],
     ...preset(["flight", "sky", "agility", "beast"], ["wind-transform", "ultrasonic-waves"]),
   }),
   race({
@@ -163,7 +153,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 1.5,
     baseStats: { hp: 120, mp: 130, str: 35, mag: 40, def: 28, spd: 35 },
     traits: ["Regeneración", "Resistencia a venenos"],
-    evolutionIds: [],
     ...preset(["undead", "shadow", "magic", "agility"], ["blood-mist", "charm"]),
   }),
   race({
@@ -174,7 +163,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 1,
     baseStats: { hp: 110, mp: 140, str: 30, mag: 45, def: 25, spd: 32 },
     traits: ["Cuerpo espiritual parcial", "Resistencia elemental"],
-    evolutionIds: [],
     ...preset(["spirit", "shadow", "magic", "elemental"], ["magic-resistance", "material-creation", "possess"]),
   }),
   race({
@@ -185,7 +173,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 0.2,
     baseStats: { hp: 250, mp: 100, str: 65, mag: 35, def: 65, spd: 25 },
     traits: ["Escamas resistentes", "Afinidad elemental"],
-    evolutionIds: [],
     ...preset(["elemental", "sky", "strength", "resilience", "fire"], ["dragon-skin", "flame-breath", "dragon-eye"]),
   }),
   race({
@@ -196,7 +183,6 @@ export const races: RaceDefinition[] = [
     baseWeight: 2,
     baseStats: { hp: 80, mp: 180, str: 15, mag: 55, def: 15, spd: 35 },
     traits: ["Cuerpo espiritual", "Resistencia a daño físico"],
-    evolutionIds: [],
     ...preset(["spirit", "magic", "elemental", "nature"], ["elemental-body", "magic-resistance"]),
   }),
 ].map((raceDefinition) => {

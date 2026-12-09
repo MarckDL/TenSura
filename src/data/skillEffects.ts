@@ -48,6 +48,7 @@ export const skillEffectPatches: Record<string, Patch> = {
   commander: buffs(25, 5, [["str", 0.25], ["def", 0.25]], 6, "Órdenes de batalla: tú y tus aliados ganan fuerza y defensa.", true),
   cook: buffs(12, 5, [["str", 0.2], ["def", 0.2], ["mag", 0.2]], 8, "Cocina un festín: bonos temporales a fuerza, defensa y magia."),
   creator: active(35, 6, { kind: "summon", summonId: "construct", durationTurns: 8 }, "Crea un constructo que pelea a tu lado."),
+  cloning: active(30, 5, { kind: "summon", summonId: "clone", durationTurns: 8 }, "Crea duplicados temporales durante el combate."),
   "divine-berserker": buffs(35, 8, [["str", 0.8], ["def", 0.3], ["spd", 0.3]], 6, "Furia divina: potencia física enorme."),
   engorger: passive({ kind: "lifesteal", percent: 0.12 }, "Recuperas vida con el daño que infliges."),
   envy: strike(16, 3, "dark", 30, "projectile", "Copia debilidad: el objetivo pierde fuerza.", { stat: "str", percent: -0.3, turns: 3 }),

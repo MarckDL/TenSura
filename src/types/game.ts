@@ -152,6 +152,7 @@ export type PlayerState = {
   fusedSkills: FusedSkillRecord[];
   capturedSkillIds: string[];
   skillEvolutionHistory: string[];
+  skillRanks: Record<string, number>;
   materials: Record<string, Decimal>;
 };
 
@@ -202,6 +203,8 @@ export type EvolutionDefinition = {
   requiredLevel: number;
   soulCost: Decimal;
   materialCosts: Record<string, number>;
+  /** Etapas que deben estar superadas (jefes) ademas de la ruta base. */
+  requiredStageIds?: string[];
 };
 
 export type StatInput = Partial<Record<StatKey, DecimalSource>>;

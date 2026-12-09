@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { skills, skillsById } from "../src/data/skills";
+import { MAX_RANK, rankCost, rankLabel } from "../src/data/skillRanks";
+import { combatSummary } from "../src/data/skillHelp";
+import { applyPassives, toArenaSkill } from "../src/arena/skills";
+import { createActor, createArena, stepArena } from "../src/arena/sim";
+import { buildPlayerActor } from "../src/arena/fromPlayer";
+import { MAX_RESISTANCE } from "../src/arena/constants";
+import { useGameStore } from "../src/store/useGameStore";
+import { usePlayerStore } from "../src/store/usePlayerStore";
+import { deserializePlayer, serializePlayer } from "../src/utils/persistence";
+import { decimal } from "../src/utils/decimal";
+import type { ArenaSkillSpec } from "../src/arena/types";
+
+const stats = { hp: 100, mp: 50, str: 20, mag: 30, def: 5, spd: 40 };
+const richPlayer = (skillIds: string[]) => {
+  const store = usePlayerStore.getState();
+  store.resetPlayer();
+  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord"].map((m) => [m, decimal(999)]));
+  usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(1e12), materials, skillIds } }));
+};
+
+describe("rangos de habilidad", () => {
+  beforeEach(() => {
+    useGameStore.getState().resetProgress();
+    usePlayerStore.getState().resetPlayer();
+  });
+
+  it("nombra el rango y encarece cada paso; el rango 3 exige derrotar al Orc Lord", () => {
+    expect(rankLabel("Rayo Negro", 3)).toBe("Rayo Negro · Definitiva");
+    const sk = skillsById["black-ray"];
+    const [a, b, c] = [1, 2, 3].map((r) => rankCost(sk, r));
+    expect(b.souls).toBeGreaterThan(a.souls);
+    expect(c.souls).toBeGreaterThan(b.souls);
+    expect(c.requiresStageId).toBe("jura-orc-lord");
+  });
+
+  it("rankUpSkill falla con razón clara y descuenta recursos al subir", () => {
+    richPlayer(["black-ray"]);
+    const { rankUpSkill } = usePlayerStore.getState();
+    expect(rankUpSkill("no-existe").ok).toBe(false);
+    expect(rankUpSkill("fighter").ok).toBe(false); // no la posee
+    const before = usePlayerStore.getState().player.souls;
+    expect(rankUpSkill("black-ray").ok).toBe(true);
+    expect(usePlayerStore.getState().player.skillRanks["black-ray"]).toBe(1);
+    expect(usePlayerStore.getState().player.souls.lt(before)).toBe(true);
+    expect(rankUpSkill("black-ray").ok).toBe(true);
+    const blocked = rankUpSkill("black-ray");
+    expect(blocked.ok).toBe(false);
+    expect(blocked.ok === false && blocked.reason).toMatch(/Orc Lord|Jura/i);
+    useGameStore.getState().recordStageClear("jura-orc-lord");
+    expect(rankUpSkill("black-ray").ok).toBe(true);
+    const capped = rankUpSkill("black-ray");
+    expect(capped.ok).toBe(false);
+  });
+
+  it("falla sin recursos", () => {
+    usePlayerStore.setState((s) => ({ player: { ...s.player, skillIds: ["black-ray"] } }));
+    const r = usePlayerStore.getState().rankUpSkill("black-ray");
+    expect(r.ok).toBe(false);
+    expect(usePlayerStore.getState().player.skillRanks["black-ray"] ?? 0).toBe(0);
+  });
+
+  it("todas las habilidades llegan a Definitiva y su efecto cambia de verdad", () => {
+    useGameStore.getState().recordStageClear("jura-orc-lord");
+    const kinds = new Set<string>();
+    const actor = () => createActor({ id: "p", side: "player", defId: "x", stats, x: 0 });
+    for (const skill of skills) {
+      richPlayer([skill.id]);
+      for (let r = 1; r <= MAX_RANK; r += 1) expect(usePlayerStore.getState().rankUpSkill(skill.id).ok, `${skill.id} rango ${r}`).toBe(true);
+      expect(usePlayerStore.getState().player.skillRanks[skill.id]).toBe(MAX_RANK);
+      expect(usePlayerStore.getState().rankUpSkill(skill.id).ok).toBe(false);
+      const effect = skill.combatEffect;
+      kinds.add(effect?.kind ?? "none");
+      const lo = toArenaSkill(skill, 0);
+      const hi = toArenaSkill(skill, MAX_RANK);
+      if (lo && hi) {
+        expect(hi.cooldownMs, skill.id).toBeLessThan(lo.cooldownMs);
+        if (hi.kind === "buff" || hi.kind === "summon") expect(hi.durationMs, skill.id).toBeGreaterThan(lo.durationMs ?? 0);
+        else expect(hi.power, skill.id).toBeGreaterThan(lo.power);
+      } else if (skill.actionType === "passive") {
+        const a0 = applyPassives(actor(), [skill.id]);
+        const a3 = applyPassives(actor(), [skill.id], { [skill.id]: MAX_RANK });
+        const singles = effect?.kind === "multi" ? effect.effects : effect ? [effect] : [];
+        const capped = singles.every((e) => e.kind === "resistance" && e.percent >= MAX_RESISTANCE); // ya en el tope
+        if (!capped && singles.some((e) => ["resistance", "regeneration", "lifesteal", "reflect", "damage-modifier", "stat-buff"].includes(e.kind))) {
+          const changed = JSON.stringify([a3.resistances, a3.regenPctPerSec, a3.perks, a3.stats]) !== JSON.stringify([a0.resistances, a0.regenPctPerSec, a0.perks, a0.stats]);
+          expect(changed, skill.id).toBe(true);
+        }
+      }
+    }
+    for (const kind of ["damage", "fusion", "heal", "buffs", "summon", "resistance", "regeneration", "stat-buff", "damage-modifier", "lifesteal", "reflect"]) expect(kinds.has(kind), kind).toBe(true);
+  });
+
+  it("una híbrida también sube de rango", () => {
+    richPlayer(["degenerate", "black-ray", "flame-breath"]);
+    usePlayerStore.setState((s) => ({ player: { ...s.player, intrinsicSkillIds: [] } }));
+    const res = usePlayerStore.getState().fuseSkills("black-ray", "flame-breath", 3);
+    if (!res.ok) throw new Error(res.reason);
+    const id = usePlayerStore.getState().player.fusedSkills[0].id;
+    expect(usePlayerStore.getState().rankUpSkill(id).ok).toBe(true);
+    const lo = toArenaSkill(skillsById[id], 0)!;
+    const hi = toArenaSkill(skillsById[id], 1)!;
+    expect(hi.power).toBeGreaterThan(lo.power);
+  });
+
+  it("activas: +25 % poder y -8 % recarga por rango; el rango 3 añade un eco; las pasivas respetan el tope", () => {
+    const sk = skillsById["black-ray"];
+    const lo = toArenaSkill(sk, 0)!;
+    const r2 = toArenaSkill(sk, 2)!;
+    expect(r2.power).toBeCloseTo(lo.power * 1.5);
+    expect(r2.cooldownMs).toBeCloseTo(lo.cooldownMs * 0.84, 0);
+    expect((toArenaSkill(sk, 3)!.extra ?? []).length).toBe((lo.extra ?? []).length + 1);
+    const res = skills.find((s) => s.combatEffect?.kind === "resistance")!;
+    const a = applyPassives(createActor({ id: "p", side: "player", defId: "x", stats, x: 0 }), [res.id], { [res.id]: 3 });
+    for (const v of Object.values(a.resistances)) expect(v).toBeLessThanOrEqual(MAX_RESISTANCE);
+  });
+
+  it("fromPlayer aplica el rango", () => {
+    richPlayer(["black-ray"]);
+    usePlayerStore.setState((s) => ({ player: { ...s.player, activeSkillLoadoutIds: ["black-ray"] } }));
+    const p0 = buildPlayerActor(usePlayerStore.getState().player).skills[0].power;
+    usePlayerStore.setState((s) => ({ player: { ...s.player, skillRanks: { "black-ray": 2 } } }));
+    expect(buildPlayerActor(usePlayerStore.getState().player).skills[0].power).toBeGreaterThan(p0);
+  });
+
+  it("persistencia: guarda, valida y rechaza ids desconocidos o sin poseer", () => {
+    richPlayer(["black-ray"]);
+    usePlayerStore.setState((s) => ({ player: { ...s.player, skillRanks: { "black-ray": 2, fighter: 1, fantasma: 2, "fusion:huerfana": 1 } } }));
+    const back = deserializePlayer(JSON.parse(JSON.stringify(serializePlayer(usePlayerStore.getState().player))));
+    expect(back?.skillRanks).toEqual({ "black-ray": 2 });
+    const raw = JSON.parse(JSON.stringify(serializePlayer(usePlayerStore.getState().player)));
+    raw.skillRanks = { "black-ray": 99 };
+    expect(deserializePlayer(raw)?.skillRanks).toEqual({ "black-ray": MAX_RANK });
+    delete raw.skillRanks;
+    expect(deserializePlayer(raw)?.skillRanks).toEqual({});
+    usePlayerStore.getState().resetPlayer();
+    expect(usePlayerStore.getState().player.skillRanks).toEqual({});
+  });
+
+  it("evolucionar reinicia el rango de la nueva habilidad", () => {
+    richPlayer(["predator"]);
+    useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"] });
+    usePlayerStore.setState((s) => ({ player: { ...s.player, level: 30, skillRanks: { predator: 2 } } }));
+    usePlayerStore.getState().evolveSkill("evolve-predator-gluttony");
+    expect(usePlayerStore.getState().player.skillRanks.gluttony ?? 0).toBe(0);
+  });
+
+  it("combatSummary muestra el rango y los números mejorados", () => {
+    const sk = skillsById["black-ray"];
+    expect(combatSummary(sk, 3)).toContain("Definitiva");
+    expect(combatSummary(sk, 3)).not.toBe(combatSummary(sk, 0));
+  });
+});
+
+describe("escalado con estadísticas", () => {
+  const dmg = (spec: ArenaSkillSpec, caster: Partial<typeof stats>) => {
+    const p = createActor({ id: "p", side: "player", defId: "x", stats: { ...stats, ...caster }, x: 100, skills: [spec] });
+    const e = createActor({ id: "e", side: "enemy", defId: "s", stats: { ...stats, hp: 100000, def: 0 }, x: 150 });
+    let st = { ...createArena({ width: 2000, floorY: 400, player: p }), actors: [p, e] };
+    st = stepArena(st, { p: { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: 0, devour: false } }, 16);
+    for (let i = 0; i < 40; i += 1) st = stepArena(st, {}, 50);
+    return 100000 - st.actors.find((a) => a.id === "e")!.hp;
+  };
+  const base = { id: "s", cooldownMs: 1500, mpCost: 1, power: 20, rangePx: 140 };
+  it.each([["physical", "str"], ["fire", "mag"], ["magic", "mag"], ["dark", "mag"]] as const)("%s escala con %s", (element, stat) => {
+    const spec: ArenaSkillSpec = { ...base, kind: "area", element };
+    expect(dmg(spec, { [stat]: 80 })).toBeGreaterThan(dmg(spec, { [stat]: 20 }));
+  });
+  it("la sanación escala con mag", () => {
+    const heal = (mag: number) => {
+      const spec: ArenaSkillSpec = { ...base, kind: "heal", element: "magic", power: 0.2 };
+      const p = createActor({ id: "p", side: "player", defId: "x", stats: { ...stats, hp: 1000, mag }, x: 100, skills: [spec] });
+      p.hp = 100;
+      let st = { ...createArena({ width: 2000, floorY: 400, player: p }), actors: [p] };
+      st = stepArena(st, { p: { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: 0, devour: false } }, 16);
+      return st.actors[0].hp;
+    };
+    expect(heal(200)).toBeGreaterThan(heal(0));
+  });
+});

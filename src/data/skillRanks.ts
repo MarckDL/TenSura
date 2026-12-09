@@ -1,0 +1,36 @@
+import type { SkillDefinition } from "../types/game";
+
+// Rangos de habilidad: 0 Base, 1 Avanzada, 2 Superior, 3 Definitiva. Aplica a toda habilidad.
+export const MAX_RANK = 3;
+export const RANK_NAMES = ["Base", "Avanzada", "Superior", "Definitiva"] as const;
+export const ORC_LORD_STAGE_ID = "jura-orc-lord";
+
+export const clampRank = (rank: number | undefined): number => Math.min(MAX_RANK, Math.max(0, Math.floor(rank ?? 0)));
+export const rankLabel = (name: string, rank: number): string => `${name} · ${RANK_NAMES[clampRank(rank)]}`;
+
+// Multiplicadores por rango (se compara siempre contra el rango 0).
+export const rankPowerMult = (rank: number): number => 1 + 0.25 * clampRank(rank); // poder de activas y de sanación
+export const rankCooldownMult = (rank: number): number => 1 - 0.08 * clampRank(rank);
+export const rankPassiveMult = (rank: number): number => 1 + 0.3 * clampRank(rank); // % de pasivas, buffs y debuffs
+export const rankDurationMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // buffs e invocaciones
+export const DEFINITIVE_ECHO = 0.5; // rango 3: las activas de daño añaden un eco con el 50 % del poder
+
+const SOUL_BASE: Record<SkillDefinition["category"], number> = { intrinsic: 100, support: 150, unique: 300, ultimate: 600 };
+const SOUL_RANK_MULT = [1, 3, 9];
+const RANK_MATERIALS: Record<number, Record<string, number>> = {
+  1: { "Gel de Slime": 3 },
+  2: { "Colmillo de Lobo": 3, "Núcleo Ígneo": 1 },
+  3: { "Núcleo Ígneo": 2, "Núcleo de Orc Lord": 1 },
+};
+
+export type RankCost = { souls: number; materials: Record<string, number>; requiresStageId?: string };
+
+// Coste de pasar al rango `nextRank` (1..3). El rango Definitiva exige haber derrotado al Orc Lord.
+export const rankCost = (skill: SkillDefinition, nextRank: number): RankCost => {
+  const rank = Math.min(MAX_RANK, Math.max(1, nextRank));
+  return {
+    souls: SOUL_BASE[skill.category] * SOUL_RANK_MULT[rank - 1],
+    materials: { ...RANK_MATERIALS[rank] },
+    ...(rank === MAX_RANK ? { requiresStageId: ORC_LORD_STAGE_ID } : {}),
+  };
+};

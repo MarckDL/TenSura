@@ -1,4 +1,5 @@
 import { SkillCodexPanel } from "./SkillCodexPanel";
+import { RankPanel } from "./RankPanel";
 import { SkillLoadoutPanel } from "./SkillLoadoutPanel";
 
 export function SkillsScreen() {
@@ -10,6 +11,7 @@ export function SkillsScreen() {
         Para fusionar o evolucionar, construye el Taller de Habilidades en Tempest.
       </p>
       <SkillLoadoutPanel />
+      <RankPanel />
       <SkillCodexPanel />
     </div>
   );

@@ -35,6 +35,9 @@ export const calculateDamage = (
   return minimum.mul(resistanceMultiplier).mul(defendingMultiplier).mul(criticalMultiplier).floor();
 };
 
+export const MAX_ACTIVE_SKILLS = 4;
+export const MAX_PASSIVE_SKILLS = 4;
+
 export type ConfiguredLoadout = {
   activeSkillLoadoutIds?: string[];
   passiveSkillLoadoutIds?: string[];
@@ -47,14 +50,14 @@ export const buildLoadout = (skillIds: string[], intrinsicSkillIds: string[], co
     .filter((skill): skill is SkillDefinition => Boolean(skill));
 
   const owned = new Set(allSkills.map((skill) => skill.id));
-  const activeDefaults = allSkills.filter((skill) => skill.actionType === "active").slice(0, 4).map((skill) => skill.id);
-  const passiveDefaults = allSkills.filter((skill) => skill.actionType === "passive").slice(0, 2).map((skill) => skill.id);
+  const activeDefaults = allSkills.filter((skill) => skill.actionType === "active").slice(0, MAX_ACTIVE_SKILLS).map((skill) => skill.id);
+  const passiveDefaults = allSkills.filter((skill) => skill.actionType === "passive").slice(0, MAX_PASSIVE_SKILLS).map((skill) => skill.id);
   const spiritDefault = allSkills.find((skill) => skill.actionType === "spirit")?.id ?? null;
   const activeSkillIds = configured?.activeSkillLoadoutIds
-    ? [...new Set(configured.activeSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "active").slice(0, 4)
+    ? [...new Set(configured.activeSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "active").slice(0, MAX_ACTIVE_SKILLS)
     : activeDefaults;
   const passiveSkillIds = configured?.passiveSkillLoadoutIds
-    ? [...new Set(configured.passiveSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "passive").slice(0, 2)
+    ? [...new Set(configured.passiveSkillLoadoutIds)].filter((id) => owned.has(id) && skillsById[id]?.actionType === "passive").slice(0, MAX_PASSIVE_SKILLS)
     : passiveDefaults;
   const spiritSkillId = configured?.spiritSkillLoadoutId && owned.has(configured.spiritSkillLoadoutId) && skillsById[configured.spiritSkillLoadoutId]?.actionType === "spirit"
     ? configured.spiritSkillLoadoutId

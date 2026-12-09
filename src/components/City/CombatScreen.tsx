@@ -79,12 +79,13 @@ export function CombatScreen() {
       {message && <p role="status" className="rounded-lg bg-slate-800 p-3 text-sm text-slate-100">{message}</p>}
       {result && <ResultDialog result={result} onClose={() => setResult(null)} />}
       <div className="grid gap-3 md:grid-cols-3">
-        {stages.map((stage) => {
+        {[...stages].sort((a, b) => a.chapter - b.chapter).map((stage) => {
           const locked = Boolean(stage.requiresStageId) && !clearedStageIds.includes(stage.requiresStageId ?? "");
           return (
             <button key={stage.id} type="button" disabled={locked} onClick={() => start(stage.id)}
               className="rounded-xl border border-sky-400/30 bg-sky-400/5 p-4 text-left transition hover:border-sky-300/60 disabled:cursor-not-allowed disabled:opacity-50">
               <span className="block font-semibold text-white">{stage.name}</span>
+              <span className="block text-xs text-sky-200">Capítulo {stage.chapter}: {stage.chapterName}</span>
               <span className="mt-1 block text-xs text-slate-400">
                 {locked ? `Bloqueada: completa «${stageName(stage.requiresStageId ?? "")}»` : clearedStageIds.includes(stage.id) ? "Completada" : "Disponible"}
               </span>

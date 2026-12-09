@@ -32,11 +32,12 @@ describe("combat screen", () => {
     expect(screen.getByRole("button", { name: /^Cueva de Jura/ })).toBeEnabled();
     const forest = screen.getByRole("button", { name: /^Bosque de Jura/ });
     expect(forest).toBeDisabled();
-    expect(forest).toHaveTextContent(/completa «Cueva de Jura»/);
+    expect(forest).toHaveTextContent(/completa «Guarida de la Araña Negra»/);
     cleanup();
-    useGameStore.getState().recordStageClear("jura-cave");
+    useGameStore.getState().recordStageClear("jura-spider-den");
     render(<CombatScreen />);
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toHaveTextContent(/Capítulo 2/);
   });
 
   it("clicking an unlocked stage mounts the arena, and finishing returns to the list with the result", () => {

@@ -29,7 +29,8 @@ describe("story bosses", () => {
     expect(ifrit.waves).toEqual([{ enemyId: "ifrit", count: 1 }]);
     expect(geld.waves).toEqual([{ enemyId: "geld", count: 1 }]);
     expect(stages.some((stage) => stage.id === ifrit.requiresStageId)).toBe(true);
-    expect(geld.requiresStageId).toBe("jura-orc-land");
+    expect(geld.requiresStageId).toBe("jura-orc-vanguard");
+    expect(ifrit.chapter).toBeLessThan(stages.find((stage) => stage.id === "jura-swamp")!.chapter);
   });
 
   it("Ifrit throws fireballs from a distance and is immune to fire", () => {

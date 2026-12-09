@@ -243,7 +243,8 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
       }
     }
   } else {
-    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * part.power);
+    // La sanación escala con la magia: +0.2 % del porcentaje base por punto de mag (tope +50 %).
+    actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * part.power * (1 + Math.min(0.5, actor.stats.mag * 0.002)));
   }
 };
 

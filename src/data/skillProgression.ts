@@ -10,6 +10,14 @@ export const practiceSkillsByEnemyId: Record<string, string[]> = {
   "skeleton-soldier": ["reaper", "undead-body", "merciless", "villain"],
   "lizardman-scout": ["scale-armor", "water-breathing", "fire-resistance", "reverser", "absolute-severance", "severer", "reflector"],
   "orc-soldier": ["berserker", "guardian", "wrath", "pride", "greed", "gourmand", "gourmet", "engorger", "oppressor", "usurper", "berserk"],
+  "black-spider": ["observer"],
+  "black-snake": ["pain-nullification"],
+  "hell-moth": ["wind-transform", "seer"],
+  "armored-beetle": ["body-armor", "unyielding"],
+  hobgoblin: ["fighter", "commander"],
+  ogre: ["ogre-berserker", "oppressor"],
+  "lizardman-warrior": ["severer", "reflector"],
+  "orc-officer": ["guardian", "wrath"],
 };
 
 // Devorar un enemigo da 1 de práctica a cada habilidad de su lista; las poderosas piden más.

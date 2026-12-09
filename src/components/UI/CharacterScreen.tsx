@@ -5,6 +5,7 @@ import type { StatKey } from "../../types/game";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
 import { experienceToNextLevel, statsForLevel } from "../../utils/progression";
+import { EvolutionPanel } from "./EvolutionPanel";
 import { InventoryPanel } from "./InventoryPanel";
 import { StatCard } from "./StatCard";
 
@@ -52,6 +53,8 @@ export function CharacterScreen() {
           ))}
         </div>
       </section>
+
+      <EvolutionPanel />
 
       <section>
         <h3 className="font-semibold text-white">Equipo y mochila</h3>

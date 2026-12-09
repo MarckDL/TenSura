@@ -17,10 +17,10 @@ describe("combat engine", () => {
     expect(calculateDamage(attacker, { ...defender, def: decimal(9999) }, { element: "physical" }).toNumber()).toBe(1);
   });
 
-  it("builds the automatic 4/2/1 loadout and preserves scalable values", () => {
+  it("builds the automatic 4/4/1 loadout and preserves scalable values", () => {
     const loadout = buildLoadout(["predator", "great-sage", "pain-nullification", "physical-resistance", "fire-resistance"], []);
     expect(loadout.activeSkillIds).toEqual(["predator"]);
-    expect(loadout.passiveSkillIds).toEqual(["great-sage", "pain-nullification"]);
+    expect(loadout.passiveSkillIds).toEqual(["great-sage", "pain-nullification", "physical-resistance", "fire-resistance"]);
     expect(loadout.spiritSkillId).toBeNull();
     const large = decimal("1e100").times(2);
     expect(large.gt(decimal("1e100"))).toBe(true);

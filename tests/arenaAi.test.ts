@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import { applyBossPhases, decideAlly, decideEnemy, stepWithAi } from "../src/arena/ai";
-import { ARENA_ENEMY_POWER_SCALE } from "../src/arena/constants";
+import { arenaEnemyPower } from "../src/arena/enemyScale";
 import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemiesById } from "../src/data/enemies";
 import { toActorStats } from "../src/arena/sim";
@@ -85,10 +85,10 @@ describe("enemy and ally AI", () => {
     expect(healthy.actors.filter((actor) => actor.defId === "forest-wolf")).toHaveLength(0);
   });
 
-  it("createEnemyActor takes its stats from enemies.ts, with str and mag scaled for real time", () => {
+  it("createEnemyActor takes hp/def/spd from enemies.ts and sets str and mag from its level", () => {
     const boss = createEnemyActor("leader-wolf", "b", 0);
     const base = toActorStats(enemiesById["leader-wolf"].baseStats);
-    expect(boss.stats).toEqual({ ...base, str: base.str * ARENA_ENEMY_POWER_SCALE, mag: base.mag * ARENA_ENEMY_POWER_SCALE });
+    expect(boss.stats).toEqual({ ...base, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) });
     expect(boss.hp).toBe(600);
   });
 

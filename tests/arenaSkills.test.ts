@@ -155,7 +155,7 @@ describe("fused skills in the arena", () => {
     const hurt = caster({ hp: 50, skills: [spec] });
     const state = stepArena(arena([hurt, target()]), { p: press({ skillSlot: 0 }) }, 16);
     expect(state.projectiles).toHaveLength(1);
-    expect(find(state, "p").hp).toBeCloseTo(70, 0);
+    expect(find(state, "p").hp).toBeCloseTo(50 + 100 * 0.2 * (1 + 30 * 0.002), 1); // la sanación escala con mag (30)
     expect(find(state, "p").mp).toBeCloseTo(50 - spec.mpCost, 0);
   });
 

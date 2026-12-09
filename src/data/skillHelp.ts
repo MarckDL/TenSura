@@ -1,4 +1,5 @@
 import { toArenaSkill } from "../arena/skills";
+import { RANK_NAMES, clampRank, rankPassiveMult, rankPowerMult } from "./skillRanks";
 import { ownershipPerks } from "./skillEffects";
 import type { CombatEffectDefinition, FusionPart, SkillDefinition } from "../types/game";
 
@@ -7,10 +8,19 @@ const pct = (value: number) => `${Math.round(value * 100)} %`;
 const debuffText = (debuff?: { stat: string; multiplier: number; durationMs: number }): string =>
   debuff ? `, y el objetivo pierde ${Math.round((1 - debuff.multiplier) * 100)} % de ${statNames[debuff.stat]} ${Math.round(debuff.durationMs / 1000)} s` : "";
 
+// Aplica el multiplicador de rango a los porcentajes de una pasiva solo para mostrarlos.
+const scalePassive = (effect: CombatEffectDefinition, m: number): CombatEffectDefinition => {
+  if (m === 1) return effect;
+  if ("percent" in effect) return { ...effect, percent: effect.percent * m };
+  if (effect.kind === "regeneration") return { ...effect, percentMaxHp: effect.percentMaxHp * m };
+  return effect;
+};
+
 const partText = (part: FusionPart): string =>
   part.shape === "heal" ? `cura ${pct(part.power)} de tu vida` : part.shape === "area" ? `golpe en área ${part.element} ${part.power}` : `proyectil de ${part.element} ${part.power}`;
 
-const passiveText = (effect: CombatEffectDefinition): string | null => {
+const passiveText = (raw: CombatEffectDefinition, m = 1): string | null => {
+  const effect = scalePassive(raw, m);
   if (effect.kind === "resistance") return `${pct(effect.percent)} menos daño ${effect.element}`;
   if (effect.kind === "regeneration") return `regenera ${pct(effect.percentMaxHp)} de la vida por segundo`;
   if (effect.kind === "advisor") return "muestra nombre y vida de los enemigos";
@@ -43,7 +53,8 @@ const ownershipText = (skill: SkillDefinition): string => {
 };
 
 // Texto para el jugador: qué hace de verdad la habilidad en el combate en tiempo real.
-const summarize = (skill: SkillDefinition): string => {
+const summarize = (skill: SkillDefinition, rank = 0): string => {
+  const m = rankPassiveMult(rank);
   const effect = skill.combatEffect;
   if (skill.id === "great-sage") return "Análisis: muestra el nombre y la vida de cada enemigo sobre su cabeza.";
   if (skill.id === "predator") return "Pulsa L junto a un cadáver para devorarlo: gana práctica de habilidad y fragmentos.";
@@ -51,19 +62,19 @@ const summarize = (skill: SkillDefinition): string => {
   if (skill.id === "degenerate" || skill.id === "fusionist") return "No se equipa ni se lanza: permite fusionar habilidades en el Taller de Habilidades de Tempest.";
   if (effect?.kind === "fusion") {
     const cost = `${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s`;
-    return `${skill.origin === "fusion" ? "Híbrida" : "Combinada"} (${cost}): ${effect.parts.map(partText).join(" + ")}.`;
+    return `${skill.origin === "fusion" ? "Híbrida" : "Combinada"} (${cost}): ${effect.parts.map((part) => partText({ ...part, power: Math.round(part.power * rankPowerMult(rank) * (part.shape === "heal" ? 1e6 : 1)) / (part.shape === "heal" ? 1e6 : 1) })).join(" + ")}.`;
   }
   if (effect?.kind === "multi") {
-    const lines = effect.effects.map(passiveText).filter(Boolean);
+    const lines = effect.effects.map((single) => passiveText(single, m)).filter(Boolean);
     return lines.length > 0 ? `Pasiva: ${lines.join(" · ")}.` : "Sin efecto en combate todavía.";
   }
 
   if (effect?.kind === "buffs") {
-    const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent)}`).join(", ");
+    const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent * m)}`).join(", ");
     return `${skill.actionType === "spirit" ? "Espíritu: " : ""}${effect.allies ? "Tú y tus aliados" : "Tú"}: ${list} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   }
   if (effect?.kind === "summon") return `Invoca un aliado temporal durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
-  const spec = toArenaSkill(skill);
+  const spec = toArenaSkill(skill, rank);
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;
     switch (spec.kind) {
@@ -75,17 +86,17 @@ const summarize = (skill: SkillDefinition): string => {
     }
   }
   if (skill.actionType === "passive" && effect) {
-    const line = passiveText(effect);
+    const line = passiveText(effect, m);
     if (line) return `Pasiva: ${line}.`;
   }
   return "Sin efecto en combate todavía.";
 };
 
-export const combatSummary = (skill: SkillDefinition): string => {
-  const text = summarize(skill);
+export const combatSummary = (skill: SkillDefinition, rank = 0): string => {
+  const text = summarize(skill, rank) + (rank > 0 ? ` [${RANK_NAMES[clampRank(rank)]}${rank >= 3 ? ": eco extra en ataques" : ""}]` : "");
   const perks = ownershipText(skill);
   if (!perks) return text;
-  return text === "Sin efecto en combate todavía." ? perks.trim() : text + perks;
+  return text.startsWith("Sin efecto en combate todavía.") ? perks.trim() : text + perks;
 };
 
 const cooldownSeconds = (skill: SkillDefinition): number => Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000);

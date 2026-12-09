@@ -35,9 +35,29 @@ describe("Jura stages", () => {
     }
   });
 
-  it("the final stage is the leader wolf lair", () => {
+  it("the campaign is one linear chain, in non-decreasing chapter order, in the novel's chronology", () => {
+    expect(stages[0].requiresStageId).toBeUndefined();
+    stages.slice(1).forEach((stage, index) => expect(stage.requiresStageId, stage.id).toBe(stages[index].id));
+    stages.slice(1).forEach((stage, index) => expect(stage.chapter, stage.id).toBeGreaterThanOrEqual(stages[index].chapter));
+    const order = ["jura-cave", "jura-forest", "jura-wolf-lair", "jura-ifrit-cavern", "jura-swamp", "jura-orc-land", "jura-orc-lord"];
+    const ids = stages.map((stage) => stage.id);
+    order.forEach((id, index) => index > 0 && expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf(order[index - 1])));
+    expect(ids.indexOf("jura-bat-nest")).toBeLessThan(ids.indexOf("jura-forest"));
+    expect(ids.indexOf("jura-goblin-village")).toBeLessThan(ids.indexOf("jura-wolf-lair"));
+  });
+
+  it("each chapter has a name and 1-4 stages; every chapter but the last has 2+", () => {
+    const chapters = [...new Set(stages.map((stage) => stage.chapter))];
+    for (const chapter of chapters) {
+      const inChapter = stages.filter((stage) => stage.chapter === chapter);
+      expect(new Set(inChapter.map((stage) => stage.chapterName)).size).toBe(1);
+      if (chapter !== chapters[chapters.length - 1]) expect(inChapter.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("the leader wolf lair is a single boss stage in chapter 3", () => {
     expect(stageById("jura-wolf-lair").waves).toEqual([{ enemyId: "leader-wolf", count: 1 }]);
-    expect(stageById("jura-wolf-lair").requiresStageId).toBe("jura-forest");
+    expect(stageById("jura-wolf-lair").chapter).toBe(3);
   });
 
   it("spawnWave places count enemies on the floor inside the stage width with unique ids", () => {
@@ -85,7 +105,7 @@ describe("materials for building upgrades", () => {
   });
 
   it("each new farming stage unlocks from an earlier one and has at least one wave", () => {
-    for (const id of ["jura-bat-nest", "jura-goblin-village", "jura-swamp", "jura-orc-land"]) {
+    for (const id of ["jura-bat-nest", "jura-spider-den", "jura-goblin-village", "jura-ogre-village", "jura-swamp", "jura-orc-land"]) {
       expect(stageById(id).waves.length).toBeGreaterThan(0);
       expect(stageById(id).requiresStageId).toBeDefined();
     }

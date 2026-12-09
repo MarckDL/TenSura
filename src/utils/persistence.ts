@@ -1,3 +1,4 @@
+import { MAX_RANK } from "../data/skillRanks";
 import type { FusedSkillRecord, QuizAnswer, QuizResult, QuizStatus, PlayerState, StatKey } from "../types/game";
 import { allRacesById } from "../data/allRaces";
 import { allyDefsById, type AllyDef } from "../data/allies";
@@ -139,6 +140,16 @@ const validPositiveNumberRecord = (value: unknown): Record<string, number> => {
   return Object.fromEntries(Object.entries(value).filter(([, amount]) => typeof amount === "number" && Number.isInteger(amount) && amount > 0));
 };
 
+// Rangos 0..MAX de habilidades poseídas y registradas; el resto (desconocidas, huérfanas) se descarta.
+const validRanks = (value: unknown, owned: Set<string>): Record<string, number> => {
+  if (!value || typeof value !== "object") return {};
+  const ranks: Record<string, number> = {};
+  for (const [id, rank] of Object.entries(value)) {
+    if (owned.has(id) && typeof rank === "number" && Number.isFinite(rank) && rank >= 1) ranks[id] = Math.min(MAX_RANK, Math.floor(rank));
+  }
+  return ranks;
+};
+
 const validatePlayer = (raw: unknown): PlayerState | null => {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Partial<PersistedPlayerState>;
@@ -221,6 +232,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     skillFragments,
     fusedSkills: fusedSkills.filter((record) => skillIds.includes(record.id)),
     capturedSkillIds: validStringArray(source.capturedSkillIds, skillsById),
+    skillRanks: validRanks(source.skillRanks, ownedSkillIds),
     skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],
   };
