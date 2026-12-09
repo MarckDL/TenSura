@@ -213,7 +213,7 @@ export const skills: SkillDefinition[] = [
     "black-ray": { implemented: true, actionType: "active", mpCost: decimal(20), cooldownTurns: 2, power: decimal(25), element: "dark" },
     cloning: { implemented: true, actionType: "active", mpCost: decimal(30), cooldownTurns: 5, power: decimal(0), runtimeEffectId: "cloning" },
     "flame-breath": { implemented: true, actionType: "active", mpCost: decimal(10), cooldownTurns: 2, power: decimal(30), element: "fire", runtimeEffectId: "flame-breath" },
-    healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 3, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.15 }, runtimeEffectId: "healer" },
+    healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 3, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.15, allies: true }, runtimeEffectId: "healer" },
     "body-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.15 }, runtimeEffectId: "body-armor" },
     "scale-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.2 }, runtimeEffectId: "scale-armor" },
     "magic-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "magic", percent: 0.3 }, runtimeEffectId: "magic-resistance" },
