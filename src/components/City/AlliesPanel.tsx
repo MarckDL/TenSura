@@ -13,47 +13,56 @@ const statLabels = ["hp", "mp", "str", "mag", "def", "spd"] as const;
 const workText = (member: AllyInstance) => {
   const def = allyDefsById[member.defId];
   const speed = 1 + 0.05 * (member.level - 1);
-  return [
-    `Sala del Consejo: +${Math.round(10 + (member.level - 1))} % de magículas`,
-    `Forja: produce ${def.workerMaterial} cada ${Math.round((def.workerPeriodMin / speed) * 10) / 10} min`,
-    "Taller: fusiones un 5 % más baratas",
-  ];
+  return {
+    "council-hall": `Sala del Consejo: +${Math.round(10 + (member.level - 1))} % de magículas`,
+    forge: `Forja: produce ${def.workerMaterial} cada ${Math.round((def.workerPeriodMin / speed) * 10) / 10} min`,
+    "skill-workshop": "Taller: fusiones un 5 % más baratas",
+  } as Record<string, string>;
 };
 
-function AllyCard({ member, powerBonus, report }: { member: AllyInstance; powerBonus: number; report: (ok: boolean, error: string) => void }) {
+const destinations = [
+  { value: "idle", label: "Descansa" },
+  { value: "companion", label: "Compañero de combate" },
+  ...buildings.map((building) => ({ value: building.id, label: `Trabaja en ${building.name}` })),
+];
+
+function AllyDetail({ member, powerBonus, report }: { member: AllyInstance; powerBonus: number; report: (ok: boolean, error: string) => void }) {
   const assign = useAllyStore((state) => state.assign);
   const def = allyDefsById[member.defId];
   const stats = allyStats(member.defId, member.level, powerBonus);
   const maxed = member.level >= ALLY_MAX_LEVEL;
   const next = allyXpToNext(member.level);
-  const role = member.role === "worker" && member.buildingId ? `Trabaja en ${buildingsById[member.buildingId as keyof typeof buildingsById]?.name ?? member.buildingId}` : roleLabels[member.role];
+  const current = member.role === "worker" && member.buildingId ? member.buildingId : member.role;
+  const benefit = member.role === "worker" && member.buildingId ? workText(member)[member.buildingId] : undefined;
 
   return (
-    <li className="rounded-lg bg-slate-900 p-3 text-sm text-slate-100">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p><span className="font-semibold">{member.name}</span> <span className="text-xs text-slate-400">{def.name} · Nivel {member.level}{maxed ? " (máx.)" : ""}</span></p>
-        <p className="text-xs text-emerald-200">{role}</p>
-      </div>
+    <div className="text-sm text-slate-100" aria-label={`Ficha de ${member.name}`}>
+      <p><span className="font-semibold">{member.name}</span> <span className="text-xs text-slate-400">{def.name} · Nivel {member.level}{maxed ? " (máx.)" : ""}</span></p>
       {!maxed && (
         <div className="mt-1">
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-950"><div className="h-full bg-sky-400" style={{ width: `${Math.min(100, (member.xp / next) * 100)}%` }} /></div>
+          <div className="h-1 overflow-hidden rounded-full bg-slate-800"><div className="h-full bg-amber-300" style={{ width: `${Math.min(100, (member.xp / next) * 100)}%` }} /></div>
           <p className="mt-0.5 text-xs tabular-nums text-slate-400">{member.xp}/{next} XP</p>
         </div>
       )}
-      <p className="mt-2 flex flex-wrap gap-x-3 text-xs tabular-nums text-slate-200">
-        {statLabels.map((key) => <span key={key}>{key.toUpperCase()} {Math.round(stats[key])}</span>)}
-      </p>
-      <ul className="mt-2 space-y-0.5 text-xs text-slate-400">{workText(member).map((line) => <li key={line}>{line}</li>)}</ul>
-      <div className="mt-2 flex flex-wrap gap-1">
-        <button type="button" onClick={() => report(assign(member.id, "idle"), "No se pudo asignar.")} className="rounded bg-slate-700 px-2 py-1 text-xs">Descansar</button>
-        <button type="button" onClick={() => report(assign(member.id, "companion"), "No hay plazas de compañero libres.")} className="rounded bg-slate-700 px-2 py-1 text-xs">Compañero</button>
-        {buildings.map((building) => (
-          <button key={building.id} type="button" onClick={() => report(assign(member.id, "worker", building.id), "Ese edificio aún no está construido.")} className="rounded bg-slate-700 px-2 py-1 text-xs">
-            Trabajar en {building.name}
-          </button>
-        ))}
+      <div className="mt-3 flex flex-wrap gap-6">
+        <dl className="w-48 tabular-nums">
+          {statLabels.map((key) => (
+            <div key={key} className="flex justify-between border-b border-dotted border-slate-800 py-0.5"><dt className="text-slate-400">{key.toUpperCase()}</dt><dd className="font-semibold">{Math.round(stats[key])}</dd></div>
+          ))}
+        </dl>
+        <div className="min-w-56 flex-1">
+          <label className="text-xs text-slate-400" htmlFor={`dest-${member.id}`}>Destino</label>
+          <select id={`dest-${member.id}`} value={current} onChange={(event) => {
+            const value = event.target.value;
+            if (value === "idle" || value === "companion") report(assign(member.id, value), "No hay plazas de compañero libres.");
+            else report(assign(member.id, "worker", value), "Ese edificio aún no está construido.");
+          }} className="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-white">
+            {destinations.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <p className="mt-2 text-xs text-slate-400">{benefit ?? "Elige un edificio para ver qué aporta. Gana 2 XP por minuto trabajando."}</p>
+        </div>
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -66,6 +75,8 @@ export function AlliesPanel() {
   const [allyDefId, setAllyDefId] = useState<AllyDef["id"] | "">("");
   const [allyName, setAllyName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = allies.find((member) => member.id === selectedId) ?? allies[0];
   const report = (ok: boolean, error: string) => setMessage(ok ? null : error);
   const chosen = allyDefId && recruited.some((def) => def.id === allyDefId) ? allyDefId : recruited[0]?.id;
 
@@ -95,9 +106,21 @@ export function AlliesPanel() {
         </ul>
       )}
       {message && <p role="status" className="mt-2 text-xs text-rose-300">{message}</p>}
-      <ul className="mt-3 grid gap-2 lg:grid-cols-2">
-        {allies.map((member) => <AllyCard key={member.id} member={member} powerBonus={powerBonus} report={report} />)}
-      </ul>
+      {selected && (
+        <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
+          <ul aria-label="Aliados" className="space-y-1">
+            {allies.map((member) => (
+              <li key={member.id}>
+                <button type="button" aria-current={member.id === selected.id} onClick={() => setSelectedId(member.id)}
+                  className={`w-full rounded-lg px-3 py-2 text-left text-sm ${member.id === selected.id ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900"}`}>
+                  {member.name} <span className="text-xs">· {allyDefsById[member.defId].name} · Nv {member.level}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <AllyDetail key={selected.id} member={selected} powerBonus={powerBonus} report={report} />
+        </div>
+      )}
     </div>
   );
 }

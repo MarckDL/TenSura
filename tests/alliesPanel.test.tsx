@@ -17,26 +17,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("allies panel", () => {
-  it("each ally card shows level, xp progress and its six stats so you can choose who to take", () => {
+  it("the detail shows level, xp and the six stats of the selected ally", () => {
     useAllyStore.setState({ allies: [ally(), ally({ id: "ally-2", name: "Ran", defId: "storm-wolf", level: 4 })] });
     render(<AlliesPanel />);
-    const gobta = screen.getByText("Gobta").closest("li") as HTMLElement;
+    const gobta = screen.getByLabelText("Ficha de Gobta");
     expect(gobta).toHaveTextContent("Nivel 1");
     expect(gobta).toHaveTextContent("40/100 XP");
     const stats = allyStats("goblin-clan", 1);
-    expect(gobta).toHaveTextContent(`STR ${Math.round(stats.str)}`);
-    expect(gobta).toHaveTextContent(`HP ${Math.round(stats.hp)}`);
-    const ran = screen.getByText("Ran").closest("li") as HTMLElement;
-    expect(ran).toHaveTextContent(`STR ${Math.round(allyStats("storm-wolf", 4).str)}`);
+    expect(gobta).toHaveTextContent(`STR${Math.round(stats.str)}`);
+    expect(gobta).toHaveTextContent(`HP${Math.round(stats.hp)}`);
+    fireEvent.click(within(screen.getByRole("list", { name: "Aliados" })).getByRole("button", { name: /Ran/ }));
+    expect(screen.getByLabelText("Ficha de Ran")).toHaveTextContent(`STR${Math.round(allyStats("storm-wolf", 4).str)}`);
   });
 
-  it("shows what the ally would do in each building, with the species material for the forge", () => {
+  it("the destination select shows only the benefit of the chosen building", () => {
     useAllyStore.setState({ allies: [ally()] });
     render(<AlliesPanel />);
-    const card = screen.getByText("Gobta").closest("li") as HTMLElement;
+    fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "forge" } });
+    const card = screen.getByLabelText("Ficha de Gobta");
     expect(card).toHaveTextContent(/Forja: produce Oreja Goblin/);
-    expect(card).toHaveTextContent(/Sala del Consejo: \+10 % de magículas/);
-    expect(card).toHaveTextContent(/Taller: fusiones un 5 % más baratas/);
+    expect(card).not.toHaveTextContent(/Sala del Consejo: \+10 %/);
   });
 
   it("only recruited species can be named; the rest list the mission to unlock them", () => {
@@ -52,11 +52,20 @@ describe("allies panel", () => {
     expect(useAllyStore.getState().allies[0]).toMatchObject({ name: "Gobta", level: 1, xp: 0 });
   });
 
-  it("assigning a worker shows where it works", () => {
+  it("choosing a building as destination makes the ally a worker there", () => {
     useAllyStore.setState({ allies: [ally()] });
     render(<AlliesPanel />);
-    const card = screen.getByText("Gobta").closest("li") as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: "Trabajar en Forja" }));
-    expect(card).toHaveTextContent("Trabaja en Forja");
+    fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "forge" } });
+    expect(useAllyStore.getState().allies[0]).toMatchObject({ role: "worker", buildingId: "forge" });
+    expect(screen.getByLabelText("Destino")).toHaveValue("forge");
+  });
+
+  it("an unbuilt building is refused with a message", () => {
+    useCityStore.setState({ buildingLevels: { "council-hall": 1 } });
+    useAllyStore.setState({ allies: [ally()] });
+    render(<AlliesPanel />);
+    fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "forge" } });
+    expect(screen.getByRole("status")).toHaveTextContent("aún no está construido");
+    expect(useAllyStore.getState().allies[0].role).toBe("idle");
   });
 });

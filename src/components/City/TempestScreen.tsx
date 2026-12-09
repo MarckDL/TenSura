@@ -22,10 +22,13 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
   const missing = status?.lines.filter((line) => !line.ok).map((line) => `${line.label} ${line.have}/${line.need}`).join(", ");
 
   return (
-    <article className={`rounded-xl border p-4 ${open ? "border-emerald-300/60 bg-emerald-400/10" : "border-emerald-400/20 bg-emerald-400/5"}`}>
-      <h3 className="font-semibold text-white">{building.name} <span className="text-xs font-normal text-slate-400">Nivel {level}/{building.maxLevel}</span></h3>
-      <p className="mt-1 text-xs text-slate-400">{building.description}</p>
-      <p className="mt-2 text-xs text-slate-300">{level === 0 ? "Al construir: " : "Ahora: "}{building.perks[Math.max(0, level - 1)]}</p>
+    <article className={`px-5 py-4 md:border-l md:first:border-l-0 ${open ? "bg-emerald-400/5" : ""} border-slate-800`}>
+      <h3 className="text-xs text-slate-400">{building.name}</h3>
+      <p className="text-3xl font-semibold tracking-tight text-white" aria-label={`Nivel ${level} de ${building.maxLevel}`}>{level}<span className="text-sm font-normal text-slate-500"> / {building.maxLevel}</span></p>
+      <div className="my-2 flex gap-1" aria-hidden="true">
+        {Array.from({ length: building.maxLevel }, (_, index) => <i key={index} className={`h-1 w-6 rounded-full ${index < level ? "bg-emerald-300" : "bg-slate-800"}`} />)}
+      </div>
+      <p className="text-xs text-slate-300">{level === 0 ? "Al construir: " : "Ahora: "}{building.perks[Math.max(0, level - 1)]}</p>
       {next && status && (
         <>
           <ul className="mt-2 flex flex-wrap gap-x-3 text-xs" aria-label={`Costo de ${building.name}`}>
@@ -34,13 +37,13 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
             ))}
           </ul>
           <button type="button" disabled={!status.affordable} onClick={() => (level === 0 ? build(building.id) : upgrade(building.id))}
-            className="mt-2 w-full rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">
+            className="mt-3 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-slate-950 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-slate-400 disabled:ring-1 disabled:ring-slate-700">
             {level === 0 ? "Construir" : "Mejorar"}{status.affordable ? "" : ` · Faltan: ${missing}`}
           </button>
         </>
       )}
       {level > 0 && (
-        <button type="button" onClick={onOpen} aria-expanded={open} className="mt-2 w-full rounded-lg border border-emerald-300/40 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-400/10">
+        <button type="button" onClick={onOpen} aria-expanded={open} className="ml-2 mt-3 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-800">
           {open ? "Cerrar" : "Abrir"}
         </button>
       )}
@@ -86,7 +89,7 @@ export function TempestScreen() {
         Gana almas y materiales en combate y gástalos aquí. Cada edificio construido abre una función.
       </p>
       <GettingStarted />
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid rounded-xl border border-slate-800 bg-slate-900/40 py-2 md:grid-cols-3">
         {buildings.map((building) => (
           <BuildingCard key={building.id} building={building} open={openId === building.id} onOpen={() => setOpenId(openId === building.id ? null : building.id)} />
         ))}
