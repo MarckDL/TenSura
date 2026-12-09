@@ -17,6 +17,12 @@ export function SkillLoadoutPanel() {
   const allOwned = ownedSkills([...player.skillIds, ...player.intrinsicSkillIds]);
   const selected = new Set([...player.activeSkillLoadoutIds, ...player.passiveSkillLoadoutIds, ...(player.spiritSkillLoadoutId ? [player.spiritSkillLoadoutId] : [])]);
 
+  const moveActive = (from: number, to: number) => {
+    const next = [...player.activeSkillLoadoutIds];
+    [next[from], next[to]] = [next[to], next[from]];
+    setActive(next);
+  };
+
   const toggle = (skill: SkillDefinition) => {
     if (skill.actionType === "active") {
       const next = player.activeSkillLoadoutIds.includes(skill.id)
@@ -42,6 +48,26 @@ export function SkillLoadoutPanel() {
         </div>
         <button type="button" onClick={reset} className="rounded-lg border border-violet-300/50 px-3 py-2 text-xs font-semibold text-violet-100 hover:border-violet-200">Restaurar recomendado</button>
       </div>
+
+      <ol aria-label="Barra de combate" className="mt-4 grid gap-2 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((slot) => {
+          const id = player.activeSkillLoadoutIds[slot];
+          const name = id ? (skillsById[id]?.name ?? id) : null;
+          const filled = player.activeSkillLoadoutIds.length;
+          return (
+            <li key={slot} className="rounded-lg border border-violet-300/30 bg-slate-950/60 p-2 text-sm">
+              <span className="mr-2 rounded bg-violet-300 px-1.5 text-xs font-bold text-slate-950">{slot + 1}</span>
+              <span className={name ? "font-semibold text-white" : "text-slate-500"}>{name ?? "Vacío"}</span>
+              {name && (
+                <span className="mt-1 flex gap-1">
+                  {slot > 0 && <button type="button" onClick={() => moveActive(slot, slot - 1)} aria-label={`Mover ${name} a la tecla ${slot}`} className="rounded bg-slate-700 px-2 text-xs">◀</button>}
+                  {slot < filled - 1 && <button type="button" onClick={() => moveActive(slot, slot + 1)} aria-label={`Mover ${name} a la tecla ${slot + 2}`} className="rounded bg-slate-700 px-2 text-xs">▶</button>}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg bg-slate-950/60 p-3 text-sm text-slate-200">Activas: <strong>{player.activeSkillLoadoutIds.length}/4</strong></div>

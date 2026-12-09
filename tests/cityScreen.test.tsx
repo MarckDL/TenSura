@@ -10,9 +10,10 @@ import { usePlayerStore } from "../src/store/usePlayerStore";
 import { decimal } from "../src/utils/decimal";
 
 vi.mock("../src/components/Arena/ArenaCanvas", () => ({
-  ArenaCanvas: (props: { stageId: string; onFinish: (result: "won" | "lost", rewards: null) => void }) => (
+  ArenaCanvas: (props: { stageId: string; onFinish: (result: "won" | "lost", rewards: unknown) => void }) => (
     <div data-testid="arena" data-stage={props.stageId}>
       <button type="button" onClick={() => props.onFinish("lost", null)}>terminar</button>
+      <button type="button" onClick={() => props.onFinish("won", { souls: 120, experience: 45, materials: ["Gel de Slime", "Gel de Slime", "Cuerno de Conejo"], skillIds: [] })}>ganar</button>
     </div>
   ),
 }));
@@ -44,7 +45,31 @@ describe("combat screen", () => {
     expect(screen.getByTestId("arena")).toHaveAttribute("data-stage", "jura-cave");
     fireEvent.click(screen.getByText("terminar"));
     expect(screen.queryByTestId("arena")).not.toBeInTheDocument();
-    expect(screen.getByText(/Derrota/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent(/Derrota/);
+  });
+
+  it("winning opens a results dialog with souls, xp and grouped materials; Continuar closes it", () => {
+    render(<CombatScreen />);
+    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    fireEvent.click(screen.getByText("ganar"));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Victoria");
+    expect(dialog).toHaveTextContent("+120 almas");
+    expect(dialog).toHaveTextContent("+45 XP");
+    expect(dialog).toHaveTextContent("2× Gel de Slime");
+    expect(dialog).toHaveTextContent("1× Cuerno de Conejo");
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("the controls help only mentions devouring when the player can devour", () => {
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: [] } }));
+    render(<CombatScreen />);
+    expect(screen.queryByText(/devorar/)).not.toBeInTheDocument();
+    cleanup();
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["predator"] } }));
+    render(<CombatScreen />);
+    expect(screen.getByText(/L devorar/)).toBeInTheDocument();
   });
 
   it("leaving a fight midway says you fled and grants nothing", () => {

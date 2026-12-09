@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { arenaEnemyDefs } from "../data/arenaEnemies";
 import { analysisLabels, skillName } from "./hud";
+import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { drawShape, type ShapeKind } from "./shapes";
@@ -69,7 +70,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hud.setText([
         `HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}   MP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`,
         cooldowns.join("  ") || "Sin habilidades activas",
-        "A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades · L devorar",
+        `A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades${canDevour() ? " · L devorar" : ""}`,
       ]);
     }
     if (state.status !== "running") {
