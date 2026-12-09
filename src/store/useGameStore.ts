@@ -8,6 +8,8 @@ export type GameStore = {
   autoBattleEnemyIds: string[];
   evolutionUnlockIds: string[];
   clearedStageIds: string[];
+  killCounts: Record<string, number>;
+  recordKills: (enemyIds: string[]) => void;
   recordStageClear: (stageId: string) => void;
   recordVictory: (enemyId: string, rewards: CombatRewards) => void;
   resetProgress: () => void;
@@ -19,6 +21,7 @@ const initialProgress = {
   autoBattleEnemyIds: [],
   evolutionUnlockIds: [],
   clearedStageIds: [],
+  killCounts: {} as Record<string, number>,
 };
 
 export const useGameStore = create<GameStore>((set) => ({
@@ -38,6 +41,12 @@ export const useGameStore = create<GameStore>((set) => ({
           ? [...new Set([...state.evolutionUnlockIds, rewards.evolutionUnlockId])]
           : state.evolutionUnlockIds,
       };
+    }),
+  recordKills: (enemyIds) =>
+    set((state) => {
+      const killCounts = { ...state.killCounts };
+      for (const id of enemyIds) killCounts[id] = (killCounts[id] ?? 0) + 1;
+      return { killCounts };
     }),
   recordStageClear: (stageId) =>
     set((state) => ({ clearedStageIds: [...new Set([...state.clearedStageIds, stageId])] })),

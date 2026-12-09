@@ -7,6 +7,7 @@ import { enemiesById } from "../data/enemies";
 import { evolutionsById } from "../data/evolutions";
 import { itemsById } from "../data/items";
 import { quizQuestions } from "../data/quizQuestions";
+import { missionsById } from "../data/missions";
 import { skillsById } from "../data/skills";
 import { decimal } from "./decimal";
 import { registerFusedSkills } from "./skillFusion";
@@ -64,14 +65,17 @@ export type PersistedAlly = {
 
 export type PersistedAllyState = { allies: PersistedAlly[] };
 
+export type PersistedMissions = { accepted: Record<string, number>; completed: string[] };
+
 export type SaveSnapshot = {
+  missions?: PersistedMissions;
   version: number;
   savedAt: number;
   player: PersistedPlayerState;
   game: PersistedGameState;
   quiz: PersistedQuizState;
   offline: OfflineHuntConfig;
-  stages: { clearedStageIds: string[] };
+  stages: { clearedStageIds: string[]; killCounts?: Record<string, number> };
   city: PersistedCityState;
   allies: PersistedAllyState;
 };
@@ -289,10 +293,25 @@ const validateAllies = (raw: unknown): PersistedAllyState | null => {
   return { allies };
 };
 
-const validateStages = (raw: unknown): { clearedStageIds: string[] } | null => {
+const validateStages = (raw: unknown): { clearedStageIds: string[]; killCounts: Record<string, number> } | null => {
   if (!isObject(raw) || !Array.isArray(raw.clearedStageIds)) return null;
   const known = new Set(stages.map((stage) => stage.id));
-  return { clearedStageIds: [...new Set((raw.clearedStageIds as unknown[]).filter((id): id is string => typeof id === "string" && known.has(id)))] };
+  return {
+    clearedStageIds: [...new Set((raw.clearedStageIds as unknown[]).filter((id): id is string => typeof id === "string" && known.has(id)))],
+    killCounts: validPositiveNumberRecord(raw.killCounts),
+  };
+};
+
+const validateMissions = (raw: unknown): PersistedMissions => {
+  if (!isObject(raw)) return { accepted: {}, completed: [] };
+  const accepted: Record<string, number> = {};
+  if (isObject(raw.accepted)) {
+    for (const [id, kills] of Object.entries(raw.accepted)) {
+      if (missionsById[id] && typeof kills === "number" && Number.isInteger(kills) && kills >= 0) accepted[id] = kills;
+    }
+  }
+  const completed = Array.isArray(raw.completed) ? [...new Set((raw.completed as unknown[]).filter((id): id is string => typeof id === "string" && Boolean(missionsById[id])))] : [];
+  return { accepted, completed };
 };
 
 // Los guardados v1 no tienen etapas, ciudad ni aliados: se rellenan vacíos y se tratan como v2.
@@ -337,6 +356,7 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
     },
     quiz,
     stages: stagesState,
+    missions: validateMissions(source.missions),
     city,
     allies,
     offline: {

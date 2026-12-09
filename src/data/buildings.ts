@@ -24,7 +24,7 @@ export const buildings: BuildingDef[] = [
       { souls: 400, materials: { "Oreja Goblin": 5 } },
       { souls: 1200, materials: { "Colmillo de Lobo": 3 } },
     ],
-    unlocks: [["naming", "companion-1"], ["companion-2"], ["companion-3", "ally-power"]],
+    unlocks: [["naming", "missions", "companion-1"], ["companion-2"], ["companion-3", "ally-power"]],
     perks: ["Nombrar aliados y llevar 1 compañero al combate", "Una segunda plaza de compañero", "Una tercera plaza y los compañeros luchan un 10 % más fuerte"],
   },
   {

@@ -8,6 +8,7 @@ import { stages } from "../src/data/stages";
 import { useAllyStore } from "../src/store/useAllyStore";
 import { useCityStore } from "../src/store/useCityStore";
 import { useGameStore } from "../src/store/useGameStore";
+import { useMissionStore } from "../src/store/useMissionStore";
 
 const HOUR = 3_600_000;
 const city = (levels: Record<string, number>, magicules = 500) => useCityStore.setState({ buildingLevels: levels, magicules });
@@ -17,6 +18,8 @@ beforeEach(() => {
   useCityStore.getState().resetCity();
   useAllyStore.getState().resetAllies();
   useGameStore.getState().resetProgress();
+  useMissionStore.getState().resetMissions();
+  useMissionStore.setState({ completed: ["recruit-goblin"] }); // el clan goblin ya está reclutado en estos tests
 });
 
 describe("naming allies", () => {
@@ -40,10 +43,10 @@ describe("naming allies", () => {
     expect(ally().allies).toHaveLength(1);
   });
 
-  it("the storm wolf needs the leader wolf lair cleared", () => {
+  it("a species that was not recruited by mission cannot be named", () => {
     city({ "council-hall": 1 });
     expect(ally().nameAlly("storm-wolf", "Lobo")).toBe(false);
-    useGameStore.getState().recordStageClear("jura-wolf-lair");
+    useMissionStore.setState({ completed: ["recruit-goblin", "recruit-wolf"] });
     expect(ally().nameAlly("storm-wolf", "Lobo")).toBe(true);
   });
 });

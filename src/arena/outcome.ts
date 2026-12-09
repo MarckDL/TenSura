@@ -38,6 +38,7 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
   const rewards = sumRewards(killed.map((actor) => actor.defId));
   usePlayerStore.getState().grantCombatRewards(rewards);
   useGameStore.getState().recordStageClear(stage.id);
+  useGameStore.getState().recordKills(killed.map((actor) => actor.defId));
   useCityStore.getState().addMagicules(killed.reduce((total, actor) => total + enemiesById[actor.defId].recommendedLevel * 2, 0));
   return { rewards };
 };

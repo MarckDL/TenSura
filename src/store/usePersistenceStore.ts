@@ -17,6 +17,7 @@ import {
 import { useAllyStore } from "./useAllyStore";
 import { useCityStore } from "./useCityStore";
 import { useCombatStore } from "./useCombatStore";
+import { useMissionStore } from "./useMissionStore";
 import { useGameStore } from "./useGameStore";
 import { usePlayerStore } from "./usePlayerStore";
 import { useQuizStore } from "./useQuizStore";
@@ -41,13 +42,14 @@ const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveS
     evolutionUnlockIds: [...useGameStore.getState().evolutionUnlockIds],
   },
   quiz: serializeQuiz(useQuizStore.getState()),
-  stages: { clearedStageIds: [...useGameStore.getState().clearedStageIds] },
+  stages: { clearedStageIds: [...useGameStore.getState().clearedStageIds], killCounts: { ...useGameStore.getState().killCounts } },
   city: {
     buildingLevels: { ...useCityStore.getState().buildingLevels },
     magicules: useCityStore.getState().magicules,
     lastCollectAt: useCityStore.getState().lastCollectAt,
   },
   allies: { allies: useAllyStore.getState().allies.map((member) => ({ ...member })) },
+  missions: { accepted: { ...useMissionStore.getState().accepted }, completed: [...useMissionStore.getState().completed] },
   offline,
 });
 
@@ -82,9 +84,11 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       autoBattleEnemyIds: snapshot.game.autoBattleEnemyIds,
       evolutionUnlockIds: snapshot.game.evolutionUnlockIds,
       clearedStageIds: snapshot.stages.clearedStageIds,
+      killCounts: { ...snapshot.stages.killCounts },
     });
     useCityStore.setState({ ...snapshot.city });
     useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member })) });
+    useMissionStore.setState({ accepted: { ...snapshot.missions?.accepted }, completed: [...(snapshot.missions?.completed ?? [])] });
     useQuizStore.setState({
       status: snapshot.quiz.status,
       currentQuestionIndex: snapshot.quiz.currentQuestionIndex,
@@ -128,6 +132,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       useGameStore.getState().resetProgress();
       useCityStore.getState().resetCity();
       useAllyStore.getState().resetAllies();
+      useMissionStore.getState().resetMissions();
       useCombatStore.getState().resetCombat();
       useQuizStore.getState().resetQuiz();
       set({ status: "idle", lastSavedAt: null, message: null, lastOfflineSummary: null, offline: { enabled: false, enemyId: null, lastProcessedAt: null } });
@@ -227,6 +232,7 @@ export const setupAutoSave = (): (() => void) => {
     useQuizStore.subscribe(schedule),
     useCityStore.subscribe(schedule),
     useAllyStore.subscribe(schedule),
+    useMissionStore.subscribe(schedule),
   ];
   return () => {
     if (autoSaveTimer) clearTimeout(autoSaveTimer);

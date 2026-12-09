@@ -82,3 +82,20 @@ describe("devour", () => {
     expect(canDevour()).toBe(false);
   });
 });
+
+describe("kill counts", () => {
+  it("a won stage adds each killed enemy to the lifetime kill counts", () => {
+    const state = arena([player(), deadEnemy("common-slime", "a"), deadEnemy("common-slime", "b"), deadEnemy("giant-bat", "c")], { status: "won" });
+    resolveStage(state, cave);
+    expect(useGameStore.getState().killCounts).toEqual({ "common-slime": 2, "giant-bat": 1 });
+    resolveStage(state, cave);
+    expect(useGameStore.getState().killCounts["common-slime"]).toBe(4);
+  });
+
+  it("a lost or running stage adds no kills", () => {
+    for (const status of ["lost", "running"] as const) {
+      resolveStage(arena([player(), deadEnemy("common-slime", "a")], { status }), cave);
+    }
+    expect(useGameStore.getState().killCounts).toEqual({});
+  });
+});

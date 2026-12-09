@@ -240,3 +240,51 @@ describe("wipeAll", () => {
     expect(usePlayerStore.getState().player.level).toBe(1);
   });
 });
+
+describe("kill counts persistence", () => {
+  it("round-trips, and old saves without them load with none", () => {
+    useGameStore.setState({ killCounts: { "common-slime": 7 } });
+    usePersistenceStore.getState().saveNow();
+    useGameStore.getState().resetProgress();
+    usePersistenceStore.getState().loadSave();
+    expect(useGameStore.getState().killCounts).toEqual({ "common-slime": 7 });
+
+    const raw = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((key) => key.includes("save")) ?? "")!);
+    delete raw.stages.killCounts;
+    localStorage.setItem(Object.keys(localStorage).find((key) => key.includes("save"))!, JSON.stringify(raw));
+    usePersistenceStore.getState().loadSave();
+    expect(useGameStore.getState().killCounts).toEqual({});
+  });
+});
+
+describe("missions persistence", () => {
+  it("round-trips accepted and completed missions, ignoring unknown ids and bad values", async () => {
+    const { useMissionStore } = await import("../src/store/useMissionStore");
+    useMissionStore.setState({ accepted: { "hunt-slimes": 4 }, completed: ["recruit-goblin"] });
+    usePersistenceStore.getState().saveNow();
+    useMissionStore.getState().resetMissions();
+    usePersistenceStore.getState().loadSave();
+    expect(useMissionStore.getState().accepted).toEqual({ "hunt-slimes": 4 });
+    expect(useMissionStore.getState().completed).toEqual(["recruit-goblin"]);
+
+    const key = Object.keys(localStorage).find((name) => name.includes("save"))!;
+    const raw = JSON.parse(localStorage.getItem(key)!);
+    raw.missions = { accepted: { ghost: 1, "hunt-slimes": "x" }, completed: ["ghost", "hunt-bats", "hunt-bats"] };
+    localStorage.setItem(key, JSON.stringify(raw));
+    usePersistenceStore.getState().loadSave();
+    expect(useMissionStore.getState().accepted).toEqual({});
+    expect(useMissionStore.getState().completed).toEqual(["hunt-bats"]);
+
+    delete raw.missions; // guardado anterior a las misiones
+    localStorage.setItem(key, JSON.stringify(raw));
+    usePersistenceStore.getState().loadSave();
+    expect(useMissionStore.getState().completed).toEqual([]);
+  });
+
+  it("wipeAll clears missions too", async () => {
+    const { useMissionStore } = await import("../src/store/useMissionStore");
+    useMissionStore.setState({ accepted: {}, completed: ["recruit-goblin"] });
+    usePersistenceStore.getState().wipeAll();
+    expect(useMissionStore.getState().completed).toEqual([]);
+  });
+});

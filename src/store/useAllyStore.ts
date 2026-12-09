@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { allyDefsById, type AllyDef } from "../data/allies";
 import { useCityStore } from "./useCityStore";
-import { useGameStore } from "./useGameStore";
+import { useMissionStore } from "./useMissionStore";
 
 export type AllyRole = "idle" | "companion" | "worker";
 
@@ -33,7 +33,7 @@ export const useAllyStore = create<AllyStore>((set, get) => ({
     const name = rawName.trim();
     const city = useCityStore.getState();
     const taken = get().allies.some((member) => member.name.toLowerCase() === name.toLowerCase());
-    const requirementMet = !def?.requiresStageId || useGameStore.getState().clearedStageIds.includes(def.requiresStageId);
+    const requirementMet = Boolean(def) && useMissionStore.getState().recruited().includes(def.id);
     if (!def || !name || taken || !requirementMet || !city.isUnlocked("naming") || !city.spendMagicules(def.namingCost)) return false;
     set((state) => ({
       allies: [...state.allies, { id: `ally-${state.allies.length + 1}`, defId: def.id, name, level: 1, role: "idle", buildingId: null }],
