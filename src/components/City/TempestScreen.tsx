@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { buildings, type BuildingDef } from "../../data/buildings";
 import { useAllyStore } from "../../store/useAllyStore";
 import { useCityStore } from "../../store/useCityStore";
@@ -8,6 +8,7 @@ import { CraftingPanel } from "../UI/CraftingPanel";
 import { MaterialExchangePanel } from "../UI/MaterialExchangePanel";
 import { ShopPanel } from "../UI/ShopPanel";
 import { SkillLabPanel } from "../UI/SkillLabPanel";
+import { GettingStarted } from "../Game/GettingStarted";
 import { AlliesPanel } from "./AlliesPanel";
 
 function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open: boolean; onOpen: () => void }) {
@@ -46,7 +47,7 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
   );
 }
 
-const detail: Record<string, () => JSX.Element> = {
+const detail: Record<string, () => ReactElement> = {
   "council-hall": () => <AlliesPanel />,
   forge: () => <><CraftingPanel /><ShopPanel /><MaterialExchangePanel /></>,
   "skill-workshop": () => <SkillLabPanel />,
@@ -70,6 +71,7 @@ export function TempestScreen() {
       <p className="max-w-prose text-sm text-slate-400">
         Gana almas y materiales en combate y gástalos aquí. Cada edificio construido abre una función.
       </p>
+      <GettingStarted />
       <div className="grid gap-3 md:grid-cols-3">
         {buildings.map((building) => (
           <BuildingCard key={building.id} building={building} open={openId === building.id} onOpen={() => setOpenId(openId === building.id ? null : building.id)} />

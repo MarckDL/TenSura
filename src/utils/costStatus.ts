@@ -1,4 +1,4 @@
-import type { Decimal } from "./decimal";
+import type Decimal from "break_eternity.js";
 
 export type CostLine = { label: string; have: number; need: number; ok: boolean };
 
