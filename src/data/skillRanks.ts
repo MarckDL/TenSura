@@ -9,7 +9,7 @@ export const clampRank = (rank: number | undefined): number => Math.min(MAX_RANK
 export const rankLabel = (name: string, rank: number): string => `${name} · ${RANK_NAMES[clampRank(rank)]}`;
 
 // Multiplicadores por rango (se compara siempre contra el rango 0).
-export const rankPowerMult = (rank: number): number => 1 + 0.35 * clampRank(rank); // poder de activas y de sanación (en la novela las mejoradas saltan mucho)
+export const rankPowerMult = (rank: number): number => 2 ** clampRank(rank); // poder de activas y de sanación: se duplica por rango (1, 2, 4, 8); además escala con tu stat (skillPower)
 export const rankMpMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // pero cuestan más MP: más poder, más requisitos
 export const rankCooldownMult = (rank: number): number => 1 - 0.08 * clampRank(rank);
 export const rankPassiveMult = (rank: number): number => 1 + 0.3 * clampRank(rank); // % de pasivas, buffs y debuffs

@@ -110,7 +110,7 @@ Object.assign(arenaEnemyDefs, {
   "beastman-warrior": { enemyId: "beastman-warrior", behavior: "melee", aggroRange: 560, attackRange: 62, attackCooldownMs: 1300, combo: true, evade: { mode: "flank", chance: 0.4, cooldownMs: 3000 }, retreat: { hits: 4, windowMs: 3000, backMs: 600, cooldownMs: 7000 }, shape: { kind: "lycan", color: "#a16207", w: 42, h: 64 } },
   "carrion-hawk": { enemyId: "carrion-hawk", behavior: "melee", aggroRange: 620, attackRange: 50, attackCooldownMs: 900, castRangePx: 450, skills: [feather], kite: { minPx: 150 }, kiteMaxMs: 2500, evade: { mode: "roll", chance: 0.4, cooldownMs: 3000 }, shape: { kind: "harpy", color: "#0ea5e9", w: 56, h: 56 } },
   "beastman-berserker": { enemyId: "beastman-berserker", behavior: "melee", hpScale: 1.2, aggroRange: 540, attackRange: 64, attackCooldownMs: 1200, combo: true, charge: { minPx: 170, rangePx: 420, telegraphMs: 500, runMs: 700, cooldownMs: 6500, speedMult: 5, strMult: 1.3 }, shape: { kind: "werewolf", color: "#7f1d1d", w: 64, h: 70 } },
-  phobio: { enemyId: "phobio", behavior: "boss-phobio", hpScale: 2.7, aggroRange: 750, attackRange: 70, attackCooldownMs: 1200, charge: { minPx: 180, rangePx: 450, telegraphMs: 600, runMs: 800, cooldownMs: 7000, speedMult: 5, strMult: 1.3 }, evade: { mode: "flank", chance: 0.4, cooldownMs: 3500 }, retreat: { hits: 6, windowMs: 3000, backMs: 700, cooldownMs: 9000 }, pattern: { steps: ["fast", "fast", "heavy", "summon"], fastCooldownMult: 0.85, heavy: { telegraphMs: 900, radiusPx: 200, damageMult: 1 }, summon: { enemyId: "beastman-warrior", count: 1, cap: 2 } }, phases: [{ flag: "enraged", hpBelow: 0.4, buffs: [{ stat: "str", multiplier: 1.3 }, { stat: "spd", multiplier: 1.3 }] }], shape: { kind: "panther", color: "#0f172a", w: 92, h: 100 } },
+  phobio: { enemyId: "phobio", behavior: "boss-phobio", hpScale: 5, aggroRange: 750, attackRange: 70, attackCooldownMs: 1200, charge: { minPx: 180, rangePx: 450, telegraphMs: 600, runMs: 800, cooldownMs: 7000, speedMult: 5, strMult: 1.3 }, evade: { mode: "flank", chance: 0.4, cooldownMs: 3500 }, retreat: { hits: 6, windowMs: 3000, backMs: 700, cooldownMs: 9000 }, pattern: { steps: ["fast", "fast", "heavy", "summon"], fastCooldownMult: 0.85, heavy: { telegraphMs: 900, radiusPx: 200, damageMult: 1 }, summon: { enemyId: "beastman-warrior", count: 1, cap: 2 } }, phases: [{ flag: "enraged", hpBelow: 0.4, buffs: [{ stat: "str", multiplier: 1.3 }, { stat: "spd", multiplier: 1.3 }] }], shape: { kind: "panther", color: "#0f172a", w: 92, h: 100 } },
 } satisfies Record<string, ArenaEnemyDef>);
 
 // --- Élites: la misma especie con más vida, +20 % de daño (damagePerk) y una habilidad o comportamiento extra ---
@@ -133,6 +133,9 @@ Object.assign(arenaEnemyDefs, buildCampaignArenaDefs(arenaEnemyDefs));
 export const normalHpMult = (recommendedLevel: number): number => 1 + 0.1 * (Math.min(5, Math.max(1, recommendedLevel)) - 1);
 
 // playerLevel (opcional): escala suave de vida, daño y ritmo según cuánto supera el jugador el nivel del enemigo (ver enemyScale.ts).
+// Los jefes ganan vida extra desde que el poder de las habilidades escala con el stat del jugador (recalibrado con tests/balanceBot.test.ts).
+export const BOSS_HP_MULT = 1.5;
+
 export const createEnemyActor = (enemyId: string, id: string, x: number, playerLevel?: number): ArenaActor => {
   const enemy = enemiesById[enemyId];
   const resistances = { ...enemy.resistances };
@@ -141,7 +144,7 @@ export const createEnemyActor = (enemyId: string, id: string, x: number, playerL
   const bonus = levelBonus(enemy.recommendedLevel, playerLevel);
   const base = toActorStats(enemy.baseStats);
   const power = arenaEnemyPower(enemy, bonus);
-  const stats = { ...base, hp: base.hp * (def?.hpScale ?? 1) * (enemy.kind === "common" ? normalHpMult(enemy.recommendedLevel) : 1) * hpLevelMultiplier(bonus), str: power, mag: power };
+  const stats = { ...base, hp: base.hp * (def?.hpScale ?? 1) * (enemy.kind === "common" ? normalHpMult(enemy.recommendedLevel) : enemy.kind === "boss" ? BOSS_HP_MULT : 1) * hpLevelMultiplier(bonus), str: power, mag: power };
   const actor = createActor({ id, side: "enemy", defId: enemyId, stats, x, resistances, skills: [...(def?.skills ?? []), ...(def?.pattern?.heavy ? [{ id: `${enemyId}-slam`, kind: "area" as const, cooldownMs: 100, mpCost: 0, power: 0, element: "physical" as const, rangePx: def.pattern.heavy.radiusPx }] : [])], regenPctPerSec: def?.regenPctPerSec ?? 0 });
   // perks: playerLevel (lo heredan las invocaciones), haste (multiplicador del enfriamiento de ataque), damage (élites)
   return { ...actor, perks: { ...actor.perks, ...(playerLevel === undefined ? {} : { playerLevel }), haste: cooldownLevelMultiplier(bonus), ...(def?.damagePerk ? { damage: def.damagePerk } : {}) } };

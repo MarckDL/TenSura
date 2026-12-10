@@ -32,7 +32,7 @@ describe("real-time skills", () => {
     expect(find(state, "p").cooldownsMs.fireball).toBeGreaterThan(1400);
     expect(state.projectiles).toHaveLength(1);
     state = run(state, 20);
-    expect(find(state, "e").hp).toBe(500 - 75); // mag*2 + power - def
+    expect(find(state, "e").hp).toBe(500 - 99); // mag*2 + power*(1+mag*0.04) - def
     expect(state.projectiles).toHaveLength(0);
   });
 

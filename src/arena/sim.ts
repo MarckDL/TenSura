@@ -255,6 +255,15 @@ const scaleStats = (stats: ActorStats, factor: number): ActorStats => ({
   mag: stats.mag * factor, def: stats.def * factor, spd: stats.spd,
 });
 
+// El poder de una habilidad del jugador/aliados se SUMABA a 2×stat y quedaba irrelevante con stats altos (definitivas ≈ un golpe normal).
+// Ahora escala con el stat del elemento: poder × (1 + stat × SKILL_STAT_SCALE). [A]
+export const SKILL_STAT_SCALE = 0.04;
+export const skillPower = (actor: ArenaActor, power: number, element: CombatElement): number => {
+  if (actor.side !== "player" || power <= 0) return power;
+  const stats = effectiveStats(actor);
+  return power * (1 + (element === "physical" ? stats.str : stats.mag) * SKILL_STAT_SCALE);
+};
+
 const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepContext): void => {
   if (part.kind === "projectile") {
     ctx.projectiles.push({
@@ -263,7 +272,7 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
       x: actor.x + actor.facing * 20,
       y: actor.y,
       vx: actor.facing * PROJECTILE_SPEED,
-      damage: part.power,
+      damage: skillPower(actor, part.power, part.element),
       element: part.element,
       ttlMs: PROJECTILE_TTL_MS,
       debuff: part.debuff,
@@ -271,7 +280,7 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
   } else if (part.kind === "area") {
     for (const target of ctx.actors) {
       if (canHit(actor, target) && Math.abs(target.x - actor.x) <= part.rangePx && Math.abs(target.y - actor.y) <= ATTACK_REACH_Y) {
-        dealDamage(actor, target, part.power, part.element, ctx, 1, undefined, part.debuff);
+        dealDamage(actor, target, skillPower(actor, part.power, part.element), part.element, ctx, 1, undefined, part.debuff);
       }
     }
   } else {

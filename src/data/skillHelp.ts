@@ -1,4 +1,5 @@
 import { toArenaSkill } from "../arena/skills";
+import { SKILL_STAT_SCALE } from "../arena/sim";
 import { RANK_NAMES, SURVIVE_REGEN_PER_RANK, clampRank, rankDurationMult, rankPassiveMult, rankPowerMult, summonCountForRank } from "./skillRanks";
 import { perksAt } from "./skillEffects";
 import type { CombatEffectDefinition, FusionPart, SkillDefinition } from "../types/game";
@@ -56,7 +57,12 @@ const ownershipText = (skill: SkillDefinition, rank = 0): string => {
 };
 
 // Texto para el jugador: qué hace de verdad la habilidad en el combate en tiempo real.
-const summarize = (skill: SkillDefinition, rank = 0): string => {
+const powerNote = (spec: { power: number; element: string }, stats?: { str: number; mag: number }): string => {
+  const stat = spec.element === "physical" ? "fuerza" : "magia";
+  return stats ? ` (escala con tu ${stat}: ≈${estimatedSkillDamage(spec.power, spec.element, stats)} con tu ${stat === "fuerza" ? "FUE" : "MAG"} actual)` : ` (escala con tu ${stat})`;
+};
+
+const summarize = (skill: SkillDefinition, rank = 0, stats?: { str: number; mag: number }): string => {
   const m = rankPassiveMult(rank);
   const effect = skill.combatEffect;
   if (skill.id === "great-sage") return `Análisis: muestra el nombre y la vida de cada enemigo${rank >= 1 ? ", su nivel" : ""}${rank >= 2 ? ", inmunidades y resistencias" : ""}${rank >= 3 ? " y avisa cuando va a atacar" : ""}.`;
@@ -81,8 +87,8 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;
     switch (spec.kind) {
-      case "area": return `Golpe en área ${spec.element} de poder ${Math.round(spec.power)} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
-      case "projectile": return `Proyectil de ${spec.element} de poder ${Math.round(spec.power)}${debuffText(spec.debuff)} (${cost}).`;
+      case "area": return `Golpe en área ${spec.element} de poder ${Math.round(spec.power)}${powerNote(spec, stats)} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
+      case "projectile": return `Proyectil de ${spec.element} de poder ${Math.round(spec.power)}${powerNote(spec, stats)}${debuffText(spec.debuff)} (${cost}).`;
       case "heal": return `${spec.healAllies ? "Cura a ti y a tus aliados cercanos" : "Te cura"} ${pct(spec.power)} de la vida máxima (${cost}).`;
       case "buff": return `Mejora tu ${statNames[spec.buffStat ?? ""] ?? spec.buffStat}${spec.buffMultiplier ? ` ${pct(spec.buffMultiplier - 1)}` : ""} durante ${Math.round((spec.durationMs ?? 0) / 100) / 10} s (${cost}).`;
       default: return `Efecto activo (${cost}).`;
@@ -95,8 +101,12 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
   return "Sin efecto en combate todavía.";
 };
 
-export const combatSummary = (skill: SkillDefinition, rank = 0): string => {
-  const text = summarize(skill, rank) + (rank > 0 ? ` [${RANK_NAMES[clampRank(rank)]}${rank >= 3 ? ": eco extra en ataques" : ""}]` : "");
+// Daño estimado de una habilidad activa con tus stats actuales (antes de la defensa del enemigo): poder × (1 + stat × escala).
+export const estimatedSkillDamage = (power: number, element: string, stats: { str: number; mag: number }): number =>
+  Math.round(power * (1 + (element === "physical" ? stats.str : stats.mag) * SKILL_STAT_SCALE));
+
+export const combatSummary = (skill: SkillDefinition, rank = 0, stats?: { str: number; mag: number }): string => {
+  const text = summarize(skill, rank, stats) + (rank > 0 ? ` [${RANK_NAMES[clampRank(rank)]}${rank >= 3 ? ": eco extra en ataques" : ""}]` : "");
   const perks = ownershipText(skill, rank);
   if (!perks) return text;
   return text.startsWith("Sin efecto en combate todavía.") ? perks.trim() : text + perks;

@@ -123,8 +123,27 @@ describe("balance with recommended gear (chapters 1-10)", () => {
     console.table(rows);
     // Zegion era trivial (ganaba a rec-8 con equipo): su hpScale subió un 15 % (2,1 -> 2,42) y dejó de serlo. Phobio (2,0 -> 2,3) y el comandante de
     // Falmuth (1,7 -> 1,96) recibieron el mismo 15 % y siguen ganando a rec-8 con equipo (pierden a rec-9): quedan anotados como pendientes de otra subida.
-    const stillTrivial = ["carrion-phobio"]; // el comandante dejó de ser trivial al subir la IA de combos de los jefes
+    const stillTrivial: string[] = []; // con la vida extra de jefes (BOSS_HP_MULT) y Phobio a 6,0 ya ninguno es trivial con equipo
     for (const row of rows) expect.soft(row["gana rec-8"], `${row.boss} trivial con equipo`).toBe(stillTrivial.includes(row.boss));
   }, 600_000);
 });
 
+
+// Con las habilidades en rango Definitiva el jefe debe caer en tiempo razonable (el poder de habilidad escala con el stat; antes no hacían nada).
+describe("definitive skills vs late bosses", () => {
+  beforeEach(() => usePlayerStore.getState().resetPlayer());
+
+  it.each(["jura-orc-lord", "labyrinth-zegion", "velzard-lair"])("%s dies in under 60 s at its recommended level with rank-3 skills", (stageId) => {
+    const stage = stages.find((candidate) => candidate.id === stageId)!;
+    const rec = recommended(stageId);
+    setupPlayer(rec, rec, stageId);
+    const ranks = Object.fromEntries(loadouts[10].active.map((id) => [id, 3]));
+    usePlayerStore.setState((s) => ({ player: { ...s.player, skillRanks: { ...s.player.skillRanks, ...ranks } } }));
+    let run = createStageRun(stage, geared(buildPlayerActor(usePlayerStore.getState().player), rec, rec));
+    let ms = 0;
+    for (; run.arena.status === "running" && ms < 180_000; ms += 1000 / 60) run = stepStage(run, competentBot(run.arena), 1000 / 60);
+    console.log(stageId, run.arena.status, Math.round(ms / 1000), "s");
+    expect(run.arena.status).toBe("won");
+    expect(ms).toBeLessThan(60_000);
+  }, 120_000);
+});

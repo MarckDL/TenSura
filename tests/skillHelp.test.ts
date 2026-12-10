@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combatSummary } from "../src/data/skillHelp";
+import { combatSummary, estimatedSkillDamage } from "../src/data/skillHelp";
 import { skillsById } from "../src/data/skills";
 
 describe("combatSummary", () => {
@@ -59,5 +59,16 @@ describe("combatSummary · fusion", () => {
 describe("combatSummary · resistance cap", () => {
   it("never shows more than the 90 % the game actually applies", () => {
     expect(combatSummary(skillsById["flame-immunity"], 3)).toMatch(/90 % menos daño fire/);
+  });
+});
+
+describe("poder escalado con el stat", () => {
+  it("el texto avisa de que el poder escala y con stats añade el daño estimado", () => {
+    expect(combatSummary(skillsById["black-ray"])).toMatch(/escala con tu (magia|fuerza)/);
+    expect(combatSummary(skillsById["black-ray"], 0, { str: 10, mag: 100 })).toMatch(/≈\d+ con tu MAG actual/);
+  });
+  it("estimatedSkillDamage = poder × (1 + stat × 0,04)", () => {
+    expect(estimatedSkillDamage(50, "fire", { str: 0, mag: 100 })).toBe(250);
+    expect(estimatedSkillDamage(50, "physical", { str: 25, mag: 100 })).toBe(100);
   });
 });
