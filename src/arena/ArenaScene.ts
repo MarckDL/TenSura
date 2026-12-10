@@ -5,6 +5,7 @@ import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { summonShapeByDefId } from "./summons";
+import { elementColor, vfxForEvents, type Vfx } from "./vfx";
 import { allyShape, playerShape } from "./actorShapes";
 import { drawShape, type ShapeKind } from "./shapes";
 import type { ArenaActor } from "./types";
@@ -22,6 +23,7 @@ export class ArenaScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Text;
   private labels: Phaser.GameObjects.Text[] = [];
   private flashUntil = new Map<string, number>();
+  private effects: (Vfx & { t0: number })[] = [];
 
   constructor(private readonly runner: ArenaRunner, private readonly stageName: string) {
     super("arena");
@@ -55,8 +57,14 @@ export class ArenaScene extends Phaser.Scene {
     }
     for (const actor of state.actors) this.drawActor(actor);
     for (const projectile of state.projectiles) {
-      g.fillStyle(projectile.element === "fire" ? 0xf97316 : 0xa78bfa, 1).fillCircle(projectile.x, projectile.y - 28, 9);
+      const color = elementColor(projectile.element);
+      const dir = projectile.vx >= 0 ? -1 : 1;
+      for (let i = 3; i >= 1; i--) g.fillStyle(color, 0.18 * (4 - i)).fillCircle(projectile.x + dir * i * 12, projectile.y - 28, 9 - i * 1.5);
+      g.fillStyle(0xffffff, 0.9).fillCircle(projectile.x, projectile.y - 28, 4).fillStyle(color, 0.8).fillCircle(projectile.x, projectile.y - 28, 9);
     }
+    for (const effect of vfxForEvents(state, this.runner.events)) this.effects.push({ ...effect, t0: this.time.now });
+    this.effects = this.effects.filter((effect) => this.time.now - effect.t0 < effect.durationMs);
+    for (const effect of this.effects) this.drawEffect(effect, g);
 
     for (const popup of hitPopups(state, this.runner.events)) {
       this.flashUntil.set(popup.targetId, this.time.now + 90);
@@ -90,6 +98,20 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  private drawEffect(effect: Vfx & { t0: number }, g: Phaser.GameObjects.Graphics): void {
+    const p = Math.min(1, (this.time.now - effect.t0) / effect.durationMs);
+    const alpha = 1 - p;
+    if (effect.kind === "ring") g.lineStyle(2 + 5 * alpha, effect.color, alpha).strokeCircle(effect.x, effect.y, effect.radius * (0.35 + 0.65 * p));
+    else if (effect.kind === "burst") {
+      g.fillStyle(effect.color, alpha * 0.8).fillCircle(effect.x, effect.y, effect.radius * (0.4 + p));
+      g.lineStyle(2, 0xffffff, alpha);
+      for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; g.lineBetween(effect.x + Math.cos(a) * effect.radius * p, effect.y + Math.sin(a) * effect.radius * p, effect.x + Math.cos(a) * effect.radius * (0.6 + p), effect.y + Math.sin(a) * effect.radius * (0.6 + p)); }
+    } else if (effect.kind === "column") {
+      g.fillStyle(effect.color, alpha * 0.35).fillRect(effect.x - effect.radius / 2, effect.y - 110 - 30 * p, effect.radius, 110);
+      for (let i = 0; i < 4; i++) g.fillStyle(effect.color, alpha).fillCircle(effect.x - 18 + i * 12, effect.y - 20 - p * 90 - (i % 2) * 14, 3);
+    } else g.lineStyle(3, effect.color, alpha).strokeEllipse(effect.x, effect.y, effect.radius * (1 + 0.5 * p), effect.radius * 1.6 * (1 + 0.3 * p));
+  }
+
   private drawActor(actor: ArenaActor): void {
     const g = this.graphics;
     const def = arenaEnemyDefs[actor.defId];
@@ -99,6 +121,7 @@ export class ArenaScene extends Phaser.Scene {
     const shape = def?.shape ?? summonShapeByDefId(actor.defId) ?? (actor.side === "player" ? playerShape(actor.defId) : allyShape(actor.defId)) ?? { kind: "biped" as ShapeKind, color: actor.side === "player" ? "#38bdf8" : "#4ade80", w: 38, h: 58 };
     const dodging = actor.state === "dodge";
     drawShape(g, shape.kind as ShapeKind, actor.x, actor.y, shape.w, shape.h, toColor(shape.color), actor.facing);
+    if (actor.buffs.length > 0) g.lineStyle(2, 0xfbbf24, 0.5 + 0.3 * Math.sin(this.time.now / 150)).strokeEllipse(actor.x, actor.y - shape.h / 2, shape.w + 18, shape.h + 14);
     if (dodging || (this.flashUntil.get(actor.id) ?? 0) > this.time.now) g.fillStyle(0xffffff, 0.45).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
     // Aviso de embestida: el enemigo parpadea en rojo mientras se prepara.
     if (def?.charge && (actor.cooldownsMs["charge-run"] ?? 0) > def.charge.runMs) g.fillStyle(0xef4444, 0.5).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);

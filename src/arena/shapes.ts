@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 
 export type ShapeKind = "blob" | "biped" | "beast" | "bat" | "hero" | "block" | "flame"
-  | "slime" | "rabbit" | "wolf" | "goblin" | "skeleton" | "spider" | "snake" | "moth" | "beetle" | "orc" | "lizard";
+  | "ifrit" | "slime" | "rabbit" | "wolf" | "goblin" | "skeleton" | "spider" | "snake" | "moth" | "beetle" | "orc" | "lizard";
 
 const shade = (color: number, factor: number): number => {
   const r = Math.min(255, Math.round(((color >> 16) & 255) * factor));
@@ -25,6 +25,13 @@ export const drawShape = (
   const f = facing;
   const dark = shade(color, 0.6);
   switch (kind) {
+    case "ifrit":
+      g.fillRoundedRect(x - w * 0.35, y - h * 0.62, w * 0.7, h * 0.62, 10);
+      g.fillStyle(shade(color, 1.2), 1).fillCircle(x, y - h * 0.76, h * 0.17);
+      g.fillStyle(0xfde047, 1).fillTriangle(x - h * 0.17, y - h * 0.84, x - h * 0.08, y - h * 0.84, x - h * 0.2, y - h * 1.02).fillTriangle(x + h * 0.17, y - h * 0.84, x + h * 0.08, y - h * 0.84, x + h * 0.2, y - h * 1.02).fillTriangle(x - 7, y - h * 0.9, x + 7, y - h * 0.9, x, y - h * 1.12);
+      g.fillStyle(0x7f1d1d, 1).fillCircle(x + f * 6, y - h * 0.78, 3.5);
+      g.fillStyle(0xfdba74, 0.8).fillTriangle(x - w * 0.5, y, x - w * 0.3, y, x - w * 0.42, y - h * 0.35).fillTriangle(x + w * 0.5, y, x + w * 0.3, y, x + w * 0.42, y - h * 0.35);
+      return;
     case "slime":
       g.fillEllipse(x, y - h * 0.45, w, h * 0.9);
       g.fillRoundedRect(x - w / 2, y - h * 0.2, w, h * 0.2, 6);
@@ -134,8 +141,14 @@ export const drawShape = (
       g.fillRoundedRect(x - w / 2, y - h, w, h, 8);
       g.fillTriangle(x + facing * (w / 2 - 14), y - h, x + facing * (w / 2 - 4), y - h - 14, x + facing * (w / 2), y - h);
       break;
-    case "biped":
     case "hero":
+      g.fillRoundedRect(x - w * 0.3, y - h * 0.62, w * 0.6, h * 0.62, 6);
+      g.fillCircle(x, y - h * 0.8, h * 0.17);
+      g.fillStyle(shade(color, 0.6), 1).fillRect(x - w * 0.22, y - h * 0.3, 6, h * 0.3).fillRect(x + w * 0.22 - 6, y - h * 0.3, 6, h * 0.3);
+      g.fillStyle(0xffffff, 1).fillCircle(x + facing * 5, y - h * 0.82, 3);
+      g.lineStyle(4, 0xe2e8f0, 1).lineBetween(x + facing * w * 0.4, y - h * 0.45, x + facing * w * 0.85, y - h * 0.85);
+      break;
+    case "biped":
       g.fillRoundedRect(x - w / 2, y - h, w, h, 6);
       g.fillStyle(0xffffff, 1);
       g.fillCircle(x + facing * (w / 4), y - h + 14, 4);
