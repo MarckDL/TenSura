@@ -19,7 +19,7 @@ const shot = (id: string, x: number): Projectile => ({ id, ownerId: "p", x, y: 4
 
 // Registra una especie de prueba con un solo comportamiento (sin tocar los datos reales).
 const withDef = (id: string, patch: Partial<ArenaEnemyDef>) => {
-  arenaEnemyDefs[id] = { ...arenaEnemyDefs["goblin-scout"], enemyId: id, ...patch };
+  arenaEnemyDefs[id] = { ...arenaEnemyDefs["goblin-scout"], combos: undefined, enemyId: id, ...patch }; // sin combos: estos tests miden el comportamiento base
   return id;
 };
 const spawn = (defId: string, id: string, x: number): ArenaActor => ({ ...createEnemyActor("goblin-scout", id, x), defId });

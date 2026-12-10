@@ -1,3 +1,4 @@
+import { ALLY_MAX_LEVEL } from "../src/data/allyGrowth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enemiesById } from "../src/data/enemies";
 import { useAllyStore } from "../src/store/useAllyStore";
@@ -317,6 +318,6 @@ describe("ally growth persistence", () => {
     raw.allies.allies[0].xp = -5;
     localStorage.setItem(key, JSON.stringify(raw));
     usePersistenceStore.getState().loadSave();
-    expect(useAllyStore.getState().allies[0]).toMatchObject({ level: 20, xp: 0 });
+    expect(useAllyStore.getState().allies[0]).toMatchObject({ level: ALLY_MAX_LEVEL, xp: 0 });
   });
 });

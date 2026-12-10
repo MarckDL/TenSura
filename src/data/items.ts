@@ -1,6 +1,6 @@
 import type Decimal from "break_eternity.js";
 import type { DecimalSource } from "break_eternity.js";
-import type { ItemDefinition, StatKey } from "../types/game";
+import type { ItemDefinition, ItemRank, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
 
 const statBonuses = (values: Partial<Record<StatKey, DecimalSource>>): Partial<Record<StatKey, Decimal>> =>
@@ -127,6 +127,33 @@ export const items: ItemDefinition[] = [
   gear("legend-velzard-heart", "Corazón de la Dragona de Hielo", "armor", "exceptional", 54, { def: 110, mag: 70, hp: 300 }, { sourceEnemyId: "velzard" }, "Un corazón de hielo eterno que protege a su portador.", [{ stat: "def", per: "level", factor: 1.4 }, { stat: "hp", per: "level", factor: 6 }]),
   gear("legend-milim-gauntlet", "Guantelete de Milim", "weapon", "exceptional", 57, { str: 150, spd: 40, hp: 200 }, { sourceEnemyId: "milim" }, "Poder bruto de un dragón de nivel desastre.", [{ stat: "str", per: "level", factor: 1.6 }]),
   gear("legend-guy-crown", "Corona del Rey Demonio Primordial", "accessory", "exceptional", 60, { str: 100, mag: 100, def: 70, hp: 300 }, { sourceEnemyId: "guy-crimson" }, "La corona de Guy Crimson: presencia aplastante.", [{ stat: "str", per: "level", factor: 1.0 }, { stat: "mag", per: "level", factor: 1.0 }]),
+  // ---- Equipo canon con rango oficial (sin fuente propia: son botín de campaña, ver campaignDropItemIds) ----
+  gear("dragon-buster", "Dragon Buster", "weapon", "exceptional", 45, { str: 90, spd: 25, mag: 20 }, {}, "La espada anti-dragón con la que se atrapó a Hinata y a Rimuru: Unique.", [{ stat: "str", per: "level", factor: 1.0 }]),
+  gear("moonlight-rapier", "Moonlight, Estoque de Hinata", "weapon", "exceptional", 50, { str: 110, spd: 55, mag: 40 }, {}, "El estoque de luna de Hinata, mejorado de Unique a Legend.", [{ stat: "str", per: "level", factor: 1.3 }, { stat: "spd", per: "level", factor: 0.6 }]),
+  gear("phantom-pain", "Phantom Pain", "weapon", "exceptional", 52, { str: 120, spd: 60, mag: 30 }, {}, "Estoque legendario que Kurobe mejoró para Hinata.", [{ stat: "str", per: "level", factor: 1.4 }]),
+  gear("gobta-kodachi", "Kodachi de Gobta", "weapon", "exceptional", 30, { str: 40, spd: 45 }, {}, "Forjada por Kurobe para Gobta: rango Unique.", [{ stat: "spd", per: "level", factor: 0.8 }]),
+  gear("curse-sword", "Espada Maldita", "weapon", "exceptional", 36, { str: 70, mag: 30 }, {}, "Una hoja Unique que se alimenta de quien la empuña.", [{ stat: "str", per: "level", factor: 0.9 }]),
+  gear("tear-scythe", "Guadaña de Tear", "weapon", "exceptional", 48, { str: 100, mag: 70, spd: 30 }, {}, "La guadaña de Tear, rango Legend.", [{ stat: "mag", per: "mag", factor: 0.3 }, { stat: "str", per: "level", factor: 1.1 }]),
+  gear("excalibur", "Excalibur", "weapon", "exceptional", 58, { str: 180, mag: 120, spd: 50, def: 40 }, {}, "Arma Sagrada de rango God: la hoja que ninguna otra espada iguala.", [{ stat: "str", per: "level", factor: 1.8 }, { stat: "mag", per: "mag", factor: 0.35 }]),
+  gear("guren-katana", "Guren, Katana Evolucionada", "weapon", "exceptional", 56, { str: 160, mag: 110, spd: 45 }, {}, "La katana de Benimaru tras su evolución: rango God.", [{ stat: "str", per: "level", factor: 1.7 }, { stat: "mag", per: "mag", factor: 0.3 }]),
+  gear("kurobe-black-lightning", "Katana Rayo Negro de Kurobe", "weapon", "exceptional", 32, { str: 48, spd: 30, mag: 12 }, {}, "Obra de Kurobe, rango Unique [aproximado].", [{ stat: "str", per: "level", factor: 0.8 }]),
+  gear("kaijin-magisteel-katana", "Katana de Magisteel de Kaijin", "weapon", "rare", 22, { str: 30, spd: 12 }, {}, "Katana de magisteel forjada por Kaijin: rango Rare [aproximado]."),
+  gear("shuna-spider-kimono", "Kimono de Hilo de Araña (Shuna)", "armor", "rare", 20, { def: 20, mp: 40, mag: 12 }, {}, "Tejido por Rimuru con hilo de Araña Negra: rango Rare [aproximado]."),
+  gear("souei-spider-cloak", "Capa de Hilo de Araña (Souei)", "armor", "rare", 20, { spd: 24, def: 14, hp: 30 }, {}, "Capa de sombras de hilo de Araña Negra: rango Rare [aproximado]."),
+  gear("imperial-magic-armor", "Armadura Mágica Imperial", "armor", "rare", 44, { def: 60, hp: 140, mp: 40 }, {}, "Cuerpo acorazado del ejército imperial: rango Rare [aproximado]."),
 ];
+
+// Botín de campaña: no tienen tienda, receta ni enemigo fijo aún; los suelta quien los lleve en la campaña (stages/enemigos).
+export const campaignDropItemIds = ["dragon-buster", "moonlight-rapier", "phantom-pain", "gobta-kodachi", "curse-sword", "tear-scythe", "excalibur", "guren-katana", "kurobe-black-lightning", "kaijin-magisteel-katana", "shuna-spider-kimono", "souei-spider-cloak", "imperial-magic-armor"];
+
+// Rango oficial (Normal < Special < Rare < Unique < Legend < God). Sin entrada: equivalencia por rareza (common=normal, uncommon=special, rare=rare, exceptional=unique).
+export const rankOverrides: Record<string, ItemRank> = {
+  "legend-demon-lord-sword": "legend", "legend-gazel-armor": "legend", "legend-sage-grimoire": "legend",
+  "legend-clayman-strings": "legend", "legend-hinata-saber": "legend", "legend-carrillon-mane": "legend", "legend-leon-blade": "legend",
+  "legend-luminus-scepter": "legend", "legend-velzard-heart": "legend", "legend-milim-gauntlet": "legend", "legend-guy-crown": "legend",
+  "moonlight-rapier": "legend", "phantom-pain": "legend", "tear-scythe": "legend", "excalibur": "god", "guren-katana": "god",
+};
+const rankByRarity = { common: "normal", uncommon: "special", rare: "rare", exceptional: "unique" } as const;
+for (const definition of items) definition.rank = rankOverrides[definition.id] ?? rankByRarity[definition.rarity];
 
 export const itemsById = Object.fromEntries(items.map((definition) => [definition.id, definition])) as Record<string, ItemDefinition>;

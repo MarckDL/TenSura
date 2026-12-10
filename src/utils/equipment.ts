@@ -3,13 +3,15 @@ import { itemSets } from "../data/itemSets";
 import { itemsById } from "../data/items";
 import type { EquipmentSlot, ItemDefinition, StatKey } from "../types/game";
 import { decimal } from "./decimal";
+import { rankMultiplier, rankOf } from "./itemRank";
 import { createStats } from "./stats";
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
 
 export const MAX_ITEM_LEVEL = 10;
-/** Cada nivel de mejora suma un 8 % a todos los bonos del objeto (fijos y de `scaling`). */
-export const itemMultiplier = (level: number): number => 1 + 0.08 * Math.min(MAX_ITEM_LEVEL, Math.max(0, Math.floor(level)));
+/** Cada nivel de mejora suma un 8 % a todos los bonos del objeto (fijos y de `scaling`); el rango del objeto los multiplica además (itemRank.ts). */
+export const itemMultiplier = (level: number, item?: Pick<ItemDefinition, "rarity" | "rank">): number =>
+  (1 + 0.08 * Math.min(MAX_ITEM_LEVEL, Math.max(0, Math.floor(level)))) * (item ? rankMultiplier[rankOf(item)] : 1);
 
 export const emptyEquipment = (): Record<EquipmentSlot, string | null> => ({
   weapon: null,
@@ -37,7 +39,7 @@ export const summarizeEquipment = (equippedItemIds: Record<EquipmentSlot, string
     const item = itemId ? itemsById[itemId] : undefined;
     if (!item) continue;
     worn.add(item.id);
-    const mult = itemMultiplier(level(context?.itemLevels, item.id));
+    const mult = itemMultiplier(level(context?.itemLevels, item.id), item);
 
     epBonus = epBonus.plus(decimal(item.epBonus).mul(mult).floor());
     for (const stat of statKeys) {

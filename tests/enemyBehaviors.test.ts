@@ -138,11 +138,11 @@ describe("data-driven boss phases", () => {
 describe("new story bosses", () => {
   const bosses = [
     { id: "giant-black-spider", stage: "jura-spider-boss", chapter: 1, level: 4 },
-    { id: "gabil", stage: "jura-lizard-chief", chapter: 5, level: 9 },
+    { id: "gabil", stage: "jura-lizard-chief", chapter: 6, level: 9 },
     { id: "orc-general", stage: "jura-orc-general", chapter: 6, level: 13 },
   ];
 
-  it("exist as boss enemies with a skill, an item and materials, each in the last stage of its chapter", () => {
+  it("exist as boss enemies with a skill, an item and materials, each as a lone boss stage of its chapter", () => {
     for (const { id, stage, chapter, level } of bosses) {
       const enemy = enemiesById[id];
       expect(enemy.kind).toBe("boss");
@@ -152,7 +152,7 @@ describe("new story bosses", () => {
       const index = stages.findIndex((entry) => entry.id === stage);
       expect(stages[index].chapter).toBe(chapter);
       expect(stages[index].waves).toEqual([{ enemyId: id, count: 1 }]);
-      expect(stages[index + 1]?.chapter ?? chapter + 1).toBeGreaterThan(chapter);
+      expect(stages[index + 1]?.chapter ?? chapter + 1).toBeGreaterThanOrEqual(chapter); // Gabil y el general ya no cierran capítulo: el Desastre Orco II termina con el Orc Lord
     }
   });
 });

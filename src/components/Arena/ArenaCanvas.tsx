@@ -4,6 +4,7 @@ import { ArenaScene, VIEW_H, VIEW_W } from "../../arena/ArenaScene";
 import { buildCompanions } from "../../arena/companions";
 import { buildPlayerActor } from "../../arena/fromPlayer";
 import { canDevour, clearDevourLog, devourAll, devourCorpse, resolveStage } from "../../arena/outcome";
+import { setRecruitCandidates } from "../../arena/recruits";
 import { ArenaRunner } from "../../arena/runner";
 import { createStageRun } from "../../arena/stage";
 import type { CombatRewards } from "../../types/game";
@@ -17,12 +18,15 @@ import { usePlayerStore } from "../../store/usePlayerStore";
 type ArenaCanvasProps = {
   stageId: string;
   onFinish: (result: "won" | "lost", rewards: CombatRewards | null) => void;
+  onExit?: () => void; // «Salir del combate» del menú de pausa
 };
 
-export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
+export function ArenaCanvas({ stageId, onFinish, onExit }: ArenaCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
   const finishRef = useRef(onFinish);
   finishRef.current = onFinish;
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
 
   useEffect(() => {
     const stage = stages.find((candidate) => candidate.id === stageId);
@@ -30,10 +34,13 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
     if (!stage || !container.current) return undefined;
 
     const player = buildPlayerActor(usePlayerStore.getState().player);
+    const allies = useAllyStore.getState().allies;
+    const allyNames = Object.fromEntries(allies.map((member) => [member.id, member.name]));
     const runner = new ArenaRunner(
-      createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
+      createStageRun(stage, player, buildCompanions(allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
       (result, state) => {
         const { rewards } = resolveStage(state, stage);
+        setRecruitCandidates(rewards ? state : null);
         const herbs = rewards ? herbDropsForStage(stage.id) : [];
         if (rewards && herbs.length > 0) {
           usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 0, materials: herbs, skillIds: [] });
@@ -52,7 +59,7 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
       height: VIEW_H,
       backgroundColor: "#0f172a",
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-      scene: new ArenaScene(runner, stage.name, usePlayerStore.getState().player.basicAttackMode),
+      scene: new ArenaScene(runner, stage.name, usePlayerStore.getState().player.basicAttackMode, { allyNames, onExit: () => exitRef.current?.() }),
     });
     return () => game.destroy(true);
   }, [stageId]);

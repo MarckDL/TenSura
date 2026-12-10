@@ -164,12 +164,15 @@ export type BasicAttackMode = "auto" | "melee" | "magic";
 export type EquipmentSlot = "weapon" | "armor" | "accessory";
 
 export type ItemRarity = "common" | "uncommon" | "rare" | "exceptional";
+/** Escala oficial de equipo de la obra: Normal < Special < Rare < Unique < Legend < God. */
+export type ItemRank = "normal" | "special" | "rare" | "unique" | "legend" | "god";
 
 export type ItemDefinition = {
   id: string;
   name: string;
   slot: EquipmentSlot;
   rarity: ItemRarity;
+  rank?: ItemRank; // items.ts lo rellena siempre (por defecto según rarity)
   description: string;
   requiredLevel: number;
   statBonuses: Partial<Record<StatKey, Decimal>>;

@@ -43,7 +43,7 @@ describe("mission data", () => {
   });
 
   it("every ally species has exactly one recruiting mission that grants it", () => {
-    for (const def of allyDefs) {
+    for (const def of allyDefs.filter((entry) => entry.recruitMissionId)) {
       const granting = missions.filter((entry) => entry.reward.recruit === def.id);
       expect(granting.map((entry) => entry.id)).toEqual([def.recruitMissionId]);
     }

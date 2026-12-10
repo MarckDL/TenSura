@@ -214,7 +214,7 @@ export const dealDamage = (
   const reflect = (target.perks.reflect ?? 0) + target.buffs.reduce((sum, buff) => sum + (buff.reflect ?? 0), 0);
   if (reflect && attacker !== target && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.floor(amount * reflect));
   if (debuff && target.hp > 0) target.buffs.push({ stat: debuff.stat, multiplier: debuff.multiplier, remainingMs: debuff.durationMs });
-  ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, ...(combo === undefined ? {} : { combo }) });
+  ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, element, ...(combo === undefined ? {} : { combo }) });
 
   if (target.hp <= 0) {
     target.state = "dead";

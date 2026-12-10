@@ -10,6 +10,7 @@ import { usePlayerStore } from "../../store/usePlayerStore";
 import type { CombatRewards, DevourEntry } from "../../types/game";
 import { ArenaCanvas } from "../Arena/ArenaCanvas";
 import { BestiaryDialog } from "./Bestiary";
+import { RecruitSection } from "./RecruitSection";
 
 const stageDrops = (stage: StageDef): string => [...new Set(stage.waves.flatMap((wave) => enemiesById[wave.enemyId].rewards.materials))].join(", ");
 const stageLevel = (stage: StageDef): number => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
@@ -93,6 +94,7 @@ export function ResultDialog({ result, onClose }: { result: Result; onClose: () 
           <p className="mt-3 text-sm text-slate-300">No ganaste recompensas. Puedes volver a intentarlo.</p>
         )}
         {result.won && <DevouredSection devoured={rewards?.devoured ?? []} />}
+        {result.won && <RecruitSection />}
         <button type="button" autoFocus onClick={onClose} className="mt-5 w-full rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950">Continuar</button>
       </div>
     </div>
@@ -144,7 +146,7 @@ export function CombatScreen() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-6">
         <button type="button" onClick={() => { setStageId(null); setMessage("Huiste del combate: no ganaste recompensas."); }} className="mb-3 rounded-lg bg-slate-800 px-3 py-1 text-sm text-slate-200 hover:bg-slate-700">Volver a Tempest</button>
-        <ArenaCanvas stageId={stageId} onFinish={finish} />
+        <ArenaCanvas stageId={stageId} onFinish={finish} onExit={() => { setStageId(null); setMessage("Huiste del combate: no ganaste recompensas."); }} />
       </div>
     );
   }

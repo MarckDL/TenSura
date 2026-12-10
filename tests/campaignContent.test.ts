@@ -8,99 +8,62 @@ import { xpToReach } from "./helpers/xp";
 
 const recOf = (stage: (typeof stages)[number]) => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
 const stageXp = (stage: (typeof stages)[number]) => stage.waves.reduce((sum, wave) => sum + wave.count * enemiesById[wave.enemyId].rewards.experience, 0);
-const newChapters = [8, 9, 10];
-const endgameChapters = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const ids = stages.map((stage) => stage.id);
+const idx = (id: string) => ids.indexOf(id);
+const chapterNumbers = [...new Set(stages.map((stage) => stage.chapter))];
+const survivalOrEscape = (type: string) => stages.filter((stage) => stage.objective?.type === type).map((stage) => stage.id);
 
-describe("chapters 8-10 after the Orc Lord", () => {
-  const added = stages.filter((stage) => newChapters.includes(stage.chapter));
-
-  it("are three chapters of 3 stages each, a linear chain from the Orc Lord, ending in a lone boss", () => {
-    expect([...new Set(added.map((stage) => stage.chapter))]).toEqual(newChapters);
-    for (const chapter of newChapters) {
-      const inChapter = added.filter((stage) => stage.chapter === chapter);
-      expect(inChapter).toHaveLength(3);
+describe("chronological campaign (docs/18-Cronologia-oficial.md)", () => {
+  it("has 17 chapters of 4-9 stages each and at least 100 stages", () => {
+    expect(chapterNumbers).toEqual(Array.from({ length: 17 }, (_, index) => index + 1));
+    expect(stages.length).toBeGreaterThanOrEqual(100);
+    for (const chapter of chapterNumbers) {
+      const inChapter = stages.filter((stage) => stage.chapter === chapter);
+      expect(inChapter.length, `chapter ${chapter}`).toBeGreaterThanOrEqual(4);
+      expect(inChapter.length, `chapter ${chapter}`).toBeLessThanOrEqual(9);
       expect(new Set(inChapter.map((stage) => stage.chapterName)).size).toBe(1);
-      const boss = inChapter[inChapter.length - 1];
-      expect(boss.waves).toHaveLength(1);
-      expect(enemiesById[boss.waves[0].enemyId].kind).toBe("boss");
-    }
-    expect(added[0].requiresStageId).toBe("jura-orc-lord");
-    expect(stages.indexOf(added[0])).toBe(stages.findIndex((stage) => stage.id === "jura-orc-lord") + 1);
-  });
-
-  it("have recommended levels 19-30, rising stage after stage, and the boss is the top of its chapter", () => {
-    const recs = added.map(recOf);
-    expect(Math.min(...recs)).toBeGreaterThanOrEqual(19);
-    expect(Math.max(...recs)).toBe(30);
-    recs.slice(1).forEach((rec, index) => expect(rec, added[index + 1].id).toBeGreaterThanOrEqual(recs[index]));
-    for (const chapter of newChapters) {
-      const inChapter = added.filter((stage) => stage.chapter === chapter);
-      expect(recOf(inChapter[2])).toBeGreaterThan(recOf(inChapter[1]) - 1);
     }
   });
 
-  it("their new enemies have an arena definition with the shapes the renderer knows, and their drops have a sell value", () => {
-    const ids = [...new Set(added.flatMap((stage) => stage.waves.map((wave) => wave.enemyId)))];
-    for (const id of ids) {
-      expect(arenaEnemyDefs[id], id).toBeDefined();
-      for (const material of enemiesById[id].rewards.materials) expect(materialSellValues[material], `${id}: ${material}`).toBeGreaterThan(0);
-    }
-    expect(ids.length).toBeGreaterThanOrEqual(10);
+  it("follows the official novel order: Ifrit before the ogres, Walpurgis before Hinata, the festival tournament before the Labyrinth, the Empire after both", () => {
+    const order = ["jura-cave", "jura-wolf-lair", "jura-ifrit-cavern", "jura-ogre-village", "jura-orc-lord", "carrion-phobio", "blumund-children", "falmuth-commander",
+      "walpurgis-clayman", "crusade-hinata", "tournament-masayuki", "labyrinth-opening", "labyrinth-zegion", "leon-throne", "ludora-marshal", "guy-crimson", "velzard-lair", "milim-destroyer", "ivarage-awakening"];
+    order.forEach((id, index) => index > 0 && expect(idx(id), id).toBeGreaterThan(idx(order[index - 1])));
+    expect(stages.find((stage) => stage.id === "labyrinth-opening")!.requiresStageId).toBe("tournament-masayuki");
   });
 
-  it("use ranged enemies and several IA behaviours so the fights are not just chasing", () => {
-    const defs = added.flatMap((stage) => stage.waves.map((wave) => arenaEnemyDefs[wave.enemyId]));
-    expect(defs.some((def) => def.kite && def.skills?.length)).toBe(true);
-    for (const key of ["evade", "retreat", "windup", "combo", "pattern", "charge"] as const) expect(defs.some((def) => def[key]), key).toBe(true);
-  });
-});
-
-describe("chapters 11-20 (late game, levels 31-60)", () => {
-  const late = stages.filter((stage) => endgameChapters.includes(stage.chapter));
-
-  it("are ten chapters of 3 stages, a linear chain after the Labyrinth, each ending in a lone boss", () => {
-    expect([...new Set(late.map((stage) => stage.chapter))]).toEqual(endgameChapters);
-    expect(late[0].requiresStageId).toBe("labyrinth-zegion");
-    for (const chapter of endgameChapters) {
-      const inChapter = late.filter((stage) => stage.chapter === chapter);
-      expect(inChapter, `chapter ${chapter}`).toHaveLength(3);
-      expect(new Set(inChapter.map((stage) => stage.chapterName)).size).toBe(1);
-      const last = inChapter[2];
-      expect(last.waves).toHaveLength(1);
-      expect(enemiesById[last.waves[0].enemyId].kind).toBe("boss");
-    }
+  it("every chapter's recommended level never drops more than 2 below the previous chapter's peak, and the campaign tops out at 60", () => {
+    const peaks = chapterNumbers.map((chapter) => Math.max(...stages.filter((stage) => stage.chapter === chapter).map(recOf)));
+    peaks.slice(1).forEach((peak, index) => expect(peak, `chapter ${index + 2}`).toBeGreaterThanOrEqual(peaks[index] - 2));
+    expect(Math.max(...peaks)).toBe(60);
+    expect(Math.min(...stages.slice(-20).map(recOf))).toBeGreaterThanOrEqual(46);
   });
 
-  it("have rising recommended levels 31-60 and the boss is the peak of its chapter", () => {
-    const recs = late.map(recOf);
-    expect(Math.min(...recs)).toBeGreaterThanOrEqual(31);
-    expect(Math.max(...recs)).toBe(60);
-    recs.slice(1).forEach((rec, index) => expect(rec, late[index + 1].id).toBeGreaterThanOrEqual(recs[index]));
-  });
-
-  it("every enemy has an arena definition, sellable materials and an existing item drop", async () => {
+  it("every enemy in a stage has an arena definition, sellable materials and exactly one existing item drop", async () => {
     const { itemsById } = await import("../src/data/items");
-    for (const id of new Set(late.flatMap((stage) => stage.waves.map((wave) => wave.enemyId)))) {
+    for (const id of new Set(stages.flatMap((stage) => stage.waves.map((wave) => wave.enemyId)))) {
       expect(arenaEnemyDefs[id], id).toBeDefined();
       for (const material of enemiesById[id].rewards.materials) expect(materialSellValues[material], `${id}: ${material}`).toBeGreaterThan(0);
       for (const item of enemiesById[id].rewards.itemIds ?? []) expect(itemsById[item], `${id}: ${item}`).toBeDefined();
     }
   });
 
-  it("the near-impossible bosses use survive/escape objectives with a reachable goal; the rest must be defeated", () => {
-    const objectives = Object.fromEntries(late.filter((stage) => stage.objective).map((stage) => [stage.id, stage.objective]));
-    expect(objectives).toEqual({
-      "crusade-hinata": { type: "survive", seconds: 90 },
-      "luminus-queen": { type: "survive", seconds: 100 },
-      "milim-destroyer": { type: "escape", exitX: 4150 },
-      "guy-crimson": { type: "escape", exitX: 4350 },
-    });
-    for (const stage of late) if (stage.objective?.type === "escape") expect(stage.objective.exitX).toBeLessThan(stage.width);
+  it("survive/escape objectives mark exactly the near-impossible or non-kill events, with a reachable goal", () => {
+    expect(survivalOrEscape("survive")).toEqual(["jura-veldora-seal", "jura-goblin-rescue", "shizu-flames", "jura-treyni-grove", "gazel-trial", "charybdis-maw", "falmuth-barrier", "falmuth-razed",
+      "walpurgis-milim", "crusade-hinata", "luminus-queen", "festival-sabotage", "labyrinth-opening", "labyrinth-veldora", "ruminas-concert", "ivarage-awakening"]);
+    expect(survivalOrEscape("escape")).toEqual(["jura-dwargon-road", "falmuth-ambush", "velgrynd-clash", "guy-crimson", "milim-destroyer"]);
+    for (const stage of stages) if (stage.objective?.type === "escape") expect(stage.objective.exitX).toBeLessThan(stage.width);
   });
 
-  it("the bosses carry their own skill and the lethal ones are the survive/escape fights", () => {
-    for (const id of ["clayman", "hinata", "carrillon", "ludora-marshal", "leon", "roy-valentine", "luminus", "velzard", "milim", "guy-crimson"]) expect(arenaEnemyDefs[id].skills?.length, id).toBeGreaterThan(0);
+  it("the canon bosses carry their own skill, and Hinata still uses Disintegrate", () => {
+    for (const id of ["clayman", "hinata", "ludora-marshal", "leon", "luminus", "velzard", "milim", "guy-crimson", "hinata-ambush", "veldora-guardian", "velgrynd", "ivarage", "milim-walpurgis"]) expect(arenaEnemyDefs[id].skills?.length, id).toBeGreaterThan(0);
     expect(arenaEnemyDefs.hinata.skills![0].id).toBe("enemy-disintegrate");
+  });
+
+  it("uses ranged enemies and several IA behaviours so the fights are not just chasing", () => {
+    const defs = stages.flatMap((stage) => stage.waves.map((wave) => arenaEnemyDefs[wave.enemyId]));
+    expect(defs.some((def) => def.kite && def.skills?.length)).toBe(true);
+    for (const key of ["evade", "retreat", "windup", "combo", "pattern", "charge"] as const) expect(defs.some((def) => def[key]), key).toBe(true);
   });
 });
 
@@ -157,6 +120,6 @@ describe("experience pacing (100·n² per level)", () => {
     const total = stages.reduce((sum, stage) => sum + stageXp(stage), 0);
     let level = 1;
     while (xpToReach(level + 1) <= total) level++;
-    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 3); // un solo recorrido deja unos 4 niveles por debajo de la última etapa: el resto se gana repitiendo
+    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 3); // un solo recorrido deja unos 4 niveles por debajo de la última etapa: el resto se gana repitiendo (la XP de los capítulos 11+ es 6·L² normal / 21·L² jefe para compensar las ~100 etapas)
   });
 });

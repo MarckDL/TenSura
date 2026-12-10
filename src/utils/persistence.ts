@@ -15,6 +15,8 @@ import type { FusedSkillRecord, QuizAnswer, QuizResult, QuizStatus, PlayerState,
 import { allRacesById } from "../data/allRaces";
 import { allyDefsById, type AllyDef } from "../data/allies";
 import { ALLY_MAX_LEVEL } from "../data/allyGrowth";
+import { MAX_ALLIES } from "../data/allyRecruit";
+import { MAX_ALLY_NAME } from "../data/allies";
 import { buildingsById } from "../data/buildings";
 import { stages } from "../data/stages";
 import { enemiesById } from "../data/enemies";
@@ -76,6 +78,7 @@ export type PersistedAlly = {
   name: string;
   level: number;
   xp?: number;
+  origin?: string; // enemigo del que se reclutó (opcional; guardados antiguos no lo tienen)
   role: "idle" | "companion" | "worker";
   buildingId: string | null;
 };
@@ -153,9 +156,24 @@ export const migrateEvolutionHistory = (value: unknown, raceId: string): string[
   return validStringArray(ids, evolutionsById);
 };
 
+// Orden de la campaña antes de la reordenación cronológica (17 capítulos): sirve para migrar guardados antiguos.
+const LEGACY_STAGE_ORDER = ["jura-cave", "jura-bat-nest", "jura-spider-den", "jura-spider-boss", "jura-forest", "jura-moth-glade", "jura-goblin-village", "jura-wolf-pack", "jura-wolf-lair", "jura-ogre-village", "jura-scorched-ruins", "jura-ifrit-cavern", "jura-swamp", "jura-lizard-fortress", "jura-lizard-chief", "jura-orc-land", "jura-orc-vanguard", "jura-orc-general", "jura-orc-lord", "carrion-plains", "carrion-warband", "carrion-phobio", "falmuth-border", "falmuth-fort", "falmuth-commander", "labyrinth-halls", "labyrinth-depths", "labyrinth-zegion", "walpurgis-gates", "walpurgis-hall", "walpurgis-clayman", "crusade-vanguard", "crusade-inquisition", "crusade-hinata", "carrillon-plains", "carrillon-citadel", "carrillon-throne", "ludora-outpost", "ludora-arsenal", "ludora-marshal", "leon-gate", "leon-court", "leon-throne", "ruminas-nave", "ruminas-crypt", "ruminas-roy", "luminus-garden", "luminus-hall", "luminus-queen", "velzard-glacier", "velzard-caverns", "velzard-lair", "milim-wastes", "milim-front", "milim-destroyer", "guy-gates", "guy-court", "guy-crimson"];
+
 // Cada etapa exige la anterior (requiresStageId): superar una implica haber superado toda su cadena previa.
+// Guardado antiguo (solo etapas del orden viejo): se respeta lo que se superó ENTONCES (prefijo del orden viejo) y se marcan también las etapas
+// nuevas intercaladas entre dos etapas viejas superadas; no se regalan las que el orden cronológico adelantó (Walpurgis, Hinata...).
 export const impliedClearedStages = (cleared: string[]): string[] => {
   const byId = new Map(stages.map((stage) => [stage.id, stage]));
+  const legacy = new Set(LEGACY_STAGE_ORDER);
+  if (cleared.length && cleared.every((id) => legacy.has(id))) {
+    const top = Math.max(...cleared.map((id) => LEGACY_STAGE_ORDER.indexOf(id)));
+    const done = new Set(LEGACY_STAGE_ORDER.slice(0, top + 1));
+    return stages.filter((stage, index) => {
+      if (legacy.has(stage.id)) return done.has(stage.id);
+      const next = stages.slice(index + 1).find((candidate) => legacy.has(candidate.id));
+      return next !== undefined && done.has(next.id);
+    }).map((stage) => stage.id);
+  }
   const result = new Set<string>();
   for (const id of cleared) {
     for (let stage = byId.get(id); stage && !result.has(stage.id); stage = stage.requiresStageId ? byId.get(stage.requiresStageId) : undefined) result.add(stage.id);
@@ -345,17 +363,19 @@ const allyRoles = ["idle", "companion", "worker"] as const;
 const validateAllies = (raw: unknown): PersistedAllyState | null => {
   if (!isObject(raw) || !Array.isArray(raw.allies)) return null;
   const allies: PersistedAlly[] = [];
-  for (const entry of (raw.allies as unknown[]).slice(0, 500)) {
+  const seen = new Set<string>();
+  for (const entry of (raw.allies as unknown[]).slice(0, MAX_ALLIES)) {
     if (!isObject(entry)) continue;
     const { id, defId, name, level, role, buildingId } = entry;
-    if (typeof id !== "string" || !has(allyDefsById, defId) || typeof name !== "string" || !name.trim() || !safeInt(level, 1)) continue;
+    if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || seen.has(id) || !has(allyDefsById, defId) || typeof name !== "string" || !name.trim() || !safeInt(level, 1)) continue;
+    seen.add(id);
     const validBuilding = typeof buildingId === "string" && has(buildingsById, buildingId);
     const safeRole = allyRoles.includes(role as (typeof allyRoles)[number]) ? (role as PersistedAlly["role"]) : "idle";
     const safeLevel = Math.min(ALLY_MAX_LEVEL, level);
     const xp = typeof entry.xp === "number" && Number.isFinite(entry.xp) && entry.xp >= 0 && safeLevel < ALLY_MAX_LEVEL ? Math.floor(entry.xp) : 0;
     // Trabajador sin edificio válido vuelve a reposo.
     const worker = safeRole === "worker" && validBuilding;
-    allies.push({ id, defId: defId as AllyDef["id"], name: name.slice(0, 60), level: safeLevel, xp, role: safeRole === "worker" && !worker ? "idle" : safeRole, buildingId: worker ? (buildingId as string) : null });
+    allies.push({ id, defId: defId as AllyDef["id"], name: name.trim().slice(0, MAX_ALLY_NAME), level: safeLevel, xp, ...(typeof entry.origin === "string" && has(enemiesById, entry.origin) ? { origin: entry.origin } : {}), role: safeRole === "worker" && !worker ? "idle" : safeRole, buildingId: worker ? (buildingId as string) : null });
   }
   return { allies };
 };

@@ -1,0 +1,111 @@
+import type { AllyDef, AllySkill } from "./allies";
+import type { StatKey } from "../types/game";
+import type { ArenaSkillSpec } from "../arena/types";
+
+// Plantillas de habilidad de aliado: sin coste de MP (la IA de compañero las usa por enfriamiento).
+type Element = ArenaSkillSpec["element"];
+const hit = (level: number, label: string, id: string, power: number, element: Element, cooldownMs: number, rangePx = 95): AllySkill => ({ level, label, spec: { id, kind: "area", cooldownMs, mpCost: 0, power, element, rangePx } });
+const bolt = (level: number, label: string, id: string, power: number, element: Element, cooldownMs: number, debuff?: ArenaSkillSpec["debuff"]): AllySkill => ({ level, label, spec: { id, kind: "projectile", cooldownMs, mpCost: 0, power, element, rangePx: 0, ...(debuff ? { debuff } : {}) } });
+const heal = (level: number, label: string, id: string, fraction: number, cooldownMs: number): AllySkill => ({ level, label, spec: { id, kind: "heal", cooldownMs, mpCost: 0, power: fraction, element: "physical", rangePx: 0, healAllies: true } });
+const buff = (level: number, label: string, id: string, stat: StatKey, multiplier: number, cooldownMs: number, durationMs = 6000): AllySkill => ({ level, label, spec: { id, kind: "buff", cooldownMs, mpCost: 0, power: 0, element: "physical", rangePx: 0, buffStat: stat, buffMultiplier: multiplier, buffAllies: true, durationMs } });
+
+type Draft = Omit<AllyDef, "namingCost" | "statMultiplier" | "workerMaterial" | "workerPeriodMin" | "trait"> & Partial<Pick<AllyDef, "namingCost" | "statMultiplier" | "workerMaterial" | "workerPeriodMin" | "trait">>;
+const def = (draft: Draft): AllyDef => ({ namingCost: 150, statMultiplier: 1.2, workerMaterial: "Oreja Goblin", workerPeriodMin: 45, trait: "", ...draft });
+// Personaje canon: stats propios, nombre fijo, único.
+const canon = (draft: Draft & { canonName: string }): AllyDef => def({ statMultiplier: 1, namingCost: 400, ...draft });
+
+export const rosterDefs: AllyDef[] = [
+  // --- Especies reclutables (misión del tablón o enemigo vencido) ---
+  def({ id: "goblin-clan", name: "Clan Goblin", sourceEnemyId: "goblin-scout", namingCost: 100, recruitMissionId: "recruit-goblin", recruitFrom: ["goblin-scout"], evolvesTo: { defId: "hobgoblin-clan", level: 25, cost: 300 },
+    trait: "Ágiles y trabajadores: recolectan Oreja Goblin.", workerMaterial: "Oreja Goblin", workerPeriodMin: 20, shape: { kind: "goblin", color: "#86efac", w: 38, h: 58 },
+    skills: [heal(1, "Remendar", "ally-mend", 0.15, 10000), hit(8, "Puñalada", "ally-goblin-stab", 14, "physical", 5000), buff(16, "Grito de clan", "ally-goblin-cry", "str", 1.2, 14000)] }),
+  def({ id: "hobgoblin-clan", name: "Clan Hobgoblin", sourceEnemyId: "hobgoblin", namingCost: 200, recruitFrom: ["hobgoblin"], evolvesTo: { defId: "goblin-champion", level: 45, cost: 800 },
+    trait: "Guerreros del clan: recolectan Colmillo de Hobgoblin.", workerMaterial: "Colmillo de Hobgoblin", workerPeriodMin: 50, shape: { kind: "goblin", color: "#4d7c0f", w: 42, h: 62 },
+    skills: [buff(1, "Grito de guerra", "ally-hob-warcry", "str", 1.25, 12000), hit(12, "Tajo pesado", "ally-hob-cleave", 22, "physical", 5500), heal(20, "Vendaje", "ally-hob-bandage", 0.2, 11000)] }),
+  def({ id: "goblin-champion", name: "Campeón Hobgoblin", sourceEnemyId: "hobgoblin", statMultiplier: 2.2, evolvedOnly: true, namingCost: 0,
+    trait: "Hobgoblin evolucionado, líder de guerra.", workerMaterial: "Colmillo de Hobgoblin", workerPeriodMin: 40, shape: { kind: "goblin", color: "#365314", w: 48, h: 70 },
+    skills: [buff(1, "Grito de guerra", "ally-hob-warcry", "str", 1.3, 12000), hit(1, "Tajo pesado", "ally-hob-cleave", 30, "physical", 5000), heal(1, "Vendaje", "ally-hob-bandage", 0.25, 10000), hit(50, "Torbellino", "ally-champ-whirl", 42, "physical", 7000, 130)] }),
+  def({ id: "wolf-pack", name: "Lobo del Bosque", sourceEnemyId: "forest-wolf", namingCost: 80, recruitFrom: ["forest-wolf"], evolvesTo: { defId: "storm-wolf", level: 15, cost: 250 },
+    trait: "Rápidos: de la manada del bosque; recolectan Colmillo de Lobo.", workerMaterial: "Colmillo de Lobo", workerPeriodMin: 100, shape: { kind: "wolf", color: "#94a3b8", w: 60, h: 40 },
+    skills: [hit(1, "Mordisco", "ally-wolf-bite", 12, "physical", 4000, 85), buff(10, "Aullido", "ally-wolf-howl", "spd", 1.2, 14000)] }),
+  def({ id: "storm-wolf", name: "Lobo Tormenta", sourceEnemyId: "leader-wolf", recruitMissionId: "recruit-wolf", evolvesTo: { defId: "tempest-star-wolf", level: 40, cost: 1000 },
+    trait: "El más fuerte; en la Forja traen Colmillo de Lobo, muy despacio.", workerMaterial: "Colmillo de Lobo", workerPeriodMin: 90, namingCost: 150, shape: { kind: "wolf", color: "#a5b4fc", w: 64, h: 42 },
+    skills: [hit(1, "Garra de tormenta", "ally-storm-claw", 18, "physical", 4500, 95), bolt(15, "Rayo negro", "ally-storm-ray", 24, "dark", 6000), buff(30, "Aullido de tormenta", "ally-storm-howl", "spd", 1.3, 14000)] }),
+  def({ id: "tempest-star-wolf", name: "Tempest Star Wolf", sourceEnemyId: "leader-wolf", statMultiplier: 2.4, evolvedOnly: true, namingCost: 0,
+    trait: "Lobo Tormenta evolucionado: rayo negro y velocidad de tormenta.", workerMaterial: "Colmillo de Lobo", workerPeriodMin: 60, shape: { kind: "wolf", color: "#c4b5fd", w: 78, h: 52 },
+    skills: [hit(1, "Garra de tormenta", "ally-storm-claw", 32, "physical", 4000, 105), bolt(1, "Rayo negro", "ally-storm-ray", 42, "dark", 5000), buff(1, "Aullido de tormenta", "ally-storm-howl", "spd", 1.4, 13000), hit(50, "Tormenta negra", "ally-star-storm", 70, "dark", 9000, 170)] }),
+  def({ id: "lizardman-guard", name: "Guardia Lizardman", sourceEnemyId: "lizardman-scout", namingCost: 120, recruitMissionId: "recruit-lizard", recruitFrom: ["lizardman-scout"], evolvesTo: { defId: "dragonewt-guard", level: 40, cost: 900 },
+    trait: "Resistentes: recolectan Escama Lizardman.", workerMaterial: "Escama Lizardman", workerPeriodMin: 30, shape: { kind: "lizard", color: "#5eead4", w: 42, h: 64 },
+    skills: [bolt(1, "Lanza arrojadiza", "ally-lizard-spear", 12, "physical", 4500), buff(14, "Escamas firmes", "ally-lizard-scales", "def", 1.25, 13000), hit(26, "Coletazo", "ally-lizard-tail", 24, "physical", 6000, 110)] }),
+  def({ id: "lizardman-warrior", name: "Guerrero Lizardman", sourceEnemyId: "lizardman-warrior", recruitFrom: ["lizardman-warrior"], evolvesTo: { defId: "dragonewt-guard", level: 40, cost: 900 },
+    trait: "Lanceros del pantano: recolectan Escama Lizardman.", workerMaterial: "Escama Lizardman", workerPeriodMin: 40, shape: { kind: "lizard", color: "#0f766e", w: 44, h: 66 },
+    skills: [bolt(1, "Jabalina", "ally-lizard-javelin", 18, "physical", 4000), hit(10, "Embate de lanza", "ally-lizard-thrust", 26, "physical", 5500, 100), buff(22, "Guardia de escamas", "ally-lizard-scales", "def", 1.3, 13000)] }),
+  def({ id: "dragonewt-guard", name: "Dragonewt", sourceEnemyId: "lizardman-warrior", statMultiplier: 2.2, evolvedOnly: true, namingCost: 0,
+    trait: "Lizardman evolucionado con sangre de dragón.", workerMaterial: "Escama Lizardman", workerPeriodMin: 35, shape: { kind: "dragonoid", color: "#2dd4bf", w: 50, h: 76 },
+    skills: [bolt(1, "Jabalina", "ally-lizard-javelin", 30, "physical", 3800), hit(1, "Embate de lanza", "ally-lizard-thrust", 40, "physical", 5000, 105), buff(1, "Guardia de escamas", "ally-lizard-scales", "def", 1.4, 12000), bolt(50, "Aliento de dragón", "ally-dragonewt-breath", 60, "fire", 8000)] }),
+  def({ id: "orc-guardian", name: "Guardián Orco", sourceEnemyId: "orc-soldier", recruitMissionId: "recruit-orc", recruitFrom: ["orc-soldier", "orc-officer"], evolvesTo: { defId: "high-orc", level: 40, cost: 1000 },
+    trait: "Corpulentos: los mejores para aguantar golpes; recolectan Piel de Orc.", workerMaterial: "Piel de Orc", workerPeriodMin: 40, shape: { kind: "orc", color: "#bef264", w: 50, h: 68 },
+    skills: [buff(1, "Guardia", "ally-guard", "def", 1.3, 12000), hit(12, "Hachazo", "ally-orc-axe", 24, "physical", 5500, 100), heal(24, "Carne curtida", "ally-orc-regen", 0.15, 12000)] }),
+  def({ id: "high-orc", name: "Alto Orco", sourceEnemyId: "orc-officer", statMultiplier: 2.0, evolvedOnly: true, namingCost: 0,
+    trait: "Orco evolucionado: muralla del grupo.", workerMaterial: "Piel de Orc", workerPeriodMin: 30, shape: { kind: "orc", color: "#84cc16", w: 58, h: 80 },
+    skills: [buff(1, "Guardia férrea", "ally-guard", "def", 1.45, 11000), hit(1, "Hachazo", "ally-orc-axe", 40, "physical", 5000, 110), heal(1, "Carne curtida", "ally-orc-regen", 0.2, 11000), hit(50, "Temblor", "ally-orc-quake", 62, "physical", 8000, 160)] }),
+  def({ id: "ogre-kin", name: "Clan Ogro", sourceEnemyId: "ogre", recruitFrom: ["ogre"], evolvesTo: { defId: "oni-kin", level: 40, cost: 1000 },
+    trait: "Fuertes y leales: recolectan Piel de Orc.", workerMaterial: "Piel de Orc", workerPeriodMin: 45, shape: { kind: "orc", color: "#fb923c", w: 52, h: 70 },
+    skills: [hit(1, "Garrotazo", "ally-ogre-club", 22, "physical", 5000, 100), buff(14, "Furia de ogro", "ally-ogre-rage", "str", 1.3, 13000), hit(28, "Golpe sísmico", "ally-ogre-quake", 36, "physical", 7500, 150)] }),
+  def({ id: "oni-kin", name: "Clan Oni", sourceEnemyId: "ogre", statMultiplier: 2.3, evolvedOnly: true, namingCost: 0,
+    trait: "Ogro evolucionado a oni: filo y llama.", workerMaterial: "Piel de Orc", workerPeriodMin: 35, shape: { kind: "fighter", color: "#f97316", w: 46, h: 72 },
+    skills: [hit(1, "Tajo oni", "ally-oni-slash", 44, "physical", 4500, 105), buff(1, "Furia de oni", "ally-ogre-rage", "str", 1.4, 12000), bolt(1, "Llama oni", "ally-oni-flame", 40, "fire", 6000), hit(50, "Corte demoníaco", "ally-oni-rend", 72, "fire", 9000, 150)] }),
+  def({ id: "beastman-kin", name: "Hombre Bestia", sourceEnemyId: "beastman-warrior", recruitFrom: ["beastman-warrior", "beastman-berserker"], evolvesTo: { defId: "beast-champion", level: 45, cost: 1200 },
+    trait: "Guerreros de Carrion: recolectan Garra de Bestia.", workerMaterial: "Garra de Bestia", workerPeriodMin: 60, shape: { kind: "panther", color: "#fbbf24", w: 56, h: 60 },
+    skills: [hit(1, "Zarpazo", "ally-beast-claw", 26, "physical", 4500, 95), buff(16, "Frenesí", "ally-beast-frenzy", "spd", 1.3, 13000), hit(30, "Salto salvaje", "ally-beast-pounce", 44, "physical", 7000, 130)] }),
+  def({ id: "beast-champion", name: "Campeón Bestia", sourceEnemyId: "beastman-berserker", statMultiplier: 2.2, evolvedOnly: true, namingCost: 0,
+    trait: "Hombre bestia evolucionado, un cazador temible.", workerMaterial: "Garra de Bestia", workerPeriodMin: 50, shape: { kind: "lycan", color: "#f59e0b", w: 62, h: 74 },
+    skills: [hit(1, "Zarpazo triple", "ally-beast-claw", 46, "physical", 4000, 105), buff(1, "Frenesí", "ally-beast-frenzy", "spd", 1.4, 12000), hit(1, "Salto salvaje", "ally-beast-pounce", 66, "physical", 6500, 140), bolt(50, "Rugido cortante", "ally-beast-roar", 80, "physical", 8000)] }),
+
+  // --- Personajes canon (únicos; se unen al ganar la etapa indicada; las etapas son aproximación propia del orden de la novela) ---
+  canon({ id: "gobta", name: "Gobta", canonName: "Gobta", baseStats: { hp: 420, mp: 40, str: 36, mag: 8, def: 22, spd: 40 }, joinStageId: "jura-goblin-village", namingCost: 150,
+    trait: "El goblin más cobarde y más afortunado del clan.", workerMaterial: "Oreja Goblin", workerPeriodMin: 18, shape: { kind: "goblin", color: "#a3e635", w: 38, h: 58 },
+    skills: [hit(1, "Puñalada", "ally-gobta-stab", 14, "physical", 4000, 85), buff(10, "Suerte de goblin", "ally-gobta-luck", "spd", 1.25, 13000), heal(25, "Remendar", "ally-mend", 0.2, 10000)] }),
+  canon({ id: "ranga", name: "Ranga", canonName: "Ranga", baseStats: { hp: 900, mp: 100, str: 62, mag: 30, def: 32, spd: 70 }, joinStageId: "jura-wolf-lair",
+    trait: "Lobo Tormenta, hijo del líder de la manada: leal a Rimuru.", workerMaterial: "Colmillo de Lobo", workerPeriodMin: 70, shape: { kind: "wolf", color: "#6366f1", w: 70, h: 46 },
+    skills: [hit(1, "Garra de tormenta", "ally-ranga-claw", 22, "physical", 4000, 100), bolt(12, "Rayo negro", "ally-ranga-ray", 30, "dark", 5500), buff(24, "Sombra veloz", "ally-ranga-shadow", "spd", 1.35, 13000), hit(40, "Tormenta negra", "ally-ranga-storm", 60, "dark", 9000, 170)] }),
+  canon({ id: "benimaru", name: "Benimaru", canonName: "Benimaru", baseStats: { hp: 1300, mp: 220, str: 85, mag: 90, def: 50, spd: 52 }, joinStageId: "jura-ogre-village",
+    trait: "Príncipe ogro, general del ejército de Tempest: llamas negras.", workerMaterial: "Piel de Orc", workerPeriodMin: 60, shape: { kind: "fighter", color: "#ef4444", w: 42, h: 66 },
+    skills: [hit(1, "Tajo carmesí", "ally-beni-slash", 26, "fire", 4000, 105), bolt(10, "Llama negra", "ally-beni-flame", 38, "fire", 6000), buff(22, "Concentración", "ally-beni-focus", "mag", 1.3, 14000), hit(40, "Llamarada del infierno", "ally-beni-inferno", 70, "fire", 10000, 190)] }),
+  canon({ id: "shuna", name: "Shuna", canonName: "Shuna", baseStats: { hp: 800, mp: 300, str: 25, mag: 90, def: 38, spd: 40 }, joinStageId: "jura-ogre-village",
+    trait: "Princesa ogro, hechicera sanadora y tejedora de ropas mágicas.", workerMaterial: "Seda de Araña", workerPeriodMin: 45, shape: { kind: "mage", color: "#f9a8d4", w: 36, h: 62 },
+    skills: [heal(1, "Sanación", "ally-shuna-heal", 0.2, 8000), buff(12, "Bendición", "ally-shuna-bless", "def", 1.3, 14000), bolt(24, "Haz de luz", "ally-shuna-ray", 30, "magic", 5500), heal(38, "Gran sanación", "ally-shuna-greater", 0.4, 14000)] }),
+  canon({ id: "shion", name: "Shion", canonName: "Shion", baseStats: { hp: 1500, mp: 120, str: 100, mag: 30, def: 56, spd: 38 }, joinStageId: "jura-ogre-village",
+    trait: "Secretaria y guardaespaldas de Rimuru: fuerza bruta y mala cocina.", workerMaterial: "Piel de Orc", workerPeriodMin: 55, shape: { kind: "fighter", color: "#a855f7", w: 44, h: 68 },
+    skills: [hit(1, "Estocada", "ally-shion-thrust", 30, "physical", 4000, 100), buff(10, "Fuerza descomunal", "ally-shion-might", "str", 1.35, 13000), hit(24, "Mandoble de Shion", "ally-shion-cleave", 56, "physical", 7500, 140), hit(40, "Embestida a dos manos", "ally-shion-crash", 85, "physical", 11000, 170)] }),
+  canon({ id: "souei", name: "Souei", canonName: "Souei", baseStats: { hp: 1000, mp: 160, str: 80, mag: 55, def: 40, spd: 85 }, joinStageId: "jura-ogre-village",
+    trait: "Jefe de espías: sigilo, hilos de acero y veneno.", workerMaterial: "Veneno de Serpiente", workerPeriodMin: 50, shape: { kind: "fighter", color: "#475569", w: 38, h: 64 },
+    skills: [hit(1, "Corte sombra", "ally-souei-cut", 24, "physical", 3500, 95), bolt(10, "Kunai envenenado", "ally-souei-kunai", 20, "physical", 4500, { stat: "def", multiplier: 0.85, durationMs: 4000 }), buff(22, "Paso de sombra", "ally-souei-shadow", "spd", 1.4, 12000), hit(38, "Hilos de acero", "ally-souei-threads", 54, "physical", 8000, 160)] }),
+  canon({ id: "hakurou", name: "Hakurou", canonName: "Hakurou", baseStats: { hp: 1100, mp: 140, str: 92, mag: 24, def: 46, spd: 70 }, joinStageId: "jura-orc-land",
+    trait: "Maestro de esgrima ogro: el mejor espadachín de Tempest.", workerMaterial: "Piel de Orc", workerPeriodMin: 55, shape: { kind: "fighter", color: "#e2e8f0", w: 38, h: 64 },
+    skills: [hit(1, "Iaijutsu", "ally-haku-iai", 28, "physical", 3500, 110), buff(12, "Postura serena", "ally-haku-stance", "str", 1.3, 13000), hit(26, "Corte de las mil hojas", "ally-haku-thousand", 52, "physical", 7000, 140), hit(42, "Corte de luna", "ally-haku-moon", 80, "physical", 10000, 180)] }),
+  canon({ id: "kurobe", name: "Kurobe", canonName: "Kurobe", baseStats: { hp: 1150, mp: 100, str: 78, mag: 18, def: 62, spd: 44 }, joinStageId: "jura-orc-land",
+    trait: "Herrero ogro: forja las mejores armas de la ciudad.", workerMaterial: "Piel de Orc", workerPeriodMin: 35, shape: { kind: "orc", color: "#78716c", w: 48, h: 66 },
+    skills: [hit(1, "Martillazo", "ally-kurobe-hammer", 26, "physical", 5000, 100), buff(12, "Armadura reforzada", "ally-kurobe-armor", "def", 1.4, 14000), heal(26, "Reparación", "ally-kurobe-mend", 0.18, 12000), hit(40, "Golpe de yunque", "ally-kurobe-anvil", 60, "physical", 9000, 150)] }),
+  canon({ id: "rigur", name: "Rigur", canonName: "Rigur", baseStats: { hp: 1050, mp: 120, str: 82, mag: 20, def: 50, spd: 54 }, joinStageId: "jura-lizard-chief",
+    trait: "Heredero del jefe lizardman: lanza larga y orgullo.", workerMaterial: "Escama Lizardman", workerPeriodMin: 30, shape: { kind: "lizard", color: "#22d3ee", w: 46, h: 68 },
+    skills: [bolt(1, "Jabalina", "ally-rigur-javelin", 20, "physical", 4000), hit(10, "Embate de lanza", "ally-rigur-thrust", 30, "physical", 5000, 105), buff(22, "Guardia del jefe", "ally-rigur-guard", "def", 1.3, 13000), hit(38, "Danza de la lanza", "ally-rigur-dance", 58, "physical", 8000, 150)] }),
+  canon({ id: "gabil", name: "Gabil", canonName: "Gabil", baseStats: { hp: 1250, mp: 140, str: 74, mag: 12, def: 44, spd: 60 }, joinStageId: "jura-lizard-chief",
+    trait: "Capitán de la caballería de lagartos voladores.", workerMaterial: "Escama Lizardman", workerPeriodMin: 32, shape: { kind: "wyvern", color: "#0d9488", w: 60, h: 62 },
+    skills: [bolt(1, "Tridente arrojadizo", "ally-gabil-trident", 22, "physical", 4000), hit(10, "Carga alada", "ally-gabil-charge", 32, "physical", 5500, 120), buff(24, "Grito de escuadrón", "ally-gabil-cry", "spd", 1.3, 13000), bolt(36, "Lluvia de tridentes", "ally-gabil-rain", 46, "physical", 8000)] }),
+  canon({ id: "diablo", name: "Diablo", canonName: "Diablo", baseStats: { hp: 4200, mp: 900, str: 210, mag: 260, def: 120, spd: 90 }, joinStageId: "walpurgis-clayman", namingCost: 1500,
+    trait: "Demonio primordial: elegante, devoto y devastador.", workerMaterial: "Fragmento de Piedra Mágica", workerPeriodMin: 90, shape: { kind: "demon", color: "#7c3aed", w: 48, h: 78 },
+    skills: [hit(1, "Garra abisal", "ally-diablo-claw", 60, "dark", 4000, 115), bolt(15, "Rayo de aniquilación", "ally-diablo-ray", 90, "dark", 6000), buff(30, "Reverencia oscura", "ally-diablo-bow", "mag", 1.4, 15000), hit(45, "Muerte absoluta", "ally-diablo-doom", 160, "dark", 12000, 200)] }),
+  canon({ id: "testarossa", name: "Testarossa", canonName: "Testarossa", baseStats: { hp: 3600, mp: 800, str: 180, mag: 240, def: 100, spd: 95 }, joinStageId: "crusade-hinata", namingCost: 1500,
+    trait: "Primordial Blanca: fría, directa y letal.", workerMaterial: "Fragmento de Piedra Mágica", workerPeriodMin: 90, shape: { kind: "vampire", color: "#e2e8f0", w: 42, h: 70 },
+    skills: [bolt(1, "Lanza de hielo", "ally-test-lance", 70, "magic", 4500), hit(15, "Corte de escarcha", "ally-test-frost", 80, "magic", 6000, 130), heal(28, "Beso de sangre", "ally-test-blood", 0.25, 12000), hit(45, "Nova de la Primordial", "ally-test-nova", 150, "magic", 12000, 210)] }),
+  canon({ id: "ultima", name: "Ultima", canonName: "Ultima", baseStats: { hp: 3800, mp: 850, str: 170, mag: 250, def: 95, spd: 100 }, joinStageId: "crusade-hinata", namingCost: 1500,
+    trait: "Primordial Violeta: juguetona, con un rayo de destrucción.", workerMaterial: "Fragmento de Piedra Mágica", workerPeriodMin: 90, shape: { kind: "mage", color: "#c084fc", w: 38, h: 64 },
+    skills: [bolt(1, "Rayo láser", "ally-ultima-laser", 75, "magic", 4000), buff(15, "Juego de niña", "ally-ultima-play", "spd", 1.4, 13000), hit(28, "Explosión violeta", "ally-ultima-burst", 100, "magic", 7500, 150), bolt(45, "Rayo de destrucción", "ally-ultima-destroy", 170, "magic", 12000)] }),
+  canon({ id: "carrera", name: "Carrera", canonName: "Carrera", baseStats: { hp: 3500, mp: 780, str: 190, mag: 220, def: 105, spd: 85 }, joinStageId: "crusade-hinata", namingCost: 1500,
+    trait: "Primordial Amarilla: calculadora, con un sello de reflejo.", workerMaterial: "Fragmento de Piedra Mágica", workerPeriodMin: 90, shape: { kind: "demon", color: "#facc15", w: 42, h: 70 },
+    skills: [hit(1, "Garra dorada", "ally-carrera-claw", 65, "dark", 4000, 110), buff(15, "Sello de reflejo", "ally-carrera-seal", "def", 1.45, 14000), bolt(28, "Lanza dorada", "ally-carrera-lance", 90, "dark", 6500), hit(45, "Caída del abismo", "ally-carrera-fall", 150, "dark", 12000, 200)] }),
+  canon({ id: "hinata", name: "Hinata", canonName: "Hinata", baseStats: { hp: 3000, mp: 500, str: 200, mag: 130, def: 120, spd: 88 }, joinStageId: "luminus-garden", namingCost: 1200,
+    trait: "La santa caballera de Luminus: esgrima perfecta, ahora de tu lado.", workerMaterial: "Placa de Acero Sagrado", workerPeriodMin: 80, shape: { kind: "knight", color: "#38bdf8", w: 42, h: 70 },
+    skills: [hit(1, "Corte de Moonlight", "ally-hinata-moon", 70, "physical", 3500, 120), buff(15, "Barrera sagrada", "ally-hinata-barrier", "def", 1.5, 14000), bolt(28, "Rayo sagrado", "ally-hinata-ray", 85, "magic", 6000), hit(45, "Paso de la Luna Nueva", "ally-hinata-newmoon", 140, "physical", 10000, 190)] }),
+];

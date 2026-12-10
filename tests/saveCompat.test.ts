@@ -72,6 +72,19 @@ describe("compatibilidad de guardados antiguos", () => {
     expect(impliedClearedStages(["nope"])).toEqual([]);
   });
 
+  it("un guardado antiguo que había superado el Laberinto NO regala Walpurgis ni Hinata (ahora van antes) pero sí marca las etapas nuevas intercaladas", () => {
+    const cleared = impliedClearedStages(["labyrinth-zegion"]);
+    expect(cleared).toContain("labyrinth-zegion");
+    expect(cleared).toContain("jura-snake-pit"); // etapa nueva entre dos antiguas superadas
+    expect(cleared).toContain("falmuth-commander");
+    expect(cleared).toContain("tournament-masayuki"); // el torneo precede al Laberinto
+    for (const id of ["walpurgis-clayman", "crusade-hinata", "carrillon-plains"]) expect(cleared).not.toContain(id);
+  });
+
+  it("un guardado nuevo (con etapas nuevas) sigue la cadena actual", () => {
+    expect(impliedClearedStages(["festival-prep"])).toEqual(stageIds.slice(0, stageIds.indexOf("festival-prep") + 1));
+  });
+
   it("migra ogre-to-kijin solo si la raza actual es kijin", () => {
     expect(migrateEvolutionHistory(["ogre-to-kijin"], "kijin")).toEqual(["ogre-to-oni", "oni-to-kijin"]);
     expect(migrateEvolutionHistory(["ogre-to-kijin", "ogre-to-oni"], "kijin")).toEqual(["ogre-to-oni", "oni-to-kijin"]);

@@ -106,6 +106,7 @@ export type ArenaEvent = {
   x?: number; // devour: posición del cadáver absorbido
   targetId?: string;
   amount?: number;
+  element?: CombatElement; // en "hit": elemento del golpe (colores de los números de daño)
   combo?: number; // en "hit" cuerpo a cuerpo: paso de la cadena (0..2)
   skillId?: string;
 };

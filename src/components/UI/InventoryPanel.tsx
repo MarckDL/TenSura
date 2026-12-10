@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { enemiesById } from "../../data/enemies";
 import { itemsById } from "../../data/items";
+import { rankBorder, rankLabel, rankOf } from "../../utils/itemRank";
 import { potionsById } from "../../data/potions";
 import { usePlayerStore } from "../../store/usePlayerStore";
-import type { EquipmentSlot, ItemRarity } from "../../types/game";
+import type { EquipmentSlot } from "../../types/game";
 import { formatDecimal } from "../../utils/decimal";
 import { getOwnedItems, getOwnedMaterials } from "../../utils/inventory";
 import { compareWithEquipped, contributionLines, DiffChips, EquippedPanel, slotLabels } from "./EquippedPanel";
@@ -13,8 +14,6 @@ const filters: { id: Filter; label: string }[] = [
   { id: "all", label: "Todo" }, { id: "materials", label: "Materiales" }, { id: "equipment", label: "Equipo" },
   { id: "weapon", label: "Armas" }, { id: "armor", label: "Armaduras" }, { id: "accessory", label: "Accesorios" }, { id: "potions", label: "Pociones" },
 ];
-const rarityBorder: Record<ItemRarity, string> = { common: "border-slate-600", uncommon: "border-emerald-400/60", rare: "border-sky-400/60", exceptional: "border-violet-400/70" };
-const rarityLabel: Record<ItemRarity, string> = { common: "Común", uncommon: "Poco común", rare: "Rara", exceptional: "Excepcional" };
 
 type Entry = { key: string; kind: "item" | "potion" | "material"; name: string; quantity: string; slot?: EquipmentSlot; itemId?: string };
 
@@ -68,7 +67,7 @@ export function InventoryPanel() {
             const active = selectedKey === entry.key;
             return <li key={entry.key}>
               <button type="button" aria-pressed={active} onClick={() => setSelectedKey(active ? null : entry.key)}
-                className={`h-full w-full rounded-lg border bg-slate-950/60 p-2 text-left hover:bg-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${active ? "ring-2 ring-cyan-300" : ""} ${item ? rarityBorder[item.rarity] : "border-slate-800"}`}>
+                className={`h-full w-full rounded-lg border bg-slate-950/60 p-2 text-left hover:bg-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${active ? "ring-2 ring-cyan-300" : ""} ${item ? rankBorder[rankOf(item)] : "border-slate-800"}`}>
                 <span className="block truncate text-sm font-semibold text-white">{entry.name}</span>
                 <span className="mt-0.5 flex items-center justify-between text-[11px] text-slate-400">
                   <span>{item ? slotLabels[item.slot] : entry.kind === "potion" ? "Poción" : "Material"}</span>
@@ -93,7 +92,7 @@ export function InventoryPanel() {
           const tooLow = player.level < selectedItem.requiredLevel;
           return <>
             <h3 className="font-semibold text-white">{selectedItem.name}{(player.itemLevels?.[selectedItem.id] ?? 0) > 0 ? ` +${player.itemLevels?.[selectedItem.id]}` : ""}</h3>
-            <p className="text-xs text-slate-400">{slotLabels[selectedItem.slot]} · {rarityLabel[selectedItem.rarity]} · Nivel {selectedItem.requiredLevel}</p>
+            <p className="text-xs text-slate-400">{slotLabels[selectedItem.slot]} · {rankLabel[rankOf(selectedItem)]} · Nivel {selectedItem.requiredLevel}</p>
             <p className="mt-2 text-sm text-slate-300">{selectedItem.description}</p>
             <p className="mt-2 text-xs text-emerald-200">{lines.map((line) => `${line.label} +${formatDecimal(line.value)}`).join(" · ") || "Sin bonos"}</p>
             <p className="mt-1 text-xs text-slate-500">{selectedItem.sourceEnemyId ? `Botín de ${enemiesById[selectedItem.sourceEnemyId]?.name ?? selectedItem.sourceEnemyId}` : selectedItem.sourceRecipeId ? "Fabricado en la Forja" : "Tienda"}</p>

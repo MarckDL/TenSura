@@ -13,7 +13,7 @@ const hero = (patch: Partial<ArenaActor> = {}) =>
 const world = (...actors: ArenaActor[]): ArenaState => ({ ...createArena({ width: 3000, floorY: 400, player: hero() }), actors: [hero(), ...actors] });
 const find = (state: ArenaState, id: string) => state.actors.find((actor) => actor.id === id)!;
 const withDef = (id: string, patch: Partial<ArenaEnemyDef>) => {
-  arenaEnemyDefs[id] = { ...arenaEnemyDefs["goblin-scout"], retreat: undefined, evade: undefined, flank: undefined, opportunist: undefined, enemyId: id, ...patch };
+  arenaEnemyDefs[id] = { ...arenaEnemyDefs["goblin-scout"], retreat: undefined, evade: undefined, flank: undefined, opportunist: undefined, combos: undefined, enemyId: id, ...patch };
   return id;
 };
 const spawn = (defId: string, id: string, x: number, patch: Partial<ArenaActor> = {}): ArenaActor => ({ ...createEnemyActor("goblin-scout", id, x), defId, ...patch });

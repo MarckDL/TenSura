@@ -30,11 +30,15 @@ const bestGear = (level: number): string[] => (["weapon", "armor", "accessory"] 
   return best ? [best.id] : [];
 });
 
-const setupPlayer = (level: number, chapter: number, withGear = false) => {
+// Las etapas ya no coinciden con los capítulos de antes: el loadout sale del nivel recomendado de la etapa.
+// Capítulo de la campaña antigua (cada etapa conserva su loadout y su grupo de comparación); las nuevas usan el nivel recomendado.
+const oldChapter: Record<string, number> = { "jura-cave": 1, "jura-bat-nest": 1, "jura-spider-den": 1, "jura-spider-boss": 1, "jura-forest": 2, "jura-moth-glade": 2, "jura-goblin-village": 2, "jura-wolf-pack": 3, "jura-wolf-lair": 3, "jura-ogre-village": 4, "jura-scorched-ruins": 4, "jura-ifrit-cavern": 4, "jura-swamp": 5, "jura-lizard-fortress": 5, "jura-lizard-chief": 5, "jura-orc-land": 6, "jura-orc-vanguard": 6, "jura-orc-general": 6, "jura-orc-lord": 7, "carrion-plains": 8, "carrion-warband": 8, "carrion-phobio": 8, "falmuth-border": 9, "falmuth-fort": 9, "falmuth-commander": 9, "labyrinth-halls": 10, "labyrinth-depths": 10, "labyrinth-zegion": 10, "walpurgis-gates": 11, "walpurgis-hall": 11, "walpurgis-clayman": 11, "crusade-vanguard": 12, "crusade-inquisition": 12, "crusade-hinata": 12, "carrillon-plains": 13, "carrillon-citadel": 13, "carrillon-throne": 13, "ludora-outpost": 14, "ludora-arsenal": 14, "ludora-marshal": 14, "leon-gate": 15, "leon-court": 15, "leon-throne": 15, "ruminas-nave": 16, "ruminas-crypt": 16, "ruminas-roy": 16, "luminus-garden": 17, "luminus-hall": 17, "luminus-queen": 17, "velzard-glacier": 18, "velzard-caverns": 18, "velzard-lair": 18, "milim-wastes": 19, "milim-front": 19, "milim-destroyer": 19, "guy-gates": 20, "guy-court": 20, "guy-crimson": 20 };
+const loadoutKey = (rec: number): number => (rec <= 4 ? 1 : rec <= 5 ? 2 : rec <= 8 ? 3 : rec <= 12 ? 4 : 5);
+const setupPlayer = (level: number, rec: number, stageId: string, withGear = false) => {
   const store = usePlayerStore.getState();
   store.resetPlayer();
   if (level > 1) usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: xpToReach(level), materials: [], skillIds: [] });
-  const { active, passive } = loadouts[chapter] ?? loadouts[10]; // capítulos 11-20: el loadout del 10 (el bot no usa equipo)
+  const { active, passive } = loadouts[oldChapter[stageId] ?? loadoutKey(rec)] ?? loadouts[10]; // etapas de nivel 31+: el loadout 5 (el bot no usa equipo)
   usePlayerStore.getState().captureSkills([...active, ...passive]);
   usePlayerStore.getState().setActiveSkillLoadout(active);
   usePlayerStore.getState().setPassiveSkillLoadout(passive);
@@ -43,16 +47,17 @@ const setupPlayer = (level: number, chapter: number, withGear = false) => {
 
 // Capítulos 11-20 (niveles 31-60): un jugador de ese tramo lleva equipo, evolución y aliados que el bot no usa. Se aproxima con un multiplicador
 // de vida, defensa, fuerza y magia (+4 % por nivel sobre 30: x2,2 a nivel 60), sin él ningún slime desnudo de nivel 45+ aguanta ni un golpe de Hinata.
-const geared = (actor: ArenaActor, chapter: number, level: number): ArenaActor => {
-  if (chapter < 11) return actor;
+const geared = (actor: ArenaActor, rec: number, level: number): ArenaActor => {
+  if (rec <= 30) return actor;
   const k = 1 + 0.04 * Math.max(0, level - 30);
   return { ...actor, hp: actor.hp * k, maxHp: actor.maxHp * k, stats: { ...actor.stats, hp: actor.stats.hp * k, str: actor.stats.str * k, mag: actor.stats.mag * k, def: actor.stats.def * k } };
 };
 
 const wins = (stageId: string, level: number, withGear = false): boolean => {
   const stage = stages.find((candidate) => candidate.id === stageId)!;
-  setupPlayer(level, stage.chapter, withGear);
-  let run = createStageRun(stage, geared(buildPlayerActor(usePlayerStore.getState().player), stage.chapter, level));
+  const rec = recommended(stageId);
+  setupPlayer(level, rec, stageId, withGear);
+  let run = createStageRun(stage, geared(buildPlayerActor(usePlayerStore.getState().player), rec, level));
   for (let ms = 0; run.arena.status === "running" && ms < 180_000; ms += 1000 / 60) run = stepStage(run, competentBot(run.arena), 1000 / 60);
   return run.arena.status === "won";
 };
@@ -71,7 +76,7 @@ const recommended = (stageId: string): number =>
 // Su estructura (objetivo, salida alcanzable, jefe propio) se verifica en tests/campaignContent.test.ts. Cuando el bot sepa huir, quita este filtro.
 const botPlayable = (stageId: string): boolean => stages.find((stage) => stage.id === stageId)!.objective === undefined;
 
-const bossStages = ["jura-spider-boss", "jura-wolf-lair", "jura-ifrit-cavern", "jura-lizard-chief", "jura-orc-general", "jura-orc-lord", "falmuth-commander", "labyrinth-zegion", "carrion-phobio", "clayman", "carrillon", "ludora-marshal", "leon", "roy-valentine", "velzard"].map((boss) => stages.find((stage) => stage.waves.length === 1 && stage.waves[0].enemyId === boss)?.id ?? boss);
+const bossStages = ["jura-spider-boss", "jura-wolf-lair", "jura-ifrit-cavern", "jura-lizard-chief", "jura-orc-general", "jura-orc-lord", "falmuth-commander", "labyrinth-zegion", "carrion-phobio", "clayman", "ludora-marshal", "leon", "velzard"].map((boss) => stages.find((stage) => stage.waves.length === 1 && stage.waves[0].enemyId === boss)?.id ?? boss);
 
 // Medición (bot competente de src/arena/bot.ts: esquiva el 40 % de los golpes y el 70 % de los golpes en área con aviso, usa habilidades,
 // lifesteal/resistencias del loadout) con el escalado por nivel del jugador activo. Raza por defecto (slime), sin equipo, loadout del capítulo.
@@ -91,13 +96,13 @@ describe("balance with the competent bot", () => {
     const rows = stages.filter((stage) => botPlayable(stage.id)).map((stage) => ({ stage: stage.id, chapter: stage.chapter, boss: bossStages.includes(stage.id), recommended: recommended(stage.id), botNeeds: needed(stage.id) }));
     console.table(rows);
     for (const row of rows) {
-      const margin = row.chapter >= 11 ? 5 : 2; // capítulos 11-20: el multiplicador de equipo es una aproximación, más margen
+      const margin = row.recommended > 30 ? 5 : 2; // niveles 31+: el multiplicador de equipo es una aproximación, más margen
       // El bot es ruidoso (esquivas deterministas por hash): vale ganar en alguno de tres niveles consecutivos desde rec+margen.
       expect.soft([0, 1, 2].some((extra) => wins(row.stage, row.recommended + margin + extra)), `${row.stage} at rec+${margin}..+${margin + 2}`).toBe(true);
       if (row.boss) {
-        const below = row.chapter >= 8 ? 3 : 5; // los jefes antiguos (cap. 1-7) ya no necesitan tanto nivel con el escalado actual del motor
+        const below = row.recommended >= 19 ? 3 : 5; // los jefes antiguos (cap. 1-7) ya no necesitan tanto nivel con el escalado actual del motor
         expect.soft(wins(row.stage, row.recommended - below), `${row.stage} at rec-${below}`).toBe(false);
-        for (const other of rows.filter((r) => r.chapter === row.chapter && r !== row)) expect.soft(row.botNeeds, `${row.stage} vs ${other.stage}`).toBeGreaterThan(other.botNeeds);
+        for (const other of rows.filter((r) => oldChapter[r.stage] !== undefined && oldChapter[r.stage] === oldChapter[row.stage] && r !== row)) expect.soft(row.botNeeds, `${row.stage} vs ${other.stage}`).toBeGreaterThan(other.botNeeds);
       }
     }
   }, 600_000);
@@ -109,7 +114,7 @@ describe("balance with recommended gear (chapters 1-10)", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
   it("no boss becomes trivial (wins at rec-8) with the best buyable/forgeable gear", () => {
-    const bosses = stages.filter((stage) => stage.chapter <= 10 && botPlayable(stage.id) && bossStages.includes(stage.id));
+    const bosses = stages.filter((stage) => recommended(stage.id) <= 30 && botPlayable(stage.id) && bossStages.includes(stage.id));
     const rows = bosses.map((stage) => {
       const rec = recommended(stage.id);
       const gearAt = (delta: number) => wins(stage.id, rec + delta, true);
@@ -118,7 +123,7 @@ describe("balance with recommended gear (chapters 1-10)", () => {
     console.table(rows);
     // Zegion era trivial (ganaba a rec-8 con equipo): su hpScale subió un 15 % (2,1 -> 2,42) y dejó de serlo. Phobio (2,0 -> 2,3) y el comandante de
     // Falmuth (1,7 -> 1,96) recibieron el mismo 15 % y siguen ganando a rec-8 con equipo (pierden a rec-9): quedan anotados como pendientes de otra subida.
-    const stillTrivial = ["carrion-phobio", "falmuth-commander"];
+    const stillTrivial = ["carrion-phobio"]; // el comandante dejó de ser trivial al subir la IA de combos de los jefes
     for (const row of rows) expect.soft(row["gana rec-8"], `${row.boss} trivial con equipo`).toBe(stillTrivial.includes(row.boss));
   }, 600_000);
 });

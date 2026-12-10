@@ -80,10 +80,12 @@ describe("equipo de mago y equipo vivo", () => {
     const low = summarizeEquipment(equip, { level: 10, mag: decimal(40) }).statBonuses;
     const high = summarizeEquipment(equip, { level: 30, mag: decimal(200) }).statBonuses;
     expect(high.mag.gt(low.mag)).toBe(true);
-    expect(low.mag.toNumber()).toBe(20 + 10 + Math.floor(40 * 0.3) + Math.floor(10 * 0.5) + Math.floor(40 * 0.25));
+    // ambos objetos son rango Unique (x1,08, floor por término)
+    const u = (n: number) => Math.floor(n * 1.08);
+    expect(low.mag.toNumber()).toBe(u(20) + u(10) + u(40 * 0.3) + u(10 * 0.5) + u(40 * 0.25));
     expect(high.mp.gt(low.mp)).toBe(true);
     // sin contexto no hay bono dinámico (compatibilidad)
-    expect(summarizeEquipment(equip).statBonuses.mag.toNumber()).toBe(30);
+    expect(summarizeEquipment(equip).statBonuses.mag.toNumber()).toBe(u(20) + u(10));
   });
 
   it("equiparlo en la tienda de estado sube las estadísticas del jugador al subir de nivel", () => {

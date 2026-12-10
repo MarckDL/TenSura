@@ -43,7 +43,20 @@ const make = (spec: Spec): EnemyDefinition => {
   };
 };
 
-export const lateEnemies: EnemyDefinition[] = [
+// Cambia el nivel recomendado de un enemigo interpolando sus stats (vida ~ r^1,25, resto ~ r) y su botín (XP ~ r^2).
+export const relevel = (base: EnemyDefinition, level: number, overrides: Partial<EnemyDefinition> = {}): EnemyDefinition => {
+  const r = level / base.recommendedLevel;
+  const stats = base.baseStats;
+  return {
+    ...base,
+    recommendedLevel: level,
+    baseStats: createStats({ hp: stats.hp.mul(r ** 1.25).toNumber(), mp: stats.mp.toNumber(), str: stats.str.mul(r).toNumber(), mag: stats.mag.mul(r).toNumber(), def: stats.def.mul(r).toNumber(), spd: stats.spd.mul(r).toNumber() }),
+    rewards: { ...base.rewards, souls: Math.round(base.rewards.souls * r), experience: Math.round((base.rewards.experience * r * r) / 10) * 10 },
+    ...overrides,
+  };
+};
+
+const lateBase: EnemyDefinition[] = [
   // --- Cap. 8: Frontera de Falmuth ---
   make({ id: "falmuth-soldier", name: "Soldado de Falmuth", zoneId: "falmuth-border", recommendedLevel: 23, hp: 3370, str: 109, def: 73, spd: 36, traits: ["humano", "ejército de Falmuth"], power: 30, materials: ["Insignia de Falmuth"], item: "orc-war-axe" }),
   make({ id: "falmuth-archer", name: "Arquero de Falmuth", zoneId: "falmuth-border", recommendedLevel: 24, hp: 2740, str: 84, def: 62, spd: 41, traits: ["humano", "a distancia"], power: 26, materials: ["Insignia de Falmuth"], item: "lizard-spear" }),
@@ -61,6 +74,10 @@ export const lateEnemies: EnemyDefinition[] = [
   make({ id: "beastman-berserker", name: "Berserker de Carrion", zoneId: "carrion-warband", recommendedLevel: 21, hp: 3150, str: 109, def: 64, spd: 32, traits: ["beastman", "frenesí"], power: 54, materials: ["Garra de Bestia", "Pluma de Carrion"], item: "hobgoblin-cleaver" }),
   make({ id: "phobio", name: "Phobio, Leopardo Negro", kind: "boss", zoneId: "carrion-warband", recommendedLevel: 22, hp: 6450, mp: 300, str: 117, def: 73, spd: 44, traits: ["beastman", "comandante", "jefe de capítulo"], power: 62, materials: ["Colmillo de Phobio", "Garra de Bestia"], item: "black-ray-talisman", storyOrder: 6 }),
 ];
+
+// El Laberinto se abre tras el Torneo de Masayuki (novela vol. 9): sus enemigos suben a los niveles 41-46.
+const labyrinthLevels: Record<string, number> = { "labyrinth-golem": 41, "labyrinth-weaver": 42, "labyrinth-knight": 43, zegion: 46 };
+export const lateEnemies: EnemyDefinition[] = lateBase.map((enemy) => (labyrinthLevels[enemy.id] ? relevel(enemy, labyrinthLevels[enemy.id]) : enemy));
 
 // Variante élite de un enemigo existente: mismo nivel (la etapa no cambia de nivel recomendado), más vida y defensa y mejor botín; en la arena lleva una habilidad extra (arenaEnemies.ts).
 export const makeElite = (base: EnemyDefinition): EnemyDefinition => ({

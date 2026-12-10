@@ -115,3 +115,15 @@ puede configurar hasta 4 habilidades activas, 2 pasivas y 1 habilidad de espirit
 el panel de loadout. La configuracion se guarda junto con la partida y se utiliza en
 combate, auto-battle y cacerias automaticas. Tambien se corrigieron las ventas para que
 los materiales agotados desaparezcan del inventario.
+
+## Escritorio (Electron)
+
+App de escritorio con Electron + electron-builder (Linux: AppImage y deb; Windows: nsis y portable).
+
+- `pnpm desktop:dev`: Vite + ventana Electron contra el servidor de desarrollo.
+- `pnpm desktop:build`: build web con `--mode desktop` (base `./`, necesaria para `file://`) y empaquetado Linux en `release/`. El `.deb` necesita `libcrypt.so.1` en el sistema (en Arch: `libxcrypt-compat`); el AppImage no.
+- `pnpm desktop:build:win`: empaquetado Windows. Desde Linux requiere wine; lo normal es usar CI.
+- `pnpm desktop:icons`: regenera `desktop/icon.png` e `icon.ico` desde `public/favicon.svg`.
+- CI: `.github/workflows/desktop.yml` compila Linux y Windows al empujar un tag `v*` y adjunta los artefactos a la release.
+
+La web (`pnpm build`) no cambia (base `/`). El guardado es `localStorage` en la carpeta userData de Electron (`~/.config/tensura-incremental-rpg` en Linux). Atajo F11: pantalla completa. Instancia única.

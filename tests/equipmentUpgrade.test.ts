@@ -53,8 +53,8 @@ describe("mejora +1..+10", () => {
     expect(summarizeEquipment({ ...none, weapon: "shop-iron-sword" }, ctx(0)).statBonuses.str.toNumber()).toBe(8);
     expect(summarizeEquipment({ ...none, weapon: "shop-iron-sword" }, ctx(5)).statBonuses.str.toNumber()).toBe(11);
     expect(summarizeEquipment({ ...none, weapon: "shop-iron-sword" }, ctx(10)).statBonuses.str.toNumber()).toBe(14);
-    // sage staff: mag 20 + floor(100*.3*m) + floor(10*.5*m)
-    expect(summarizeEquipment({ ...none, weapon: "crafted-sage-staff" }, ctx(10)).statBonuses.mag.toNumber()).toBe(36 + 54 + 9);
+    // sage staff (rango Unique, x1,08 sobre el multiplicador de mejora m=1,8): mag 20 + floor(100*.3*m) + floor(10*.5*m) con m=1,8*1,08
+    expect(summarizeEquipment({ ...none, weapon: "crafted-sage-staff" }, ctx(10)).statBonuses.mag.toNumber()).toBe(38 + 58 + 9);
   });
   it("el coste crece de forma exponencial y exige taller y nivel", () => {
     const sword = itemsById["shop-iron-sword"];
@@ -122,7 +122,7 @@ describe("conjuntos", () => {
     expect(one.activeSets).toHaveLength(0);
     expect(two.activeSets).toEqual([{ id: "arcane", name: "Conjunto Arcano", pieces: 2 }]);
     expect(three.statBonuses.mag.toNumber() - two.statBonuses.mag.toNumber()).toBe(8 + (20 - 8)) // amuleto + salto de bono 2->3 piezas;
-    expect(three.statBonuses.mp.toNumber()).toBe(25 + 30 + 15 + 60);
+    expect(three.statBonuses.mp.toNumber()).toBe(26 + 31 + 15 + 60); // báculo Rare x1,04 y túnica Rare x1,04 (floor), amuleto Special x1,02 (floor 15)
   });
 });
 

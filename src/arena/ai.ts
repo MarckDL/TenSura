@@ -9,7 +9,7 @@ import {
   ALLY_FOLLOW_DISTANCE,
   HEAL_ALLY_RANGE,
 } from "./constants";
-import { aggroOf, behaviorInput, beginGround, commitBehavior, flankInput, patternStep, pickTarget, repositionInput, resolveGround } from "./aiExtras";
+import { advanceCombo, aggroOf, behaviorInput, beginGround, commitBehavior, flankInput, patternStep, pickTarget, repositionInput, resolveGround } from "./aiExtras";
 import "../data/enemyAiExtras"; // aplica flank/reposition/areaCast/moves/opportunist a las especies
 import { stepArena } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
@@ -91,7 +91,8 @@ export const decideAlly = (actor: ArenaActor, state: ArenaState): ArenaInput => 
   // Con el líder herido, el aliado va a por quien lo amenaza (el enemigo más cercano al líder), no al más cercano a sí mismo.
   const foe = leader && leader.hp / leader.maxHp < 0.5 ? nearest(leader, foes) : nearest(actor, foes);
   if (foe && Math.abs(foe.x - actor.x) <= ALLY_AGGRO_RANGE) {
-    const spec = actor.skills.find((candidate, index) => index !== healSlot);
+    // Primera habilidad (que no sea la de curar) lista para lanzar: así rotan las que aprende el aliado al subir de nivel.
+    const spec = actor.skills.find((candidate, index) => index !== healSlot && (actor.cooldownsMs[candidate.id] ?? 0) <= 0 && actor.mp >= candidate.mpCost);
     const slot = spec ? actor.skills.indexOf(spec) : -1;
     if (spec && Math.abs(foe.x - actor.x) <= ALLY_CAST_RANGE && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
       return { ...NO_INPUT, left: foe.x < actor.x, right: foe.x > actor.x, skillSlot: slot as ArenaInput["skillSlot"] };
@@ -164,7 +165,8 @@ export const applyEnemySpecials = (state: ArenaState): ArenaState => {
     if (!def || !target) continue;
     const distance = Math.abs(target.x - actor.x);
     const { charge, rally } = def;
-    beginGround(actor, target, def);
+    advanceCombo(actor, target, def);
+    if (!actor.flags.comboRun) beginGround(actor, target, def); // en pleno combo no se mezclan los movimientos de jefe
 
     if (charge && (actor.cooldownsMs.charge ?? 0) <= 0 && (actor.cooldownsMs[CHARGE_RUN] ?? 0) <= 0 && distance >= charge.minPx && distance <= charge.rangePx) {
       const remainingMs = charge.telegraphMs + charge.runMs;

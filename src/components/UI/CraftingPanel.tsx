@@ -7,8 +7,9 @@ import { useCityStore } from "../../store/useCityStore";
 import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
+import { rankBorder, rankLabel, rankOf, rankText } from "../../utils/itemRank";
 import { MAX_ITEM_LEVEL, itemMultiplier, upgradeCost } from "../../utils/equipment";
-import type { StatKey } from "../../types/game";
+import type { ItemDefinition, StatKey } from "../../types/game";
 
 function UpgradePanel() {
   const player = usePlayerStore((state) => state.player);
@@ -16,7 +17,7 @@ function UpgradePanel() {
   const awakenItem = usePlayerStore((state) => state.awakenItem);
   const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
   const owned = Object.keys(player.inventory).map((id) => itemsById[id]).filter(Boolean);
-  const shown = (base: number, level: number) => Math.floor(base * itemMultiplier(level));
+  const shown = (base: number, level: number, item: ItemDefinition) => Math.floor(base * itemMultiplier(level, item));
 
   return (
     <section className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
@@ -36,11 +37,11 @@ function UpgradePanel() {
           const awaken = item.awakensTo ? itemsById[item.awakensTo.itemId] : undefined;
           const canAwaken = Boolean(item.awakensTo && level >= item.awakensTo.itemLevel && player.level >= item.awakensTo.playerLevel);
           const ok = (flag: boolean) => (flag ? "text-emerald-300" : "text-rose-300");
-          return <div key={item.id} className="rounded-lg bg-slate-950/60 p-3">
+          return <div key={item.id} className={`rounded-lg border bg-slate-950/60 p-3 ${rankBorder[rankOf(item)]}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-semibold text-white">{item.name} <span className="text-xs text-amber-200">+{level}</span></p>
-                <p className="mt-1 text-xs text-emerald-200">{(Object.entries(item.statBonuses) as [StatKey, { toNumber: () => number }][]).map(([stat, value]) => `${stat.toUpperCase()} ${shown(value.toNumber(), level)}${maxed ? "" : ` → ${shown(value.toNumber(), level + 1)}`}`).join(" · ")}{item.scaling?.length ? " · + bonos que crecen con el usuario" : ""}</p>
+                <p className="font-semibold text-white">{item.name} <span className="text-xs text-amber-200">+{level}</span> <span className={`text-xs ${rankText[rankOf(item)]}`}>[{rankLabel[rankOf(item)]}]</span></p>
+                <p className="mt-1 text-xs text-emerald-200">{(Object.entries(item.statBonuses) as [StatKey, { toNumber: () => number }][]).map(([stat, value]) => `${stat.toUpperCase()} ${shown(value.toNumber(), level, item)}${maxed ? "" : ` → ${shown(value.toNumber(), level + 1, item)}`}`).join(" · ")}{item.scaling?.length ? " · + bonos que crecen con el usuario" : ""}</p>
               </div>
               <button type="button" disabled={!available} onClick={() => upgradeItem(item.id, forgeLevel)} className="rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">{maxed ? "Máximo" : `Mejorar a +${level + 1}`}</button>
             </div>
@@ -82,11 +83,11 @@ export function CraftingPanel() {
           const forgeReady = forgeLevel >= recipeForgeLevel(recipe.id);
           const available = forgeReady && defeated && player.level >= recipe.requiredLevel && enoughSouls && enoughMaterials;
           const reason = !forgeReady ? `Requiere Forja nivel ${recipeForgeLevel(recipe.id)}` : !defeated ? `Derrota a ${enemy?.name ?? recipe.requiredEnemyId}` : player.level < recipe.requiredLevel ? `Requiere nivel ${recipe.requiredLevel}` : !enoughMaterials ? "Faltan materiales" : !enoughSouls ? "Faltan Almas" : "Disponible";
-          return <div key={recipe.id} className="rounded-lg bg-slate-950/60 p-3">
+          return <div key={recipe.id} className={`rounded-lg border bg-slate-950/60 p-3 ${output ? rankBorder[rankOf(output)] : "border-transparent"}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold text-white">{recipe.name}</p>
-                <p className="mt-1 text-xs text-slate-400">Resultado: {output?.name} · {output?.slot}</p>
+                <p className="mt-1 text-xs text-slate-400">Resultado: {output?.name} · {output?.slot}{output ? ` · ${rankLabel[rankOf(output)]}` : ""}</p>
               </div>
               <button type="button" disabled={!available} onClick={() => { craft(recipe.id); setMessage(`${recipe.name} fabricado.`); }} className="rounded-lg bg-orange-300 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Fabricar</button>
             </div>

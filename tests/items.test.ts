@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enemiesById } from "../src/data/enemies";
-import { items, itemsById } from "../src/data/items";
+import { campaignDropItemIds, items, itemsById } from "../src/data/items";
 
 describe("catalogo de equipamiento", () => {
   it("registra objetos con slots, rarezas y fuentes validas", () => {
@@ -12,7 +12,8 @@ describe("catalogo de equipamiento", () => {
       expect(Object.values(item.statBonuses).every((value) => value.gte(0))).toBe(true);
       expect(item.epBonus.gte(0)).toBe(true);
       if (item.sourceEnemyId) expect(enemiesById[item.sourceEnemyId]).toBeTruthy();
-      expect(item.sourceEnemyId || item.sourceRecipeId || item.sourceShopOfferId || item.sourceAwakenItemId).toBeTruthy();
+      // los objetos canon de campaña (campaignDropItemIds) se conectan como botín de enemigos desde stages/enemigos
+      expect(item.sourceEnemyId || item.sourceRecipeId || item.sourceShopOfferId || item.sourceAwakenItemId || campaignDropItemIds.includes(item.id)).toBeTruthy();
     }
   });
 

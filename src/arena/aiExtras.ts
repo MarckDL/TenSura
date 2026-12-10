@@ -4,6 +4,7 @@ import { ATTACK_MS, DODGE_MS } from "./constants";
 import { levelBonus } from "./enemyScale";
 import { strikeZone } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
+import type { ComboStep, EnemyCombo } from "./aiTypes";
 
 // Comportamientos opcionales de la IA enemiga (cada uno es un campo de ArenaEnemyDef). Todo determinista: el azar sale de roll().
 // Estado de cada enemigo: cooldownsMs (cuentas atrás), flags (winding, slam, comboPending) y perks (hurt, step).
@@ -75,6 +76,90 @@ export const repositionInput = (actor: ArenaActor, target: ArenaActor, state: Ar
   return cornered ? NO_INPUT : { ...NO_INPUT, left: !goRight, right: goRight };
 };
 
+// --- Combos de enemigo (def.combos) ---
+// Estado: flags.comboRun, perks.cIdx (combo elegido), perks.cStep (siguiente paso), perks.clast (último combo), perks.cn (combos hechos),
+// cooldownsMs.cNext (pausa entre golpes) y cooldownsMs.cTimeout (si el combo se atasca, termina).
+const COMBO_TIMEOUT_MS = 5000;
+const comboStart = (combo: EnemyCombo): ComboStep["kind"] => combo.steps[0].kind;
+
+// Elige el combo de la ronda: determinista (roll del id y el contador) y distinto del anterior si hay donde elegir.
+export const pickCombo = (actor: ArenaActor, def: ArenaEnemyDef, trigger: "hit" | "shot"): number => {
+  const eligible = (def.combos ?? []).map((combo, index) => (comboStart(combo) === trigger ? index : -1)).filter((index) => index >= 0);
+  if (eligible.length === 0) return -1;
+  const last = actor.perks.clast ?? -1;
+  const pool = eligible.length > 1 ? eligible.filter((index) => index !== last) : eligible;
+  return pool[Math.floor(roll(`${actor.id}|combo${actor.perks.cn ?? 0}`) * pool.length)];
+};
+
+// Fin del combo (también si se atasca o el objetivo se aleja): recuerda cuál fue y aplica el enfriamiento completo del ataque.
+export const endCombo = (actor: ArenaActor, def: ArenaEnemyDef): void => {
+  actor.flags.comboRun = false;
+  actor.perks = { ...actor.perks, clast: actor.perks.cIdx ?? -1, cn: (actor.perks.cn ?? 0) + 1 };
+  // Descanso: el combo cuenta como un ataque normal por paso (n x enfriamiento): así variar los golpes no sube el DPS medio del enemigo.
+  const steps = def.combos?.[actor.perks.cIdx]?.steps.length ?? 1;
+  const elapsed = COMBO_TIMEOUT_MS - cd(actor, "cTimeout");
+  const cooldown = def.attackCooldownMs * (actor.perks.haste ?? 1);
+  actor.cooldownsMs.attack = Math.max(cd(actor, "attack"), cooldown, steps * cooldown - elapsed);
+  // Los combos de disparo también dejan en reposo la habilidad a distancia (si no, dispararían más que sin combo).
+  const spec = def.combos?.[actor.perks.cIdx]?.steps[0].kind === "shot" ? actor.skills[0] : undefined;
+  if (spec) actor.cooldownsMs[spec.id] = Math.max(cd(actor, spec.id), cd(actor, "attack"));
+  actor.cooldownsMs.cNext = 0;
+  actor.cooldownsMs.cTimeout = 0;
+};
+
+// El ataque que dispara el combo acaba de salir (golpe o disparo): empieza uno nuevo o, si ya había uno en marcha, cuenta ese paso.
+// Devuelve el enfriamiento que toca (la pausa corta entre golpes) o null si este ataque no entra en un combo.
+export const comboOnAction = (actor: ArenaActor, def: ArenaEnemyDef, trigger: "hit" | "shot"): number | null => {
+  if (!def.combos) return null;
+  if (actor.flags.comboRun) {
+    if (def.combos[actor.perks.cIdx]?.steps[0].kind !== trigger) return null; // p. ej. un arquero que golpea en melé no cuenta un paso de disparo
+    const length = def.combos[actor.perks.cIdx]?.steps.length ?? 0;
+    if (actor.perks.cStep >= length) { endCombo(actor, def); return cd(actor, "attack"); }
+    actor.cooldownsMs.cNext = COMBO_GAP_MS;
+    return COMBO_GAP_MS;
+  }
+  const index = pickCombo(actor, def, trigger);
+  if (index < 0) return null;
+  actor.flags.comboRun = true;
+  actor.perks = { ...actor.perks, cIdx: index, cStep: 1 };
+  actor.cooldownsMs.cNext = COMBO_GAP_MS;
+  actor.cooldownsMs.cTimeout = COMBO_TIMEOUT_MS;
+  return COMBO_GAP_MS;
+};
+
+// Lanza el siguiente paso del combo cuando toca (con el actor ya clonado). Los pasos de suelo reutilizan el aviso de zona de los jefes.
+export const advanceCombo = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): void => {
+  if (!actor.flags.comboRun || !def.combos) return;
+  if (cd(actor, "cTimeout") <= 0) return endCombo(actor, def);
+  if (actor.flags.gWinding || actor.flags.winding || cd(actor, "cNext") > 0 || actor.state === "attack" || actor.state === "dodge") return;
+  const step = def.combos[actor.perks.cIdx]?.steps[actor.perks.cStep];
+  if (!step) return endCombo(actor, def);
+  const distance = Math.abs(target.x - actor.x);
+  const dir = target.x >= actor.x ? 1 : -1;
+  if (step.kind === "hit") {
+    if (distance > def.attackRange * 1.6) return endCombo(actor, def); // el objetivo se alejó: el combo se rompe
+    actor.facing = dir;
+    actor.flags.winding = true;
+    actor.cooldownsMs.windup = step.telegraphMs ?? 220;
+    actor.cooldownsMs.attack = 0;
+  } else if (step.kind === "shot") {
+    const spec = actor.skills[0];
+    if (!spec) return endCombo(actor, def);
+    actor.cooldownsMs[spec.id] = 0; // el siguiente disparo sale ya (decideEnemy lo lanza)
+    actor.cooldownsMs.cNext = step.telegraphMs ?? 250;
+  } else if (step.kind === "leap") {
+    if (distance > 520) return endCombo(actor, def);
+    startGround(actor, -2, target.x - step.radiusPx, target.x + step.radiusPx, step.telegraphMs, target.x);
+    actor.perks.gmult = step.damageMult;
+  } else {
+    actor.facing = dir;
+    const end = actor.x + dir * step.lengthPx;
+    startGround(actor, -2, Math.min(actor.x, end) - (step.kind === "sweep" ? 0 : 20), Math.max(actor.x, end), step.telegraphMs, step.kind === "charge" ? Math.max(0, end) : undefined);
+    actor.perks.gmult = step.damageMult;
+  }
+  actor.perks.cStep += 1;
+};
+
 // --- Ataques con aviso en el suelo (areaCast del mago y moves de jefe) ---
 // Estado: flags.gWinding + cooldownsMs.gWind (aviso) + perks.gx0/gx1 (zona fijada al empezar) + perks.gmove (índice en def.moves, -1 = areaCast) + perks.gland (salto).
 export const GROUND_GAP_MS = 900; // pausa de ataque normal tras un golpe de zona
@@ -124,7 +209,8 @@ export const resolveGround = (state: ArenaState): ArenaState => {
     const def = arenaEnemyDefs[boss.defId];
     const index = boss.perks.gmove ?? -1;
     const move = index >= 0 ? def?.moves?.[index] : undefined;
-    const hit = move && move.kind !== "barrier" ? { power: 0, mult: move.damageMult, element: "physical" as const } : def?.areaCast ? { power: def.areaCast.power, mult: 1, element: def.areaCast.element } : null;
+    const hit = index === -2 ? { power: 0, mult: boss.perks.gmult ?? 1, element: "physical" as const }
+      : move && move.kind !== "barrier" ? { power: 0, mult: move.damageMult, element: "physical" as const } : def?.areaCast ? { power: def.areaCast.power, mult: 1, element: def.areaCast.element } : null;
     if (hit) next = strikeZone(next, boss.id, boss.perks.gx0, boss.perks.gx1, hit.power, hit.element, hit.mult);
     const land = boss.perks.gland;
     next = {
@@ -133,9 +219,17 @@ export const resolveGround = (state: ArenaState): ArenaState => {
         ...actor,
         x: land >= 0 ? Math.min(next.width, Math.max(0, land)) : actor.x,
         flags: { ...actor.flags, gWinding: false },
-        cooldownsMs: { ...actor.cooldownsMs, attack: Math.max(actor.cooldownsMs.attack ?? 0, GROUND_GAP_MS) },
+        cooldownsMs: { ...actor.cooldownsMs, attack: Math.max(actor.cooldownsMs.attack ?? 0, index === -2 ? COMBO_GAP_MS : GROUND_GAP_MS), ...(index === -2 ? { cNext: COMBO_GAP_MS } : {}) },
       }),
     };
+    if (index === -2 && def) {
+      const done = next.actors.find((actor) => actor.id === boss.id)!;
+      if (done.perks.cStep >= (def.combos?.[done.perks.cIdx]?.steps.length ?? 0)) {
+        const clone = { ...done, flags: { ...done.flags }, perks: { ...done.perks }, cooldownsMs: { ...done.cooldownsMs } };
+        endCombo(clone, def);
+        next = { ...next, actors: next.actors.map((actor) => (actor.id === boss.id ? clone : actor)) };
+      }
+    }
   }
   return next;
 };
@@ -161,7 +255,7 @@ const startsSlam = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): 
 
 // ¿Empieza el aviso de un ataque normal? (no en mitad de un combo, ni mientras ya avisa)
 const startsWindup = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): boolean =>
-  !!def.windup && !actor.flags.winding && !actor.flags.slam && !actor.flags.comboPending && patternStep(actor, def) !== "heavy" && strikeReady(actor, target, def);
+  !!def.windup && !actor.flags.winding && !actor.flags.slam && !actor.flags.comboRun && !actor.flags.comboPending && patternStep(actor, def) !== "heavy" && strikeReady(actor, target, def);
 
 const incomingShot = (actor: ArenaActor, state: ArenaState) =>
   state.projectiles.find((shot) => {
@@ -176,6 +270,8 @@ export const behaviorInput = (actor: ArenaActor, target: ArenaActor, state: Aren
   const toward = { left: target.x < actor.x, right: target.x > actor.x };
 
   if (actor.flags.gWinding) return NO_INPUT; // quieto: es el aviso del ataque de zona
+  // Entre golpe y golpe de un combo se queda quieto (la pausa deja leer el aviso del siguiente); los disparos sí salen.
+  if (actor.flags.comboRun && !actor.flags.winding && cd(actor, "cNext") > 0 && def.combos?.[actor.perks.cIdx]?.steps[actor.perks.cStep]?.kind !== "shot") return NO_INPUT;
   if (def.retreat && cd(actor, "retreat") > 0) {
     const cornered = actor.x <= 80 || actor.x >= state.width - 80;
     // Primero una voltereta hacia atrás (invulnerable) y luego se aleja caminando.
@@ -249,7 +345,11 @@ export const commitBehavior = (actor: ArenaActor, input: ArenaInput, state: Aren
     const step = patternStep(next, def);
     let cooldown = def.attackCooldownMs * haste;
     if (def.opportunist && target && (isWounded(target) || isDebuffed(target))) cooldown *= 0.8;
-    if (def.combo && !next.flags.comboPending) {
+    const comboCd = comboOnAction(next, def, "hit");
+    if (comboCd !== null) {
+      cooldown = comboCd;
+      if (step === "fast") next.perks.step = (next.perks.step ?? 0) + 1;
+    } else if (def.combo && !next.flags.comboPending) {
       next.flags.comboPending = true;
       cooldown = COMBO_GAP_MS;
     } else {
@@ -258,6 +358,11 @@ export const commitBehavior = (actor: ArenaActor, input: ArenaInput, state: Aren
       if (step === "fast") next.perks.step = (next.perks.step ?? 0) + 1;
     }
     next.cooldownsMs.attack = cooldown;
+  }
+  // Disparo de un enemigo a distancia con combos que empiezan por «shot».
+  if (input.skillSlot === 0 && def.combos && next.skills[0] && !next.flags.slam && !next.skills[0].id.endsWith("-slam")) {
+    const comboCd = comboOnAction(next, def, "shot");
+    if (comboCd !== null) next.cooldownsMs.attack = Math.max(cd(next, "attack"), comboCd);
   }
   return next;
 };
