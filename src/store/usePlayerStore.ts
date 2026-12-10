@@ -15,7 +15,7 @@ import { MAX_RANK, clampRank, inheritedRank, rankCost } from "../data/skillRanks
 import { PRACTICE_BASE, practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
 import type { BasicAttackMode, CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
-import { emptyEquipment, summarizeEquipment } from "../utils/equipment";
+import { MAX_ITEM_LEVEL, emptyEquipment, summarizeEquipment, upgradeCost } from "../utils/equipment";
 import { calculateEp } from "../utils/epCalculator";
 import { applyExperience, createAttributeBonuses, statsForLevel } from "../utils/progression";
 import { mergeStats } from "../utils/stats";
@@ -86,7 +86,7 @@ const buildPlayer = (raceId: string): PlayerState => {
 };
 
 const recalculate = (player: PlayerState, rebuildStats = true): PlayerState => {
-  const equipment = summarizeEquipment(player.equippedItemIds, { level: player.level, mag: statsForLevel(player.raceId, player.level, player.attributeBonuses).mag });
+  const equipment = summarizeEquipment(player.equippedItemIds, { level: player.level, mag: statsForLevel(player.raceId, player.level, player.attributeBonuses).mag, itemLevels: player.itemLevels });
   const stats = rebuildStats
     ? statsForLevel(player.raceId, player.level, player.attributeBonuses, equipment.statBonuses)
     : player.stats;
@@ -104,6 +104,21 @@ const recalculate = (player: PlayerState, rebuildStats = true): PlayerState => {
   };
 };
 
+/** Transforma el objeto si ya tiene el nivel de mejora y el jugador el nivel exigido. Conserva el nivel de mejora y el hueco equipado. */
+const awaken = (player: PlayerState, itemId: string): PlayerState => {
+  const rule = itemsById[itemId]?.awakensTo;
+  const target = rule ? itemsById[rule.itemId] : undefined;
+  const itemLevels = { ...player.itemLevels };
+  if (!rule || !target || (itemLevels[itemId] ?? 0) < rule.itemLevel || player.level < rule.playerLevel || (player.inventory[itemId] ?? 0) < 1) return player;
+  const inventory = { ...player.inventory, [itemId]: player.inventory[itemId] - 1, [target.id]: (player.inventory[target.id] ?? 0) + 1 };
+  if (inventory[itemId] <= 0) delete inventory[itemId];
+  itemLevels[target.id] = Math.max(itemLevels[target.id] ?? 0, itemLevels[itemId]);
+  if ((inventory[itemId] ?? 0) <= 0) delete itemLevels[itemId];
+  const equippedItemIds = { ...player.equippedItemIds };
+  if (equippedItemIds[target.slot] === itemId && !inventory[itemId]) equippedItemIds[target.slot] = target.id;
+  return recalculate({ ...player, inventory, itemLevels, equippedItemIds });
+};
+
 export type PlayerStore = {
   player: PlayerState;
   setRace: (raceId: string) => void;
@@ -115,6 +130,9 @@ export type PlayerStore = {
   addItem: (itemId: string, amount?: number) => void;
   craft: (recipeId: string) => void;
   buyShopItem: (offerId: string) => void;
+  /** Mejora +1 en la Forja (nivel de taller `forgeLevel`); puede despertar el objeto. */
+  upgradeItem: (itemId: string, forgeLevel: number) => void;
+  awakenItem: (itemId: string) => void;
   sellMaterial: (materialId: string, amount?: number, bonus?: number) => void;
   setActiveSkillLoadout: (skillIds: string[]) => void;
   setPassiveSkillLoadout: (skillIds: string[]) => void;
@@ -276,6 +294,25 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
         }, false),
       };
     }),
+
+  upgradeItem: (itemId, forgeLevel) =>
+    set((state) => {
+      const item = itemsById[itemId];
+      const current = state.player.itemLevels?.[itemId] ?? 0;
+      if (!item || (state.player.inventory[itemId] ?? 0) < 1 || current >= MAX_ITEM_LEVEL) return state;
+      const cost = upgradeCost(item, current + 1);
+      if (forgeLevel < cost.forgeLevel || state.player.level < cost.playerLevel || state.player.souls.lt(cost.souls)) return state;
+      let materials = state.player.materials;
+      for (const [material, required] of Object.entries(cost.materials)) {
+        const next = removeMaterial(materials, material, required);
+        if (!next) return state;
+        materials = next;
+      }
+      const upgraded = recalculate({ ...state.player, souls: state.player.souls.minus(cost.souls), materials, itemLevels: { ...state.player.itemLevels, [itemId]: current + 1 } });
+      return { player: awaken(upgraded, itemId) };
+    }),
+
+  awakenItem: (itemId) => set((state) => ({ player: awaken(state.player, itemId) })),
 
   sellMaterial: (materialId, amount = 1, bonus = 1) =>
     set((state) => {

@@ -223,6 +223,14 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     if (item && item.slot === slot && (inventory[item.id] ?? 0) > 0 && item.requiredLevel <= level) equippedItemIds[slot] = item.id;
   }
 
+  // Mejora de equipo: solo ids del catálogo poseídos, enteros 1..10.
+  const itemLevels: Record<string, number> = {};
+  if (source.itemLevels && typeof source.itemLevels === "object") {
+    for (const [itemId, value] of Object.entries(source.itemLevels)) {
+      if (has(itemsById, itemId) && (inventory[itemId] ?? 0) > 0 && safeInt(value, 1) && value <= 10) itemLevels[itemId] = value;
+    }
+  }
+
   const materials: Record<string, ReturnType<typeof decimal>> = {};
   if (source.materials && typeof source.materials === "object") {
     for (const [material, value] of Object.entries(source.materials)) {
@@ -254,6 +262,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     equipmentExtraEp,
     inventory,
     equippedItemIds,
+    itemLevels,
     passiveEp,
     skillEp,
     ep,

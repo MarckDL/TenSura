@@ -1,5 +1,6 @@
 import type { EnemyDefinition } from "../types/game";
 import { createStats } from "../utils/stats";
+import { endgameEnemies } from "./endgameEnemies";
 import { eliteBaseIds, lateEnemies, makeElite } from "./lateEnemies";
 
 export const enemies: EnemyDefinition[] = [
@@ -410,7 +411,7 @@ export const enemies: EnemyDefinition[] = [
 ];
 
 // Capítulos 8-10 y élites (lateEnemies.ts).
-enemies.push(...lateEnemies);
+enemies.push(...lateEnemies, ...endgameEnemies);
 enemies.push(...eliteBaseIds.map((id) => makeElite(enemies.find((enemy) => enemy.id === id)!)));
 
 const stealableSkillIdsByEnemyId: Record<string, string[]> = {

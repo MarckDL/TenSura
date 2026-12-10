@@ -12,7 +12,7 @@ import { stages } from "../src/data/stages";
 import { useCityStore } from "../src/store/useCityStore";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
-import { ResultDialog } from "../src/components/City/CombatScreen";
+import { groupDevoured, ResultDialog } from "../src/components/City/CombatScreen";
 import type { ArenaState } from "../src/arena/types";
 
 vi.mock("../src/components/Arena/ArenaCanvas", () => ({ ArenaCanvas: () => null }));
@@ -204,5 +204,20 @@ describe("ventana de victoria", () => {
   it("no muestra la sección si no se devoró nada", () => {
     render(<ResultDialog result={{ won: true, rewards: { ...rewards, devoured: [] }, levelsGained: 0 }} onClose={() => undefined} />);
     expect(screen.queryByText("Absorbido con Depredador")).toBeNull();
+  });
+
+  it("agrupa los iguales: «Slime común ×4» suma práctica y fragmentos y junta las copias", () => {
+    const one = { enemyId: "common-slime", practice: { hunger: 1 }, fragments: {}, healFraction: 0.2, mpFraction: 0 };
+    const devoured = [one, one, { ...one, fragments: { "absorb-dissolve": 1 } }, { ...one, copied: { skillId: "black-ray", rank: 1, upgraded: false } }, { ...one, enemyId: "goblin-scout", practice: { fighter: 1 } }];
+    const groups = groupDevoured(devoured);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ enemyId: "common-slime", count: 4, practice: { hunger: 4 }, fragments: { "absorb-dissolve": 1 } });
+    expect(groups[0].copies).toEqual([{ skillId: "black-ray", rank: 1, upgraded: false, times: 1 }]);
+    const view = render(<ResultDialog result={{ won: true, rewards: { ...rewards, devoured }, levelsGained: 0 }} onClose={() => undefined} />);
+    const list = view.getByLabelText("Absorbido con Depredador");
+    expect(list.querySelectorAll("li")).toHaveLength(2);
+    expect(list).toHaveTextContent("×4");
+    expect(list).toHaveTextContent("Hambre +4");
+    expect(list).toHaveTextContent("cada una");
   });
 });

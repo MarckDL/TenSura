@@ -18,6 +18,11 @@ vi.mock("../src/components/Arena/ArenaCanvas", () => ({
   ),
 }));
 
+const enter = (name: RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+};
+
 beforeEach(() => {
   usePlayerStore.getState().resetPlayer();
   useCityStore.getState().resetCity();
@@ -30,19 +35,21 @@ describe("combat screen", () => {
   it("a locked stage is disabled and says which stage unlocks it", () => {
     render(<CombatScreen />);
     expect(screen.getByRole("button", { name: /^Cueva de Jura/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("tab", { name: /^2\./ }));
     const forest = screen.getByRole("button", { name: /^Bosque de Jura/ });
     expect(forest).toBeDisabled();
     expect(forest).toHaveTextContent(/completa «Madriguera de la Araña Negra Gigante»/);
     cleanup();
     useGameStore.getState().recordStageClear("jura-spider-boss");
     render(<CombatScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: /^2\./ }));
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toHaveTextContent(/Disponible/);
   });
 
   it("clicking an unlocked stage mounts the arena, and finishing returns to the list with the result", () => {
     render(<CombatScreen />);
-    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    enter(/^Cueva de Jura/);
     expect(screen.getByTestId("arena")).toHaveAttribute("data-stage", "jura-cave");
     fireEvent.click(screen.getByText("terminar"));
     expect(screen.queryByTestId("arena")).not.toBeInTheDocument();
@@ -51,7 +58,7 @@ describe("combat screen", () => {
 
   it("winning opens a results dialog with souls, xp and grouped materials; Continuar closes it", () => {
     render(<CombatScreen />);
-    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    enter(/^Cueva de Jura/);
     fireEvent.click(screen.getByText("ganar"));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Victoria");
@@ -75,7 +82,7 @@ describe("combat screen", () => {
 
   it("leaving a fight midway says you fled and grants nothing", () => {
     render(<CombatScreen />);
-    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    enter(/^Cueva de Jura/);
     fireEvent.click(screen.getByRole("button", { name: /Volver a Tempest/ }));
     expect(screen.queryByTestId("arena")).not.toBeInTheDocument();
     expect(screen.getByText(/Huiste/)).toBeInTheDocument();
@@ -90,7 +97,7 @@ describe("game screen navigation", () => {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     fireEvent.click(screen.getByRole("button", { name: "Combate" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    enter(/^Cueva de Jura/);
     expect(screen.getByTestId("arena")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tempest" }));
     expect(screen.queryByTestId("arena")).not.toBeInTheDocument();
@@ -129,10 +136,36 @@ describe("tempest screen", () => {
 });
 
 describe("stage cards", () => {
-  it("show the recommended level and which materials the stage drops", () => {
+  it("the detail panel shows the recommended level, drops, objective and requirement of the selected stage", () => {
+    render(<CombatScreen />);
+    fireEvent.click(screen.getByRole("button", { name: /^Cueva de Jura/ }));
+    expect(screen.getByLabelText("Detalle de la etapa")).toHaveTextContent(/Nivel recomendado/);
+    expect(screen.getByLabelText("Detalle de la etapa")).toHaveTextContent(/Objetivo/);
+  });
+
+  it("a locked stage cannot be picked, and its detail disables Entrar", () => {
     render(<CombatScreen />);
     const nest = screen.getByRole("button", { name: /^Nido de Murciélagos/ });
-    expect(nest).toHaveTextContent(/Botín: Membrana de Ala/);
-    expect(nest).toHaveTextContent(/Nivel recomendado/);
+    expect(nest).toBeDisabled();
+  });
+});
+
+describe("combat screen layout", () => {
+  it("the Bestiary opens in a dialog instead of sitting inline", () => {
+    render(<CombatScreen />);
+    expect(screen.queryByLabelText("Bestiario")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bestiario" }));
+    expect(screen.getByRole("dialog", { name: "Ventana del bestiario" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Bestiario")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the global campaign progress and the stage drops once cleared stages unlock the next ones", () => {
+    useGameStore.getState().recordStageClear("jura-cave");
+    render(<CombatScreen />);
+    expect(screen.getByRole("progressbar", { name: "Progreso de la campaña" })).toHaveAttribute("aria-valuenow", "1");
+    fireEvent.click(screen.getByRole("button", { name: /^Nido de Murciélagos/ }));
+    expect(screen.getByLabelText("Detalle de la etapa")).toHaveTextContent(/Membrana de Ala/);
   });
 });

@@ -37,7 +37,7 @@ const passiveText = (raw: CombatEffectDefinition, m = 1, rank = 0): string | nul
   return null;
 };
 
-const summonLabel = (id: string): string => (id === "ifrit" ? "a Ifrit, un espíritu de fuego que ataca a distancia con bolas de fuego," : id === "construct" ? "un constructo resistente que pelea cuerpo a cuerpo" : "un aliado temporal");
+const summonLabel = (id: string): string => (id === "ifrit" ? "a Ifrit, un espíritu de fuego que ataca a distancia con bolas de fuego," : id === "construct" ? "un constructo resistente que pelea cuerpo a cuerpo" : id === "colossus" ? "un coloso de piedra que golpea en área" : id === "veldora" ? "a Veldora, el Dragón de la Tormenta, que arrasa en área con su aliento" : "un aliado temporal");
 
 const statNames: Record<string, string> = { hp: "vida", mp: "MP", str: "fuerza", mag: "magia", def: "defensa", spd: "velocidad" };
 

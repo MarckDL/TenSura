@@ -46,3 +46,8 @@ export const DEVOUR_HEAL_FRACTION = 0.1;
 
 export const EXECUTE_THRESHOLD = 0.3; // vida del objetivo bajo la que actúa el bono de remate
 export const ABSORB_MS = 1300; // pausa tras ganar con Depredador para ver cómo absorbe los restos
+
+// DISEÑO PENDIENTE (no implementado): carriles de profundidad. ArenaActor.lane: 0|1|2 (por defecto 1); ↑/↓ cambian de carril (input nuevo upLane/downLane, W sigue saltando).
+// Melee/proyectil solo alcanzan el mismo carril (comparar lane en canHit, resolveMelee y la colisión de proyectiles, que guardarían lane); áreas y strikeZone alcanzan todos.
+// Dibujo: y += (lane - 1) * 28 y escala 1 ± 0,06; ordenar por lane para el solape. IA: pickTarget elige carril del objetivo, flankInput puede usar el carril libre.
+// Riesgos: balanceBot (el bot necesitaría alinear carriles), todos los tests con y/FLOOR_Y y los datos de D1; por eso se deja para una pasada propia.

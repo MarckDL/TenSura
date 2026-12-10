@@ -82,8 +82,8 @@ type Derived = { id: string; name: string; from: string; tier: RaceDefinition["t
 const derived: Derived[] = [
   { id: "hero", name: "Héroe", from: "human", tier: "exceptional", mult: 2, traits: ["Despertar heroico", "Ganancia de experiencia acelerada"], skills: ["body-armor"] },
   { id: "goblin-lord", name: "Señor Goblin", from: "hobgoblin", tier: "rare", mult: 2.2, traits: ["Liderazgo de clan"], skills: ["hunger"] },
-  { id: "true-demon-lord", name: "Verdadero Rey Demonio", from: "demon-slime", tier: "exceptional", mult: 3, mp: 4, traits: ["Cosecha de almas", "Aura de rey demonio"], skills: ["material-creation"] },
-  { id: "divine-slime", name: "Slime Divino", from: "true-demon-lord", tier: "mythic", mult: 2.2, mp: 1.5, traits: ["Forma primigenia"], skills: ["dragon-eye"] },
+  { id: "true-demon-lord", name: "Verdadero Rey Demonio", from: "demon-slime", tier: "exceptional", mult: 4, mp: 3.5, traits: ["Cosecha de almas", "Aura de rey demonio", "Slime Demonio: magículas ×14"], skills: ["material-creation", "infinite-regeneration", "extreme-immunity", "raphael", "beelzebuth", "veldora-storm", "uriel"] },
+  { id: "divine-slime", name: "Slime Divino", from: "true-demon-lord", tier: "mythic", mult: 2.6, mp: 1.6, traits: ["Forma primigenia"], skills: ["dragon-eye"] },
   { id: "death-knight", name: "Caballero de la Muerte", from: "skeleton", tier: "rare", mult: 2, traits: ["Armadura de huesos"], skills: ["body-armor"] },
   { id: "divine-star-wolf", name: "Lobo Estelar Divino", from: "star-wolf", tier: "exceptional", mult: 2.3, traits: ["Bestia divina de tormenta"], skills: ["wind-transform"] },
   { id: "dragonewt", name: "Dragonewt", from: "lizardman", tier: "rare", mult: 2, traits: ["Sangre de dragon"], skills: ["dragon-skin"] },

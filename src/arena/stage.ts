@@ -27,9 +27,29 @@ export const createStageRun = (stage: StageDef, player: ArenaActor, companions: 
   return { stage, waveIndex: 0, playerLevel, arena: spawnWave({ ...arena, actors: [...arena.actors, ...companions] }, stage, 0, playerLevel) };
 };
 
+// Texto del objetivo para el HUD (esquina superior derecha); "" si es el objetivo normal de derrotar a todos.
+export const objectiveLabel = (run: StageRun): string => {
+  const objective = run.stage.objective;
+  if (objective?.type === "survive") return `Sobrevive: ${Math.max(0, Math.ceil(objective.seconds - run.arena.timeMs / 1000))} s`;
+  if (objective?.type === "escape") {
+    const player = run.arena.actors.find((actor) => actor.side === "player");
+    return `Huye hasta la salida: ${Math.max(0, Math.ceil(objective.exitX - (player?.x ?? 0)))} px`;
+  }
+  return "";
+};
+
+// Objetivos alternativos: ganar sobreviviendo N s o llegando a la salida. Solo si el combate sigue (morir pierde siempre).
+const objectiveMet = (run: StageRun, arena: ArenaState): boolean => {
+  const objective = run.stage.objective;
+  if (objective?.type === "survive") return arena.timeMs >= objective.seconds * 1000;
+  if (objective?.type === "escape") return arena.actors.some((actor) => actor.side === "player" && actor.hp > 0 && actor.x >= objective.exitX);
+  return false;
+};
+
 // stepArena marca "won" al morir el último enemigo; aquí se encadena la siguiente oleada antes de eso.
 export const stepStage = (run: StageRun, playerInput: ArenaInput, dt: number): StageRun => {
   const arena = stepWithAi(run.arena, playerInput, dt);
+  if (arena.status === "running" && objectiveMet(run, arena)) return { ...run, arena: { ...arena, status: "won" } };
   const hasNext = run.waveIndex + 1 < run.stage.waves.length;
   if (arena.status === "won" && hasNext) {
     const waveIndex = run.waveIndex + 1;

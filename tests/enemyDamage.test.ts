@@ -1,3 +1,4 @@
+import { lethalSkillIds } from "../src/data/endgameEnemies";
 import { describe, expect, it } from "vitest";
 import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemies } from "../src/data/enemies";
@@ -88,7 +89,8 @@ describe("no special attack takes a quarter of the reference player's health in 
       const player = { ...referencePlayer(enemy.recommendedLevel), mp: 0, str: 0, spd: 0 };
       for (const skill of def?.skills ?? []) {
         if (skill.kind !== "projectile" && skill.kind !== "area") continue;
-        expect(damageBetween(foe.stats, player, skill.power, skill.element) / player.hp, `${enemy.id} ${skill.id}`).toBeLessThan(0.25);
+        // Las habilidades letales de los jefes casi imposibles (Hinata, Luminus, Milim, Guy) pueden quitar más, pero nunca un golpe mortal en un solo impacto.
+        expect(damageBetween(foe.stats, player, skill.power, skill.element) / player.hp, `${enemy.id} ${skill.id}`).toBeLessThan(lethalSkillIds.includes(skill.id) ? 0.75 : 0.25);
       }
       if (def?.pattern?.heavy) {
         const buffed = { ...foe.stats, str: foe.stats.str * def.pattern.heavy.damageMult };

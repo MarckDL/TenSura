@@ -138,6 +138,8 @@ export type PlayerState = {
   equipmentExtraEp: Decimal;
   inventory: Record<string, number>;
   equippedItemIds: Record<EquipmentSlot, string | null>;
+  /** Nivel de mejora (+1..+10) por objeto; ausente = +0. */
+  itemLevels?: Record<string, number>;
   passiveEp: Decimal;
   skillEp: Decimal;
   ep: Decimal;
@@ -174,6 +176,10 @@ export type ItemDefinition = {
   /** Equipo "vivo": suma factor x (nivel del jugador | MAG base del jugador, sin equipo) a la estadistica indicada. */
   scaling?: { stat: StatKey; per: "level" | "mag"; factor: number }[];
   epBonus: Decimal;
+  /** Despertar: al llegar a +itemLevel con el jugador a playerLevel, el objeto se transforma en itemId. */
+  awakensTo?: { itemId: string; itemLevel: number; playerLevel: number };
+  /** Objeto que, al despertar, produce este. */
+  sourceAwakenItemId?: string;
   sourceEnemyId?: string;
   sourceRecipeId?: string;
   sourceShopOfferId?: string;

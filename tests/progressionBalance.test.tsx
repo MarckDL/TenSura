@@ -24,8 +24,8 @@ describe("race evolution power", () => {
   it("Verdadero Rey Demonio multiplies the Demon Slime's power and, above all, its magic reserve", () => {
     const from = allRacesById["demon-slime"].baseStats;
     const to = allRacesById["true-demon-lord"].baseStats;
-    expect(to.str.toNumber() / from.str.toNumber()).toBeGreaterThanOrEqual(2.9);
-    expect(to.mp.toNumber() / from.mp.toNumber()).toBeGreaterThanOrEqual(11);
+    expect(to.str.toNumber() / from.str.toNumber()).toBeGreaterThanOrEqual(3.9);
+    expect(to.mp.toNumber() / from.mp.toNumber()).toBeGreaterThanOrEqual(13);
   });
 
   it("the bigger the jump, the higher the price", () => {

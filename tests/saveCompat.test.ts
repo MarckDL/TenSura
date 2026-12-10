@@ -59,8 +59,8 @@ describe("compatibilidad de guardados antiguos", () => {
     const cleared = useGameStore.getState().clearedStageIds;
     const wolfIndex = stageIds.indexOf("jura-wolf-lair");
     expect(cleared).toEqual(stageIds.slice(0, wolfIndex + 1));
-    for (const id of ["jura-spider-boss", "jura-ogre-village", "jura-wolf-pack"]) expect(cleared).toContain(id);
-    expect(cleared).not.toContain("jura-scorched-ruins");
+    for (const id of ["jura-spider-boss", "jura-goblin-village", "jura-wolf-pack"]) expect(cleared).toContain(id);
+    expect(cleared).not.toContain("jura-ogre-village");
     // estado jugable: la siguiente etapa tiene su requisito cumplido
     const next = stages[wolfIndex + 1];
     expect(next.requiresStageId && cleared.includes(next.requiresStageId)).toBe(true);

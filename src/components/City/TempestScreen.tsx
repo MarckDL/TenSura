@@ -9,6 +9,7 @@ import { CraftingPanel } from "../UI/CraftingPanel";
 import { MaterialExchangePanel } from "../UI/MaterialExchangePanel";
 import { ShopPanel } from "../UI/ShopPanel";
 import { SkillLabPanel } from "../UI/SkillLabPanel";
+import { Tabs } from "../UI/Tabs";
 import { GettingStarted } from "../Game/GettingStarted";
 import { GardenPanel } from "./GardenPanel";
 import { AlliesPanel } from "./AlliesPanel";
@@ -56,21 +57,27 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
 function CouncilHall() {
   const [tab, setTab] = useState<"missions" | "allies">("missions");
   return (
-    <div>
-      <div className="mb-3 flex gap-1" role="tablist" aria-label="Sala del Consejo">
-        {([["missions", "Tablón de misiones"], ["allies", "Aliados"]] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === id ? "bg-amber-300 text-slate-950" : "text-slate-300 hover:bg-slate-800"}`}>{label}</button>
-        ))}
-      </div>
+    <Tabs label="Sala del Consejo" value={tab} onChange={setTab} tone="bg-amber-300 text-slate-950" tabs={[{ id: "missions", label: "Tablón de misiones" }, { id: "allies", label: "Aliados" }]}>
       {tab === "missions" ? <MissionBoard /> : <AlliesPanel />}
-    </div>
+    </Tabs>
+  );
+}
+
+function Forge() {
+  const [tab, setTab] = useState<"craft" | "shop" | "alchemy" | "exchange">("craft");
+  return (
+    <Tabs label="Forja" value={tab} onChange={setTab} tone="bg-orange-300 text-slate-950" tabs={[{ id: "craft", label: "Fabricar" }, { id: "shop", label: "Tienda" }, { id: "alchemy", label: "Alquimia" }, { id: "exchange", label: "Intercambio" }]}>
+      {tab === "craft" && <CraftingPanel />}
+      {tab === "shop" && <ShopPanel />}
+      {tab === "alchemy" && <AlchemyPanel />}
+      {tab === "exchange" && <MaterialExchangePanel />}
+    </Tabs>
   );
 }
 
 const detail: Record<string, () => ReactElement> = {
   "council-hall": () => <CouncilHall />,
-  forge: () => <><CraftingPanel /><ShopPanel /><AlchemyPanel /><MaterialExchangePanel /></>,
+  forge: () => <Forge />,
   "skill-workshop": () => <SkillLabPanel />,
   garden: () => <GardenPanel />,
 };
@@ -97,7 +104,10 @@ export function TempestScreen() {
           <BuildingCard key={building.id} building={building} open={openId === building.id} onOpen={() => setOpenId(openId === building.id ? null : building.id)} />
         ))}
       </div>
-      {Detail && <section aria-label="Detalle del edificio" className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"><Detail /></section>}
+      {Detail && <section aria-label="Detalle del edificio" className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="mb-2 flex items-center justify-between"><h3 className="font-semibold text-white">{buildings.find((building) => building.id === openId)?.name}</h3><button type="button" onClick={() => setOpenId(null)} className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800">Cerrar panel</button></div>
+        <Detail />
+      </section>}
     </div>
   );
 }

@@ -1,8 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import { toArenaSkill } from "../src/arena/skills";
-import { SkillCodexPanel } from "../src/components/UI/SkillCodexPanel";
+import { SkillLearningPanel } from "../src/components/UI/SkillLearningPanel";
 import { SkillLabPanel } from "../src/components/UI/SkillLabPanel";
 import { skillEvolutionDefinitions, skillFusionRecipes, practiceSkillsByEnemyId } from "../src/data/skillProgression";
 import { combatSummary } from "../src/data/skillHelp";
@@ -22,7 +22,7 @@ const rich = (skillIds: string[], cleared: string[] = []) => {
   useGameStore.getState().resetProgress();
   usePlayerStore.getState().resetPlayer();
   useGameStore.setState((s) => ({ evolutionUnlockIds: [...s.evolutionUnlockIds, "base-evolution-route"], clearedStageIds: cleared }));
-  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord", "Cuerno de Ogro", "Membrana de Ala"].map((m) => [m, decimal(99)]));
+  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord", "Cuerno de Ogro", "Membrana de Ala", "Sello del Comandante", "Núcleo de Zegion", "Colmillo de Phobio"].map((m) => [m, decimal(99)]));
   usePlayerStore.setState((s) => ({ player: { ...s.player, level: 99, souls: decimal(1e9), materials, skillIds, intrinsicSkillIds: [], activeSkillLoadoutIds: [skillIds[0]], passiveSkillLoadoutIds: [skillIds[0]], skillRanks: { [skillIds[0]]: 2 } } }));
 };
 
@@ -114,7 +114,8 @@ describe("UI de habilidades", () => {
   });
 
   it("el codex muestra el rango de las habilidades poseídas", () => {
-    render(<SkillCodexPanel />);
+    render(<SkillLearningPanel />);
+    fireEvent.click(screen.getByRole("button", { name: /Códice de habilidades/ }));
     expect(screen.getAllByText("Pride · Superior").length).toBeGreaterThan(0);
   });
 });

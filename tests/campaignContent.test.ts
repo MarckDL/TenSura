@@ -9,6 +9,7 @@ import { xpToReach } from "./helpers/xp";
 const recOf = (stage: (typeof stages)[number]) => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
 const stageXp = (stage: (typeof stages)[number]) => stage.waves.reduce((sum, wave) => sum + wave.count * enemiesById[wave.enemyId].rewards.experience, 0);
 const newChapters = [8, 9, 10];
+const endgameChapters = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 describe("chapters 8-10 after the Orc Lord", () => {
   const added = stages.filter((stage) => newChapters.includes(stage.chapter));
@@ -51,6 +52,55 @@ describe("chapters 8-10 after the Orc Lord", () => {
     const defs = added.flatMap((stage) => stage.waves.map((wave) => arenaEnemyDefs[wave.enemyId]));
     expect(defs.some((def) => def.kite && def.skills?.length)).toBe(true);
     for (const key of ["evade", "retreat", "windup", "combo", "pattern", "charge"] as const) expect(defs.some((def) => def[key]), key).toBe(true);
+  });
+});
+
+describe("chapters 11-20 (late game, levels 31-60)", () => {
+  const late = stages.filter((stage) => endgameChapters.includes(stage.chapter));
+
+  it("are ten chapters of 3 stages, a linear chain after the Labyrinth, each ending in a lone boss", () => {
+    expect([...new Set(late.map((stage) => stage.chapter))]).toEqual(endgameChapters);
+    expect(late[0].requiresStageId).toBe("labyrinth-zegion");
+    for (const chapter of endgameChapters) {
+      const inChapter = late.filter((stage) => stage.chapter === chapter);
+      expect(inChapter, `chapter ${chapter}`).toHaveLength(3);
+      expect(new Set(inChapter.map((stage) => stage.chapterName)).size).toBe(1);
+      const last = inChapter[2];
+      expect(last.waves).toHaveLength(1);
+      expect(enemiesById[last.waves[0].enemyId].kind).toBe("boss");
+    }
+  });
+
+  it("have rising recommended levels 31-60 and the boss is the peak of its chapter", () => {
+    const recs = late.map(recOf);
+    expect(Math.min(...recs)).toBeGreaterThanOrEqual(31);
+    expect(Math.max(...recs)).toBe(60);
+    recs.slice(1).forEach((rec, index) => expect(rec, late[index + 1].id).toBeGreaterThanOrEqual(recs[index]));
+  });
+
+  it("every enemy has an arena definition, sellable materials and an existing item drop", async () => {
+    const { itemsById } = await import("../src/data/items");
+    for (const id of new Set(late.flatMap((stage) => stage.waves.map((wave) => wave.enemyId)))) {
+      expect(arenaEnemyDefs[id], id).toBeDefined();
+      for (const material of enemiesById[id].rewards.materials) expect(materialSellValues[material], `${id}: ${material}`).toBeGreaterThan(0);
+      for (const item of enemiesById[id].rewards.itemIds ?? []) expect(itemsById[item], `${id}: ${item}`).toBeDefined();
+    }
+  });
+
+  it("the near-impossible bosses use survive/escape objectives with a reachable goal; the rest must be defeated", () => {
+    const objectives = Object.fromEntries(late.filter((stage) => stage.objective).map((stage) => [stage.id, stage.objective]));
+    expect(objectives).toEqual({
+      "crusade-hinata": { type: "survive", seconds: 90 },
+      "luminus-queen": { type: "survive", seconds: 100 },
+      "milim-destroyer": { type: "escape", exitX: 4150 },
+      "guy-crimson": { type: "escape", exitX: 4350 },
+    });
+    for (const stage of late) if (stage.objective?.type === "escape") expect(stage.objective.exitX).toBeLessThan(stage.width);
+  });
+
+  it("the bosses carry their own skill and the lethal ones are the survive/escape fights", () => {
+    for (const id of ["clayman", "hinata", "carrillon", "ludora-marshal", "leon", "roy-valentine", "luminus", "velzard", "milim", "guy-crimson"]) expect(arenaEnemyDefs[id].skills?.length, id).toBeGreaterThan(0);
+    expect(arenaEnemyDefs.hinata.skills![0].id).toBe("enemy-disintegrate");
   });
 });
 
@@ -107,6 +157,6 @@ describe("experience pacing (100·n² per level)", () => {
     const total = stages.reduce((sum, stage) => sum + stageXp(stage), 0);
     let level = 1;
     while (xpToReach(level + 1) <= total) level++;
-    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 5);
+    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 3); // un solo recorrido deja unos 4 niveles por debajo de la última etapa: el resto se gana repitiendo
   });
 });

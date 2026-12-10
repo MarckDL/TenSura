@@ -5,6 +5,7 @@ import { POTION_LIMIT_PER_FIGHT } from "../data/potions";
 import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
+import { objectiveLabel } from "./stage";
 import { summonShapeByDefId } from "./summons";
 import { elementColor, slashFor, slashPoints, vfxForEvents, type Vfx } from "./vfx";
 import { allyShape, playerShape } from "./actorShapes";
@@ -19,16 +20,30 @@ const potionLine = (potions: ArenaRunner["potions"], player: ArenaActor): string
   if (!potions) return "";
   const cooldown = Math.ceil((player.cooldownsMs.potion ?? 0) / 1000);
   const left = Math.max(0, POTION_LIMIT_PER_FIGHT - (player.perks.potionsUsed ?? 0));
-  return `Q: pociones x${potions.count("hp")} · E: maná x${potions.count("mp")} · quedan ${left}/${POTION_LIMIT_PER_FIGHT}${cooldown > 0 ? ` (${cooldown}s)` : ""}`;
+  return `Q pociones x${potions.count("hp")} · E maná x${potions.count("mp")} · ${left}/${POTION_LIMIT_PER_FIGHT}${cooldown > 0 ? ` (${cooldown}s)` : ""}`;
 };
+
+const HUD_BAR_W = 170;
+const HELP_MS = 4000;
+const helpLine = (): string => `A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades${canDevour() ? " · L devorar" : ""}`;
+// Barra de HUD compacta (esquina superior izquierda): el resto del lienzo queda libre para el terreno.
+const hudBars = (hp: number, maxHp: number, mp: number, maxMp: number) => ({ hpRatio: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), mpRatio: Math.max(0, Math.min(1, mp / Math.max(1, maxMp))) });
 
 const toColor = (css: string): number => Number.parseInt(css.replace("#", ""), 16);
 
 export class ArenaScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private graphics!: Phaser.GameObjects.Graphics;
-  private hud!: Phaser.GameObjects.Text;
+  private hudGfx!: Phaser.GameObjects.Graphics;
+  private hudBarText!: Phaser.GameObjects.Text;
+  private hudSkills: Phaser.GameObjects.Text[] = [];
+  private hudPotions!: Phaser.GameObjects.Text;
+  private hudCombo!: Phaser.GameObjects.Text;
+  private helpText!: Phaser.GameObjects.Text;
+  private helpToggle!: Phaser.GameObjects.Text;
+  private helpOn = true;
   private banner!: Phaser.GameObjects.Text;
+  private objectiveText!: Phaser.GameObjects.Text; // temporizador / distancia a la salida (esquina superior derecha, bajo el HUD de pociones)
   private labels: Phaser.GameObjects.Text[] = [];
   private flashUntil = new Map<string, number>();
   private effects: (Vfx & { t0: number })[] = [];
@@ -43,10 +58,21 @@ export class ArenaScene extends Phaser.Scene {
       this.keys = keyboard.addKeys(KEY_NAMES.join(",")) as Record<string, Phaser.Input.Keyboard.Key>;
     }
     this.graphics = this.add.graphics();
-    this.hud = this.add.text(12, 10, "", { fontFamily: "monospace", fontSize: "14px", color: "#e2e8f0" }).setScrollFactor(0).setDepth(10);
-    this.banner = this.add.text(VIEW_W / 2, 90, this.stageName, { fontFamily: "monospace", fontSize: "22px", color: "#fbbf24" })
-      .setOrigin(0.5).setScrollFactor(0).setDepth(10);
-    this.time.delayedCall(2500, () => this.banner.setText(""));
+    const mono = (size: string, color = "#e2e8f0") => ({ fontFamily: "monospace", fontSize: size, color, stroke: "#0f172a", strokeThickness: 3 });
+    this.hudGfx = this.add.graphics().setScrollFactor(0).setDepth(10);
+    this.hudBarText = this.add.text(12 + HUD_BAR_W + 8, 8, "", mono("12px")).setScrollFactor(0).setDepth(11);
+    this.hudPotions = this.add.text(VIEW_W - 36, 8, "", mono("11px", "#bae6fd")).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
+    this.hudCombo = this.add.text(12, 60, "", mono("11px", "#fbbf24")).setScrollFactor(0).setDepth(11);
+    // La ayuda de teclas se muestra solo al empezar (4 s) y luego con el «?» (clic).
+    this.helpText = this.add.text(VIEW_W / 2, VIEW_H - 8, helpLine(), mono("12px", "#cbd5e1")).setOrigin(0.5, 1).setScrollFactor(0).setDepth(11);
+    this.helpToggle = this.add.text(VIEW_W - 12, 6, "?", { ...mono("14px", "#e2e8f0"), backgroundColor: "#1e293bcc", padding: { x: 6, y: 1 } }).setOrigin(1, 0).setScrollFactor(0).setDepth(11).setInteractive({ useHandCursor: true });
+    this.helpToggle.on("pointerdown", () => { this.helpOn = !this.helpOn; });
+    this.time.delayedCall(HELP_MS, () => { this.helpOn = false; });
+    // Nombre de la etapa: banner que se desvanece, arriba al centro, sin tapar el escenario.
+    this.banner = this.add.text(VIEW_W / 2, 14, this.stageName, { ...mono("20px", "#fbbf24"), strokeThickness: 4 })
+      .setOrigin(0.5, 0).setScrollFactor(0).setDepth(10);
+    this.tweens.add({ targets: this.banner, alpha: 0, delay: 1800, duration: 700 });
+    this.objectiveText = this.add.text(VIEW_W - 12, 44, "", { ...mono("16px", "#fde68a"), strokeThickness: 3 }).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
   }
 
   update(_time: number, delta: number): void {
@@ -60,6 +86,13 @@ export class ArenaScene extends Phaser.Scene {
     g.fillStyle(0x1e293b, 1).fillRect(0, state.floorY, state.width, VIEW_H - state.floorY);
     g.lineStyle(2, 0x475569, 1).lineBetween(0, state.floorY, state.width, state.floorY);
 
+    const objective = this.runner.run.stage.objective;
+    this.objectiveText.setText(objectiveLabel(this.runner.run));
+    if (objective?.type === "escape") {
+      // Puerta de salida: arco luminoso que se ve desde lejos.
+      g.fillStyle(0x22c55e, 0.25 + 0.1 * Math.sin(this.time.now / 250)).fillRect(objective.exitX, state.floorY - 130, 60, 130);
+      g.lineStyle(3, 0x4ade80, 1).strokeRect(objective.exitX, state.floorY - 130, 60, 130);
+    }
     for (const corpse of state.corpses) {
       g.fillStyle(0x64748b, 0.8).fillEllipse(corpse.x, state.floorY - 6, 36, 10);
     }
@@ -90,20 +123,28 @@ export class ArenaScene extends Phaser.Scene {
     this.labels.slice(labels.length).forEach((text) => text.setVisible(false));
 
     if (player) {
-      const cooldowns = player.skills.map((skill, index) => {
+      const { hpRatio, mpRatio } = hudBars(player.hp, player.maxHp, player.mp, player.maxMp);
+      const h = this.hudGfx;
+      h.clear();
+      h.fillStyle(0x0f172a, 0.85).fillRoundedRect(10, 8, HUD_BAR_W + 4, 28, 4);
+      h.fillStyle(hpRatio < 0.3 ? 0xef4444 : 0x22c55e, 1).fillRect(12, 10, HUD_BAR_W * hpRatio, 14);
+      h.fillStyle(0x38bdf8, 1).fillRect(12, 27, HUD_BAR_W * mpRatio, 7);
+      this.hudBarText.setText(`HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}\nMP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`).setFontSize("11px").setLineSpacing(0);
+      // Habilidades en una fila: tecla + nombre corto, atenuadas y con segundos mientras recargan.
+      player.skills.forEach((skill, index) => {
         const left = Math.ceil((player.cooldownsMs[skill.id] ?? 0) / 1000);
-        return `${index + 1}:${skillName(skill.id)}${left > 0 ? ` (${left}s)` : ""}`;
+        const chip = (this.hudSkills[index] ??= this.add.text(0, 0, "", { fontFamily: "monospace", fontSize: "11px", color: "#e2e8f0", backgroundColor: "#0f172acc", padding: { x: 4, y: 2 } }).setScrollFactor(0).setDepth(11));
+        const name = skillName(skill.id);
+        chip.setText(`${index + 1} ${name.length > 11 ? `${name.slice(0, 10)}…` : name}${left > 0 ? ` ${left}s` : ""}`).setAlpha(left > 0 ? 0.45 : 1).setColor(left > 0 ? "#94a3b8" : "#e2e8f0").setPosition(12 + index * 112, 38).setVisible(true);
       });
-      this.hud.setText([
-        `HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}   MP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`,
-        cooldowns.join("  ") || "Sin habilidades activas",
-        player.comboStep > 0 && (player.state === "attack" || player.comboMs > 0) ? `Combo ${player.comboStep + 1}/3` : "",
-        potionLine(this.runner.potions, player),
-        `A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades${canDevour() ? " · L devorar" : ""}`,
-      ]);
+      this.hudSkills.slice(player.skills.length).forEach((chip) => chip.setVisible(false));
+      this.hudCombo.setText(player.comboStep > 0 && (player.state === "attack" || player.comboMs > 0) ? `Combo ${player.comboStep + 1}/3` : "");
+      this.hudPotions.setText(potionLine(this.runner.potions, player));
+      this.helpText.setVisible(this.helpOn).setText(helpLine());
     }
     if (state.status !== "running") {
-      this.banner.setText(state.status === "won" ? "¡Victoria!" : "Derrota");
+      this.tweens.killTweensOf(this.banner);
+      this.banner.setText(state.status === "won" ? "¡Victoria!" : "Derrota").setAlpha(1).setY(VIEW_H / 2 - 60).setFontSize("32px");
     }
   }
 
@@ -164,6 +205,12 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(0xef4444, 0.35 + 0.25 * Math.sin(this.time.now / 60)).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
       const slam = actor.skills.find((spec) => spec.id.endsWith("-slam"));
       if (actor.flags.slam && slam) g.lineStyle(3, 0xef4444, 0.7).strokeEllipse(actor.x, actor.y, slam.rangePx * 2, 24);
+    }
+    // Ataque de zona con aviso (hechizo del mago, barrido/salto del jefe): la zona exacta que se va a golpear, en rojo sobre el suelo.
+    if (actor.flags.gWinding) {
+      const pulse = 0.2 + 0.15 * Math.sin(this.time.now / 70);
+      g.fillStyle(0xef4444, pulse).fillRect(actor.perks.gx0, actor.y - 8, actor.perks.gx1 - actor.perks.gx0, 16);
+      g.lineStyle(2, 0xef4444, 0.8).strokeRect(actor.perks.gx0, actor.y - 8, actor.perks.gx1 - actor.perks.gx0, 16);
     }
     if (actor.state === "attack") {
       const slash = slashFor(actor.comboStep);

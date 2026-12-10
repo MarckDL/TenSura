@@ -7,8 +7,10 @@ import {
   ALLY_ATTACK_COOLDOWN_MS,
   ALLY_ATTACK_RANGE,
   ALLY_FOLLOW_DISTANCE,
+  HEAL_ALLY_RANGE,
 } from "./constants";
-import { behaviorInput, commitBehavior, patternStep } from "./aiExtras";
+import { aggroOf, behaviorInput, beginGround, commitBehavior, flankInput, patternStep, pickTarget, repositionInput, resolveGround } from "./aiExtras";
+import "../data/enemyAiExtras"; // aplica flank/reposition/areaCast/moves/opportunist a las especies
 import { stepArena } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
@@ -42,9 +44,10 @@ const chase = (actor: ArenaActor, target: ArenaActor, attackRange: number, aggro
 
 export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput => {
   const def = arenaEnemyDefs[actor.defId];
-  const target = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
+  const target = pickTarget(actor, state, def);
   if (!def || !target) return NO_INPUT;
   const distance = Math.abs(target.x - actor.x);
+  const aggro = aggroOf(actor, def);
   const toward = { left: target.x < actor.x, right: target.x > actor.x };
 
   // Embestida: quieto durante el aviso; después corre hacia el objetivo (golpea al llegar).
@@ -64,20 +67,37 @@ export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput =>
   const cornered = toward.left ? actor.x >= state.width - KITE_WALL_MARGIN : actor.x <= KITE_WALL_MARGIN;
   const kiting = def.kite && !actor.flags.kiteGaveUp;
   if (kiting && distance < def.kite!.minPx && !cornered) return { ...NO_INPUT, left: toward.right, right: toward.left };
-  if (kiting && distance <= (def.castRangePx ?? 0) && distance >= def.kite!.minPx) return NO_INPUT; // mantiene la distancia
-  return chase(actor, target, def.attackRange, def.aggroRange);
+  if (kiting && distance <= (def.castRangePx ?? 0) && distance >= def.kite!.minPx) return repositionInput(actor, target, state, def) ?? NO_INPUT; // mantiene la distancia (y cambia de posición)
+  if (distance <= aggro) {
+    const pincer = flankInput(actor, target, state, def);
+    if (pincer) return pincer;
+  }
+  return chase(actor, target, def.attackRange, aggro);
 };
 
+// Compañeros: curan al herido (jugador o aliado) con su habilidad de curación, protegen al líder herido atacando a quien lo acecha
+// y, si no, pelean contra el enemigo más cercano.
 export const decideAlly = (actor: ArenaActor, state: ArenaState): ArenaInput => {
-  const foe = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
+  const friends = state.actors.filter((other) => alive(other) && other.side !== "enemy");
+  const healSlot = actor.skills.findIndex((spec) => spec.kind === "heal" || spec.extra?.some((part) => part.kind === "heal"));
+  const healSpec = actor.skills[healSlot];
+  const hurt = friends.filter((other) => other.hp / other.maxHp < 0.5 && Math.abs(other.x - actor.x) <= Math.max(HEAL_ALLY_RANGE, healSpec?.healRangePx ?? 0))
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (healSpec && hurt && (actor.cooldownsMs[healSpec.id] ?? 0) <= 0 && actor.mp >= healSpec.mpCost && (healSpec.kind === "heal" ? healSpec.healAllies || hurt === actor : true)) {
+    return { ...NO_INPUT, skillSlot: healSlot as ArenaInput["skillSlot"] };
+  }
+  const leader = state.actors.find((other) => other.side === "player" && alive(other));
+  const foes = state.actors.filter((other) => alive(other) && opposing(actor, other));
+  // Con el líder herido, el aliado va a por quien lo amenaza (el enemigo más cercano al líder), no al más cercano a sí mismo.
+  const foe = leader && leader.hp / leader.maxHp < 0.5 ? nearest(leader, foes) : nearest(actor, foes);
   if (foe && Math.abs(foe.x - actor.x) <= ALLY_AGGRO_RANGE) {
-    const spec = actor.skills[0];
+    const spec = actor.skills.find((candidate, index) => index !== healSlot);
+    const slot = spec ? actor.skills.indexOf(spec) : -1;
     if (spec && Math.abs(foe.x - actor.x) <= ALLY_CAST_RANGE && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
-      return { ...NO_INPUT, left: foe.x < actor.x, right: foe.x > actor.x, skillSlot: 0 };
+      return { ...NO_INPUT, left: foe.x < actor.x, right: foe.x > actor.x, skillSlot: slot as ArenaInput["skillSlot"] };
     }
     return chase(actor, foe, ALLY_ATTACK_RANGE, ALLY_AGGRO_RANGE);
   }
-  const leader = state.actors.find((other) => other.side === "player" && alive(other));
   if (leader && Math.abs(leader.x - actor.x) > ALLY_FOLLOW_DISTANCE) {
     return { ...NO_INPUT, left: leader.x < actor.x, right: leader.x > actor.x };
   }
@@ -127,7 +147,7 @@ export const applyBossPhases = (state: ArenaState): ArenaState => {
 export const applyEnemySpecials = (state: ArenaState): ArenaState => {
   const events = [...state.events];
   const hits = state.events.filter((event) => event.type === "hit" && event.combo !== undefined);
-  const actors = state.actors.map((actor) => ({ ...actor, buffs: [...actor.buffs], cooldownsMs: { ...actor.cooldownsMs } }));
+  const actors = state.actors.map((actor) => ({ ...actor, buffs: [...actor.buffs], cooldownsMs: { ...actor.cooldownsMs }, flags: { ...actor.flags }, perks: { ...actor.perks } }));
   const byId = new Map(actors.map((actor) => [actor.id, actor]));
 
   for (const hit of hits) {
@@ -140,10 +160,11 @@ export const applyEnemySpecials = (state: ArenaState): ArenaState => {
 
   for (const actor of actors.filter((candidate) => candidate.side === "enemy" && alive(candidate))) {
     const def = arenaEnemyDefs[actor.defId];
-    const target = nearest(actor, actors.filter((other) => alive(other) && opposing(actor, other)));
+    const target = pickTarget(actor, { ...state, actors }, def);
     if (!def || !target) continue;
     const distance = Math.abs(target.x - actor.x);
     const { charge, rally } = def;
+    beginGround(actor, target, def);
 
     if (charge && (actor.cooldownsMs.charge ?? 0) <= 0 && (actor.cooldownsMs[CHARGE_RUN] ?? 0) <= 0 && distance >= charge.minPx && distance <= charge.rangePx) {
       const remainingMs = charge.telegraphMs + charge.runMs;
@@ -206,7 +227,7 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
       actor = { ...actor, flags: { ...actor.flags, kiteGaveUp: gaveUp }, cooldownsMs: { ...actor.cooldownsMs, [KITE_SPENT]: spent } };
     }
     if (actor.side === "enemy") {
-      const foe = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
+      const foe = pickTarget(actor, state, arenaEnemyDefs[actor.defId]);
       const committed = commitBehavior(actor, input, state, foe);
       return input.attack && !arenaEnemyDefs[actor.defId] ? { ...committed, cooldownsMs: { ...committed.cooldownsMs, attack: 1000 } } : committed;
     }
@@ -214,5 +235,5 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
     return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: ALLY_ATTACK_COOLDOWN_MS } };
   });
   const next = stepArena({ ...state, actors }, inputs, dt);
-  return next.status === "running" ? applyEnemySpecials(applyBossPhases(next)) : next;
+  return next.status === "running" ? applyEnemySpecials(resolveGround(applyBossPhases(next))) : next;
 };

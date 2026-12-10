@@ -7,6 +7,58 @@ import { useCityStore } from "../../store/useCityStore";
 import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
+import { MAX_ITEM_LEVEL, itemMultiplier, upgradeCost } from "../../utils/equipment";
+import type { StatKey } from "../../types/game";
+
+function UpgradePanel() {
+  const player = usePlayerStore((state) => state.player);
+  const upgradeItem = usePlayerStore((state) => state.upgradeItem);
+  const awakenItem = usePlayerStore((state) => state.awakenItem);
+  const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
+  const owned = Object.keys(player.inventory).map((id) => itemsById[id]).filter(Boolean);
+  const shown = (base: number, level: number) => Math.floor(base * itemMultiplier(level));
+
+  return (
+    <section className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+      <h3 className="font-semibold text-amber-100">Mejorar equipo</h3>
+      <p className="mt-1 text-xs text-slate-400">Cada nivel (+1 a +{MAX_ITEM_LEVEL}) suma un 8 % a los bonos del objeto, también a los que crecen con tu nivel o tu MAG. Algunos objetos despiertan a +5.</p>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        {owned.length === 0 && <p className="text-xs text-slate-400">No posees equipo que mejorar.</p>}
+        {owned.map((item) => {
+          const level = player.itemLevels?.[item.id] ?? 0;
+          const maxed = level >= MAX_ITEM_LEVEL;
+          const cost = upgradeCost(item, level + 1);
+          const enoughSouls = player.souls.gte(cost.souls);
+          const materialOk = Object.entries(cost.materials).map(([material, required]) => ({ material, required, ok: player.materials[material]?.gte(required) ?? false }));
+          const levelOk = player.level >= cost.playerLevel;
+          const forgeOk = forgeLevel >= cost.forgeLevel;
+          const available = !maxed && enoughSouls && levelOk && forgeOk && materialOk.every((entry) => entry.ok);
+          const awaken = item.awakensTo ? itemsById[item.awakensTo.itemId] : undefined;
+          const canAwaken = Boolean(item.awakensTo && level >= item.awakensTo.itemLevel && player.level >= item.awakensTo.playerLevel);
+          const ok = (flag: boolean) => (flag ? "text-emerald-300" : "text-rose-300");
+          return <div key={item.id} className="rounded-lg bg-slate-950/60 p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-white">{item.name} <span className="text-xs text-amber-200">+{level}</span></p>
+                <p className="mt-1 text-xs text-emerald-200">{(Object.entries(item.statBonuses) as [StatKey, { toNumber: () => number }][]).map(([stat, value]) => `${stat.toUpperCase()} ${shown(value.toNumber(), level)}${maxed ? "" : ` → ${shown(value.toNumber(), level + 1)}`}`).join(" · ")}{item.scaling?.length ? " · + bonos que crecen con el usuario" : ""}</p>
+              </div>
+              <button type="button" disabled={!available} onClick={() => upgradeItem(item.id, forgeLevel)} className="rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">{maxed ? "Máximo" : `Mejorar a +${level + 1}`}</button>
+            </div>
+            {!maxed && <div className="mt-2 space-y-1 text-xs">
+              <p className={ok(enoughSouls)}>Almas: {formatDecimal(player.souls)} / {cost.souls}</p>
+              <p>{materialOk.map((entry, index) => <span key={entry.material} className={ok(entry.ok)}>{index > 0 ? " · " : "Materiales: "}{entry.material} {player.materials[entry.material]?.toFixed(0) ?? "0"}/{entry.required}</span>)}</p>
+              <p className={ok(levelOk && forgeOk)}>Requiere nivel {cost.playerLevel} y Forja nivel {cost.forgeLevel}</p>
+            </div>}
+            {awaken && item.awakensTo && <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+              <p className={ok(canAwaken)}>Despierta a {awaken.name}: +{item.awakensTo.itemLevel} y nivel {item.awakensTo.playerLevel}</p>
+              {canAwaken && <button type="button" onClick={() => awakenItem(item.id)} className="rounded-lg border border-amber-300 px-2 py-1 font-bold text-amber-100">Despertar</button>}
+            </div>}
+          </div>;
+        })}
+      </div>
+    </section>
+  );
+}
 
 export function CraftingPanel() {
   const player = usePlayerStore((state) => state.player);
@@ -15,7 +67,7 @@ export function CraftingPanel() {
   const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
   const [message, setMessage] = useState<string | null>(null);
 
-  return (
+  return (<>
     <section className="mt-3 rounded-xl border border-orange-400/20 bg-orange-400/5 p-4">
       <h3 className="font-semibold text-orange-100">Crafting</h3>
       <p className="mt-1 text-xs text-slate-400">Convierte materiales y Almas en equipo fijo. Las recetas se desbloquean con progreso.</p>
@@ -46,5 +98,6 @@ export function CraftingPanel() {
         })}
       </div>
     </section>
-  );
+    <UpgradePanel />
+  </>);
 }

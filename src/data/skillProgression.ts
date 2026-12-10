@@ -1,5 +1,7 @@
 import type { SkillEvolutionDefinition, SkillFusionRecipe } from "../types/game";
 import { decimal } from "../utils/decimal";
+import { chainEvolutionDefinitions } from "./skillChains";
+import { skillsById } from "./skills";
 
 export const practiceSkillsByEnemyId: Record<string, string[]> = {
   "common-slime": ["absorb-dissolve", "hunger", "regenerative-body", "sloth"],
@@ -67,7 +69,17 @@ export const skillEvolutionDefinitions: SkillEvolutionDefinition[] = [
   { id: "evolve-flame-breath-hellflare-breath", fromSkillId: "flame-breath", toSkillId: "hellflare-breath", name: "Aliento Infernal", description: "Eleva Aliento de Llamas a Aliento Infernal.", requiredLevel: 14, soulCost: decimal(2500), materialCosts: { "Núcleo Ígneo": 3 }, requiredStageIds: ["jura-ifrit-cavern"] },
   { id: "evolve-survivor-immortal", fromSkillId: "survivor", toSkillId: "immortal", name: "Inmortalidad", description: "Eleva Survivor a Inmortal.", requiredLevel: 15, soulCost: decimal(3000), materialCosts: { "Gel de Slime": 8, "Núcleo Ígneo": 2 } },
   { id: "evolve-reaper-soul-reaper", fromSkillId: "reaper", toSkillId: "soul-reaper", name: "Segador de Almas", description: "Eleva Reaper a Segador de Almas.", requiredLevel: 15, soulCost: decimal(3000), materialCosts: { "Colmillo de Lobo": 5, "Núcleo Ígneo": 2 } },
+  ...chainEvolutionDefinitions,
 ];
 
 export const skillFusionRecipesById = Object.fromEntries(skillFusionRecipes.map((recipe) => [recipe.id, recipe])) as Record<string, SkillFusionRecipe>;
 export const skillEvolutionDefinitionsById = Object.fromEntries(skillEvolutionDefinitions.map((definition) => [definition.id, definition])) as Record<string, SkillEvolutionDefinition>;
+
+// Rutas completas desde una habilidad hasta una definitiva (cada ruta = lista de pasos). Las definitivas son opcionales.
+export const evolutionRoutes = (skillId: string, seen: string[] = []): SkillEvolutionDefinition[][] => {
+  if (seen.includes(skillId)) return [];
+  return skillEvolutionDefinitions.filter((step) => step.fromSkillId === skillId).flatMap((step) => {
+    const rest = skillsById[step.toSkillId]?.category === "ultimate" ? [] : evolutionRoutes(step.toSkillId, [...seen, skillId]);
+    return skillsById[step.toSkillId]?.category === "ultimate" ? [[step]] : rest.map((route) => [step, ...route]);
+  });
+};

@@ -9,19 +9,19 @@ type Patch = Partial<SkillDefinition>;
 // practiceBonus: probabilidad de +1 práctica extra por resto; stealChance: probabilidad de copiar una habilidad del enemigo devorado.
 export type OwnershipPerks = { devourHeal?: number; devourMp?: number; fragmentBonus?: number; practiceBonus?: number; stealChance?: number; sellBonus?: number; xpBonus?: number };
 
-const stat = (s: StatKey, percent: number): CombatEffectDefinition => ({ kind: "stat-buff", stat: s, percent });
-const resist = (element: CombatElement, percent: number): CombatEffectDefinition => ({ kind: "resistance", element, percent });
-const multi = (...effects: CombatEffectDefinition[]): CombatEffectDefinition => ({ kind: "multi", effects });
+export const stat = (s: StatKey, percent: number): CombatEffectDefinition => ({ kind: "stat-buff", stat: s, percent });
+export const resist = (element: CombatElement, percent: number): CombatEffectDefinition => ({ kind: "resistance", element, percent });
+export const multi = (...effects: CombatEffectDefinition[]): CombatEffectDefinition => ({ kind: "multi", effects });
 
-const passive = (combatEffect: CombatEffectDefinition | undefined, effectDescription: string): Patch => ({
+export const passive = (combatEffect: CombatEffectDefinition | undefined, effectDescription: string): Patch => ({
   actionType: "passive", mpCost: decimal(0), cooldownTurns: 0, power: decimal(0), ...(combatEffect ? { combatEffect } : {}), effectDescription,
 });
-const active = (mp: number, cooldownTurns: number, combatEffect: CombatEffectDefinition, effectDescription: string, power = 0, element?: CombatElement): Patch => ({
+export const active = (mp: number, cooldownTurns: number, combatEffect: CombatEffectDefinition, effectDescription: string, power = 0, element?: CombatElement): Patch => ({
   actionType: "active", mpCost: decimal(mp), cooldownTurns, power: decimal(power), ...(element ? { element } : {}), combatEffect, effectDescription,
 });
-const strike = (mp: number, cd: number, element: CombatElement, power: number, shape: "projectile" | "area", text: string, debuff?: { stat: StatKey; percent: number; turns: number }): Patch =>
+export const strike = (mp: number, cd: number, element: CombatElement, power: number, shape: "projectile" | "area", text: string, debuff?: { stat: StatKey; percent: number; turns: number }): Patch =>
   active(mp, cd, { kind: "damage", element, power, shape, ...(debuff ? { debuff: { stat: debuff.stat, percent: debuff.percent, durationTurns: debuff.turns } } : {}) }, text, power, element);
-const buffs = (mp: number, cd: number, list: [StatKey, number][], turns: number, text: string, allies = false): Patch =>
+export const buffs = (mp: number, cd: number, list: [StatKey, number][], turns: number, text: string, allies = false): Patch =>
   active(mp, cd, { kind: "buffs", buffs: list.map(([s, percent]) => ({ stat: s, percent })), durationTurns: turns, ...(allies ? { allies } : {}) }, text);
 
 export const ownershipPerks: Record<string, OwnershipPerks> = {

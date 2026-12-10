@@ -8,7 +8,7 @@ import { missions } from "../src/data/missions";
 import { skills } from "../src/data/skills";
 import { skillEvolutionDefinitions, skillFusionRecipes, practiceSkillsByEnemyId } from "../src/data/skillProgression";
 import { stages } from "../src/data/stages";
-import { races } from "../src/data/races";
+import { allRaces as races } from "../src/data/allRaces";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import type { ArenaState } from "../src/arena/types";

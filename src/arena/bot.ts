@@ -1,4 +1,6 @@
 import { arenaEnemyDefs } from "../data/arenaEnemies";
+import type { StageObjective } from "../data/stageObjectives";
+import { groundThreat } from "./aiExtras";
 import { ATTACK_HIT_AT_MS, ATTACK_RANGE, DODGE_MS } from "./constants";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
@@ -23,7 +25,8 @@ const roll = (seed: string): number => {
 
 const alive = (actor: ArenaActor): boolean => actor.hp > 0 && actor.state !== "dead";
 
-export const competentBot = (arena: ArenaState, reliability = DODGE_RELIABILITY): ArenaInput => {
+// objective: con "escape" el bot corre a la salida (esquivando) en vez de pelear.
+export const competentBot = (arena: ArenaState, reliability = DODGE_RELIABILITY, objective?: StageObjective): ArenaInput => {
   const me = arena.actors.find((actor) => actor.side === "player" && alive(actor));
   const foes = arena.actors.filter((actor) => actor.side === "enemy" && alive(actor));
   if (!me || foes.length === 0) return NONE;
@@ -43,9 +46,14 @@ export const competentBot = (arena: ArenaState, reliability = DODGE_RELIABILITY)
       && Math.abs(foe.x - me.x) <= (foe.skills.find((spec) => spec.id.endsWith("-slam"))?.rangePx ?? 0) && roll(`${foe.id}#slam@${Math.round(arena.timeMs / 500)}`) < Math.min(0.9, reliability + 0.3));
     const incoming = arena.projectiles.find((shot) => shot.ownerId !== me.id && (shot.vx > 0) === (me.x > shot.x) && Math.abs(shot.x - me.x) <= PROJECTILE_DODGE_PX
       && roll(`${shot.id}`) < reliability);
+    // Ataque de zona con aviso (hechizo, barrido, salto): sale de la zona rodando, igual de fiable que el golpe en área.
+    const zone = foes.find((foe) => groundThreat(foe, me.x) && roll(`${foe.id}#zone@${Math.round(arena.timeMs / 500)}`) < Math.min(0.9, reliability + 0.3));
     const toward = striking ?? slam ?? target;
+    if (zone) return { ...NONE, left: me.x < (zone.perks.gx0 + zone.perks.gx1) / 2, right: me.x >= (zone.perks.gx0 + zone.perks.gx1) / 2, dodge: true };
     if (striking || incoming || slam) return { ...NONE, left: toward.x < me.x, right: toward.x >= me.x, dodge: true };
   }
+
+  if (objective?.type === "escape") return { ...NONE, right: me.x < objective.exitX };
 
   if (me.state !== "attack" && me.state !== "dodge") {
     for (let slot = 0; slot < me.skills.length; slot++) {

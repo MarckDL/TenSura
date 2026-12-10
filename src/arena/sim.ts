@@ -32,6 +32,7 @@ import {
   HEAL_ALLY_RANGE,
   moveSpeed,
 } from "./constants";
+import { DAMAGE_FLOOR_CAP, enemyDamageFloor, effectiveEnemyLevel, healScale, LIFESTEAL_CAP, REGEN_HURT_FACTOR, REGEN_HURT_MS } from "./enemyScale";
 import { summonDefs } from "./summons";
 import type {
   Debuff,
@@ -190,19 +191,26 @@ const dealDamage = (
   multiplier = 1,
   combo?: number,
   debuff?: Debuff,
+  capFraction?: number, // tope de este golpe como fracción de la vida máx. del objetivo (ataques de zona de la IA)
 ): void => {
   const raw = damageBetween(effectiveStats(attacker), effectiveStats(target), power, element, target.resistances[element]);
   const perks = attacker.perks;
   const bonus = 1 + (perks.damage ?? 0) + (perks.lowHp ?? 0) * (1 - attacker.hp / attacker.maxHp)
     + (target.hp / target.maxHp < EXECUTE_THRESHOLD ? perks.execute ?? 0 : 0);
   const total = multiplier * bonus;
-  const amount = total === 1 ? raw : Math.max(1, Math.floor(raw * total));
+  const base = total === 1 ? raw : Math.max(1, Math.floor(raw * total));
+  const floored = attacker.side === "enemy" && target.side === "player" ? Math.max(base, Math.floor(enemyDamageFloor(attacker, target, element))) : base;
+  const amount = capFraction === undefined ? floored : Math.max(1, Math.min(floored, Math.floor(target.maxHp * capFraction)));
+  if (target.side === "player") target.cooldownsMs.hurt = REGEN_HURT_MS;
   target.hp = Math.max(0, target.hp - amount);
   if (target.hp <= 0 && target.flags.survive) {
     target.hp = 1;
     target.flags.survive = false;
   }
-  if (perks.lifesteal && attacker.hp > 0) attacker.hp = Math.min(attacker.maxHp, attacker.hp + amount * perks.lifesteal);
+  if (perks.lifesteal && attacker.hp > 0) {
+    const heal = amount * perks.lifesteal * healScale(attacker.perks.level, effectiveEnemyLevel(target.defId, attacker.perks.level));
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.min(heal, attacker.maxHp * LIFESTEAL_CAP));
+  }
   if (target.perks.reflect && attacker !== target && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.floor(amount * target.perks.reflect));
   if (debuff && target.hp > 0) target.buffs.push({ stat: debuff.stat, multiplier: debuff.multiplier, remainingMs: debuff.durationMs });
   ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, ...(combo === undefined ? {} : { combo }) });
@@ -215,6 +223,21 @@ const dealDamage = (
       ctx.events.push({ type: "corpse", actorId: target.id });
     }
   }
+};
+
+// Golpe en zona del suelo (ataques con aviso de la IA): daña a los rivales del atacante con x en [x0, x1] que estén a ras de suelo (saltar lo evita).
+// Ningún golpe de zona pasa del 25 % de la vida máx. del objetivo (DAMAGE_FLOOR_CAP).
+export const strikeZone = (state: ArenaState, attackerId: string, x0: number, x1: number, power: number, element: CombatElement, multiplier = 1): ArenaState => {
+  const actors = state.actors.map(cloneActor);
+  const attacker = actors.find((actor) => actor.id === attackerId);
+  if (!attacker || isDead(attacker)) return state;
+  const ctx: StepContext = { actors, projectiles: [], events: [], corpses: [...state.corpses], spawned: [], timeMs: state.timeMs };
+  for (const target of actors) {
+    if (canHit(attacker, target) && target.x >= x0 && target.x <= x1 && Math.abs(target.y - state.floorY) <= ATTACK_REACH_Y) {
+      dealDamage(attacker, target, power, element, ctx, multiplier, undefined, undefined, DAMAGE_FLOOR_CAP);
+    }
+  }
+  return { ...state, actors, corpses: ctx.corpses, events: [...state.events, ...ctx.events] };
 };
 
 const resolveMelee = (attacker: ArenaActor, ctx: StepContext): void => {
@@ -319,6 +342,13 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
   return true;
 };
 
+// La regeneración del jugador escala con el nivel del enemigo vivo más fuerte (ver healScale).
+const regenFoeScale = (actor: ArenaActor, actors: ArenaActor[]): number => {
+  if (actor.side !== "player") return 1;
+  const levels = actors.filter((other) => other.side === "enemy" && !isDead(other)).map((other) => effectiveEnemyLevel(other.defId, actor.perks.level) ?? 0);
+  return healScale(actor.perks.level, levels.length > 0 ? Math.max(...levels) : undefined);
+};
+
 export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>, rawDt: number): ArenaState => {
   if (state.status !== "running") return { ...state, events: [] };
 
@@ -366,7 +396,8 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       .filter((buff) => buff.remainingMs > 0);
     if (!isDead(actor)) {
       actor.mp = Math.min(actor.maxMp, actor.mp + (actor.maxMp * MP_REGEN_PCT_PER_SEC * dt) / 1000);
-      actor.hp = Math.min(actor.maxHp, actor.hp + (actor.maxHp * actor.regenPctPerSec * dt) / 1000);
+      const regen = actor.side === "player" ? (actor.cooldownsMs.hurt ?? 0) > 0 ? REGEN_HURT_FACTOR : 1 : 1;
+      actor.hp = Math.min(actor.maxHp, actor.hp + (actor.maxHp * actor.regenPctPerSec * regen * regenFoeScale(actor, actors) * dt) / 1000);
     }
     if (actor.lifetimeMs !== undefined) {
       actor.lifetimeMs -= dt;

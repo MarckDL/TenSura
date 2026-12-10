@@ -1,3 +1,5 @@
+import { endgameMaterialValues } from "./endgameEnemies";
+
 export const materialSellValues: Record<string, number> = {
   "Gel de Slime": 2,
   "Oreja Goblin": 4,
@@ -28,6 +30,7 @@ export const materialSellValues: Record<string, number> = {
   "Garra de Bestia": 52,
   "Pluma de Carrion": 58,
   "Colmillo de Phobio": 180,
+  ...endgameMaterialValues, // capítulos 11-20
   "Hierba Hipokute": 3, // por debajo del precio de compra (8): sin bucle de dinero
   "Hierba Hipokute Fresca": 8,
 };

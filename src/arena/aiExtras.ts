@@ -1,5 +1,8 @@
 import { arenaEnemyDefs, type ArenaEnemyDef } from "../data/arenaEnemies";
-import { ATTACK_MS } from "./constants";
+import { enemiesById } from "../data/enemies";
+import { ATTACK_MS, DODGE_MS } from "./constants";
+import { levelBonus } from "./enemyScale";
+import { strikeZone } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
 // Comportamientos opcionales de la IA enemiga (cada uno es un campo de ArenaEnemyDef). Todo determinista: el azar sale de roll().
@@ -16,6 +19,130 @@ export const roll = (seed: string): number => {
 };
 
 const cd = (actor: ArenaActor, key: string): number => actor.cooldownsMs[key] ?? 0;
+
+const alive = (actor: ArenaActor): boolean => actor.hp > 0 && actor.state !== "dead";
+const foesOf = (actor: ArenaActor, state: ArenaState): ArenaActor[] =>
+  state.actors.filter((other) => alive(other) && (other.side === "enemy") !== (actor.side === "enemy"));
+
+// Niveles que el jugador supera al enemigo (0..8): la IA se vuelve más agresiva con ellos.
+const levelOver = (actor: ArenaActor): number => {
+  const enemy = enemiesById[actor.defId];
+  return enemy ? levelBonus(enemy.recommendedLevel, actor.perks.playerLevel) : 0;
+};
+// Alcance de detección: +3 % por nivel efectivo de ventaja del jugador (tope +24 %).
+export const aggroOf = (actor: ArenaActor, def: ArenaEnemyDef): number => def.aggroRange * (1 + 0.03 * levelOver(actor));
+
+// Herido: menos de la mitad de vida, o acaba de beber una poción sin estar sano (la IA lo remata).
+export const isWounded = (target: ArenaActor): boolean =>
+  target.hp / target.maxHp < 0.5 || (cd(target, "potion") > 0 && target.hp / target.maxHp < 0.75);
+export const isDebuffed = (target: ArenaActor): boolean => target.buffs.some((buff) => buff.multiplier < 1);
+
+// Objetivo del enemigo: el más cercano; los oportunistas prefieren al herido (el de menos vida) a menos de 1,3 x su alcance.
+export const pickTarget = (actor: ArenaActor, state: ArenaState, def: ArenaEnemyDef | undefined): ArenaActor | undefined => {
+  const foes = foesOf(actor, state);
+  const near = foes.reduce<ArenaActor | undefined>((best, foe) => (!best || Math.abs(foe.x - actor.x) < Math.abs(best.x - actor.x) ? foe : best), undefined);
+  if (!def?.opportunist) return near;
+  const weak = foes.filter((foe) => isWounded(foe) && Math.abs(foe.x - actor.x) <= aggroOf(actor, def) * 1.3);
+  return weak.reduce<ArenaActor | undefined>((best, foe) => (!best || foe.hp / foe.maxHp < best.hp / best.maxHp ? foe : best), undefined) ?? near;
+};
+
+// Pinza: los enemigos `flank` cercanos al objetivo se reparten por orden de id entre ambos lados (par: izquierda, impar: derecha).
+// Quien aún no está en su lado camina hasta él (sin colisiones entre actores: lo cruza); null = comportarse normal.
+export const flankInput = (actor: ArenaActor, target: ArenaActor, state: ArenaState, def: ArenaEnemyDef): ArenaInput | null => {
+  if (!def.flank) return null;
+  const group = state.actors
+    .filter((other) => other.side === actor.side && alive(other) && arenaEnemyDefs[other.defId]?.flank && Math.abs(other.x - target.x) <= aggroOf(other, arenaEnemyDefs[other.defId]))
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  const slot = group.findIndex((other) => other.id === actor.id);
+  if (group.length < 2 || slot < 0) return null;
+  const side = slot % 2 === 0 ? -1 : 1;
+  const goal = target.x + side * def.attackRange * 0.85;
+  const wrongSide = (actor.x - target.x) * side < 0;
+  if (!wrongSide && Math.abs(target.x - actor.x) <= def.attackRange) return null; // ya en su lado y a tiro: ataca
+  if (Math.abs(goal - actor.x) <= 6) return null;
+  return { ...NO_INPUT, left: goal < actor.x, right: goal > actor.x };
+};
+
+// Arqueros/magos: alternan cada everyMs entre la banda cercana (minPx x 1,15) y la lejana (castRangePx x 0,85) para no ser un blanco fijo.
+export const repositionInput = (actor: ArenaActor, target: ArenaActor, state: ArenaState, def: ArenaEnemyDef): ArenaInput | null => {
+  if (!def.reposition || !def.kite || !def.castRangePx) return null;
+  const desired = Math.floor(state.timeMs / def.reposition.everyMs) % 2 ? def.kite.minPx * 1.15 : def.castRangePx * 0.85;
+  const gap = Math.abs(target.x - actor.x) - desired;
+  if (Math.abs(gap) <= 15) return NO_INPUT;
+  const toward = target.x > actor.x;
+  const goRight = gap > 0 ? toward : !toward;
+  const cornered = goRight ? actor.x >= state.width - 80 : actor.x <= 80;
+  return cornered ? NO_INPUT : { ...NO_INPUT, left: !goRight, right: goRight };
+};
+
+// --- Ataques con aviso en el suelo (areaCast del mago y moves de jefe) ---
+// Estado: flags.gWinding + cooldownsMs.gWind (aviso) + perks.gx0/gx1 (zona fijada al empezar) + perks.gmove (índice en def.moves, -1 = areaCast) + perks.gland (salto).
+export const GROUND_GAP_MS = 900; // pausa de ataque normal tras un golpe de zona
+const startGround = (actor: ArenaActor, move: number, x0: number, x1: number, telegraphMs: number, land?: number): void => {
+  actor.flags.gWinding = true;
+  actor.cooldownsMs.gWind = telegraphMs;
+  actor.perks = { ...actor.perks, gx0: x0, gx1: x1, gmove: move, gland: land ?? -1 };
+};
+
+// Decide (con el actor ya clonado) si empieza un ataque de zona. La vida manda: cada movimiento solo se activa por debajo de su hpBelow.
+export const beginGround = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): void => {
+  if (actor.flags.gWinding || actor.flags.slam || actor.flags.winding || actor.state === "attack" || actor.state === "dodge") return;
+  const distance = Math.abs(target.x - actor.x);
+  const ratio = actor.hp / actor.maxHp;
+  const cast = def.areaCast;
+  if (cast && cd(actor, "areaCast") <= 0 && distance <= cast.rangePx) {
+    actor.cooldownsMs.areaCast = cast.cooldownMs;
+    startGround(actor, -1, target.x - cast.radiusPx, target.x + cast.radiusPx, cast.telegraphMs);
+    return;
+  }
+  const dir = target.x >= actor.x ? 1 : -1;
+  for (const [index, move] of (def.moves ?? []).entries()) {
+    if (ratio > move.hpBelow || cd(actor, `mv${index}`) > 0 || distance > aggroOf(actor, def)) continue;
+    if (move.kind === "barrier") {
+      actor.cooldownsMs[`mv${index}`] = move.cooldownMs;
+      actor.buffs.push({ stat: "def", multiplier: move.defMult, remainingMs: move.durationMs });
+      return;
+    }
+    if (move.kind === "sweep" && distance <= move.lengthPx * 0.9) {
+      actor.cooldownsMs[`mv${index}`] = move.cooldownMs;
+      actor.facing = dir;
+      startGround(actor, index, dir > 0 ? actor.x - 20 : actor.x - move.lengthPx, dir > 0 ? actor.x + move.lengthPx : actor.x + 20, move.telegraphMs);
+      return;
+    }
+    if (move.kind === "leap" && distance >= move.minPx && distance <= move.rangePx) {
+      actor.cooldownsMs[`mv${index}`] = move.cooldownMs;
+      startGround(actor, index, target.x - move.radiusPx, target.x + move.radiusPx, move.telegraphMs, target.x);
+      return;
+    }
+  }
+};
+
+// Resuelve los avisos que acaban de terminar: golpea la zona fijada (el salto además aterriza en ella).
+export const resolveGround = (state: ArenaState): ArenaState => {
+  let next = state;
+  for (const boss of state.actors.filter((actor) => actor.side === "enemy" && alive(actor) && actor.flags.gWinding && cd(actor, "gWind") <= 0)) {
+    const def = arenaEnemyDefs[boss.defId];
+    const index = boss.perks.gmove ?? -1;
+    const move = index >= 0 ? def?.moves?.[index] : undefined;
+    const hit = move && move.kind !== "barrier" ? { power: 0, mult: move.damageMult, element: "physical" as const } : def?.areaCast ? { power: def.areaCast.power, mult: 1, element: def.areaCast.element } : null;
+    if (hit) next = strikeZone(next, boss.id, boss.perks.gx0, boss.perks.gx1, hit.power, hit.element, hit.mult);
+    const land = boss.perks.gland;
+    next = {
+      ...next,
+      actors: next.actors.map((actor) => actor.id !== boss.id ? actor : {
+        ...actor,
+        x: land >= 0 ? Math.min(next.width, Math.max(0, land)) : actor.x,
+        flags: { ...actor.flags, gWinding: false },
+        cooldownsMs: { ...actor.cooldownsMs, attack: Math.max(actor.cooldownsMs.attack ?? 0, GROUND_GAP_MS) },
+      }),
+    };
+  }
+  return next;
+};
+
+// El bot (y la UI) necesitan saber si un aviso de zona está a punto de caer sobre x.
+export const groundThreat = (foe: ArenaActor, x: number): boolean =>
+  !!foe.flags.gWinding && cd(foe, "gWind") <= DODGE_MS + 40 && x >= foe.perks.gx0 - 10 && x <= foe.perks.gx1 + 10;
 
 export const patternStep = (actor: ArenaActor, def: ArenaEnemyDef): "fast" | "heavy" | "summon" | undefined => {
   const steps = def.pattern?.steps;
@@ -48,6 +175,7 @@ export const behaviorInput = (actor: ArenaActor, target: ArenaActor, state: Aren
   const away = { left: target.x > actor.x, right: target.x < actor.x };
   const toward = { left: target.x < actor.x, right: target.x > actor.x };
 
+  if (actor.flags.gWinding) return NO_INPUT; // quieto: es el aviso del ataque de zona
   if (def.retreat && cd(actor, "retreat") > 0) {
     const cornered = actor.x <= 80 || actor.x >= state.width - 80;
     // Primero una voltereta hacia atrás (invulnerable) y luego se aleja caminando.
@@ -120,6 +248,7 @@ export const commitBehavior = (actor: ArenaActor, input: ArenaInput, state: Aren
     next.flags.winding = false;
     const step = patternStep(next, def);
     let cooldown = def.attackCooldownMs * haste;
+    if (def.opportunist && target && (isWounded(target) || isDebuffed(target))) cooldown *= 0.8;
     if (def.combo && !next.flags.comboPending) {
       next.flags.comboPending = true;
       cooldown = COMBO_GAP_MS;

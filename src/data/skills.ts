@@ -1,6 +1,7 @@
 import type { SkillDefinition } from "../types/game";
 import { decimal } from "../utils/decimal";
 import { skillEffectPatches } from "./skillEffects";
+import { chainPatches, chainSkills } from "./skillChains";
 
 type SkillOptions = Partial<Pick<SkillDefinition, "actionType" | "mpCost" | "cooldownTurns" | "power" | "element" | "combatEffect" | "runtimeEffectId" | "effectDescription" | "acquisitionDescription" | "testScenario">>;
 type SkillInput = Omit<SkillDefinition, "epBonus" | keyof SkillOptions> & SkillOptions & { epBonus?: number };
@@ -103,7 +104,7 @@ export const skills: SkillDefinition[] = [
   unique("fusionist", "Fusionist", "Facilita fusiones entre habilidades compatibles.", ["fusion", "magic"], { quizEligible: true, baseWeight: 2, origin: "reincarnation" }),
   unique("gluttony", "Gluttony", "Evolución de una habilidad de consumo y análisis.", ["predator", "hunger"], { origin: "evolution" }),
   { ...unique("beelzebuth", "Beelzebuth", "Evolución final de Gluttony: devora y devasta con energía oscura.", ["predator", "hunger", "dark"], { origin: "evolution" }), category: "ultimate" as const },
-  unique("raphael", "Raphael", "Analisis avanzado, prediccion y optimizacion de habilidades.", ["magic", "spirit", "adaptable"], { origin: "evolution", actionType: "passive" }),
+  ultimate("raphael", "Raphael, Señor de la Sabiduría", "Gran Sabio evolucionado: análisis, predicción y optimización absolutos.", ["magic", "spirit", "adaptable"]),
   unique("battle-master", "Battle Master", "Combina tecnica, fuerza y precision en combate fisico.", ["strength", "agility"], { origin: "fusion" }),
   unique("flame-immunity", "Inmunidad a las Llamas", "Anula completamente el dano de fuego.", ["fire", "elemental"], { origin: "fusion", actionType: "passive" }),
   unique("advanced-analysis", "Advanced Analysis", "Fusiona analisis, calculo y observacion en un unico proceso.", ["magic", "spirit"], { origin: "fusion", actionType: "passive" }),
@@ -165,6 +166,9 @@ export const skills: SkillDefinition[] = [
   unique("immortal", "Inmortal", "Evolución de Survivor: resistir a la muerte y regenerarse.", ["resilience", "adaptable"], { origin: "evolution" }),
   unique("soul-reaper", "Segador de Almas", "Evolución de Reaper: siega la vida y la absorbe.", ["undead", "shadow"], { origin: "evolution" }),
 
+  // Cadenas hacia definitivas de las habilidades del quiz (ver skillChains.ts).
+  ...chainSkills.map((entry) => entry.category === "ultimate" ? ultimate(entry.id, entry.name, entry.description, entry.tags) : unique(entry.id, entry.name, entry.description, entry.tags, { origin: "evolution" })),
+
   // Recetas de fusión con resultado fijo (ver skillFusionRecipes).
   unique("analytic-devourer", "Devorador Analítico", "Fusión de Gran Sabio y Depredador: analiza y devora.", ["magic", "predator"], { origin: "fusion", actionType: "passive" }),
   unique("superior-regeneration", "Regeneración Superior", "Fusión de Healer y Cuerpo Regenerativo.", ["nature", "resilience"], { origin: "fusion", actionType: "passive" }),
@@ -225,7 +229,7 @@ export const skills: SkillDefinition[] = [
   const defaults: Partial<SkillDefinition> = definition.actionType === "active"
     ? { mpCost: decimal(10), cooldownTurns: 2, power: decimal(20), element: definition.compatibilityTags.includes("fire") ? "fire" : definition.compatibilityTags.includes("dark") || definition.compatibilityTags.includes("shadow") ? "dark" : definition.compatibilityTags.includes("magic") || definition.compatibilityTags.includes("spirit") ? "magic" : "physical" }
     : {};
-  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(skillEffectPatches[definition.id] ?? {}), ...(configured[definition.id] ?? {}) };
+  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(skillEffectPatches[definition.id] ?? chainPatches[definition.id] ?? {}), ...(configured[definition.id] ?? {}) };
 });
 
 export const skillsById = Object.fromEntries(

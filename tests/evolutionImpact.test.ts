@@ -31,11 +31,11 @@ describe("impacto de las evoluciones", () => {
     }
   });
 
-  it("Verdadero Rey Demonio: x3 y MP x4 sobre Demon Slime", () => {
+  it("Verdadero Rey Demonio: x4 y MP x14 sobre Demon Slime", () => {
     const from = allRacesById["demon-slime"].baseStats;
     const to = allRacesById["true-demon-lord"].baseStats;
-    expect(to.str.div(from.str).toNumber()).toBeCloseTo(3, 1);
-    expect(to.mp.div(from.mp).toNumber()).toBeCloseTo(12, 0);
+    expect(to.str.div(from.str).toNumber()).toBeCloseTo(4, 1);
+    expect(to.mp.div(from.mp).toNumber()).toBeCloseTo(14, 0);
     expect(evolutionPowerGainPercent("slime", "demon-slime")).toBeGreaterThanOrEqual(80);
   });
 

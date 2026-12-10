@@ -6,9 +6,14 @@ export type SummonDef = { defId: string; statFactor: number; skills?: ArenaSkill
 
 const fireball: ArenaSkillSpec = { id: "ifrit-spirit-fireball", kind: "projectile", cooldownMs: 1800, mpCost: 0, power: 30, element: "fire", rangePx: 0 };
 
+const stormBreath: ArenaSkillSpec = { id: "veldora-storm-breath", kind: "area", cooldownMs: 2200, mpCost: 0, power: 120, element: "magic", rangePx: 260, debuff: { stat: "def", multiplier: 0.7, durationMs: 4000 } };
+const stoneFist: ArenaSkillSpec = { id: "colossus-slam", kind: "area", cooldownMs: 2400, mpCost: 0, power: 45, element: "physical", rangePx: 150 };
+
 export const summonDefs: Record<string, SummonDef> = {
   clone: { defId: "clone", statFactor: SUMMON_STAT_FACTOR, shape: { kind: "biped", color: "#a78bfa", w: 38, h: 58 } },
   construct: { defId: "construct", statFactor: 0.7, shape: { kind: "block", color: "#94a3b8", w: 46, h: 54 } },
+  colossus: { defId: "colossus", statFactor: 1.1, skills: [stoneFist], shape: { kind: "block", color: "#78716c", w: 60, h: 80 } },
+  veldora: { defId: "veldora-storm", statFactor: 1.5, skills: [stormBreath], shape: { kind: "flame", color: "#38bdf8", w: 70, h: 110 } },
   ifrit: { defId: "ifrit-spirit", statFactor: 0.8, skills: [fireball], shape: { kind: "flame", color: "#f97316", w: 42, h: 70 } },
 };
 

@@ -4,7 +4,7 @@ import { items, itemsById } from "../src/data/items";
 
 describe("catalogo de equipamiento", () => {
   it("registra objetos con slots, rarezas y fuentes validas", () => {
-    expect(items.length).toBeGreaterThanOrEqual(23);
+    expect(items.length).toBeGreaterThanOrEqual(63);
     for (const item of items) {
       expect(["weapon", "armor", "accessory"]).toContain(item.slot);
       expect(["common", "uncommon", "rare", "exceptional"]).toContain(item.rarity);
@@ -12,7 +12,7 @@ describe("catalogo de equipamiento", () => {
       expect(Object.values(item.statBonuses).every((value) => value.gte(0))).toBe(true);
       expect(item.epBonus.gte(0)).toBe(true);
       if (item.sourceEnemyId) expect(enemiesById[item.sourceEnemyId]).toBeTruthy();
-      expect(item.sourceEnemyId || item.sourceRecipeId || item.sourceShopOfferId).toBeTruthy();
+      expect(item.sourceEnemyId || item.sourceRecipeId || item.sourceShopOfferId || item.sourceAwakenItemId).toBeTruthy();
     }
   });
 

@@ -1,9 +1,11 @@
 import type { ShapeKind } from "../arena/shapes";
 import { enemiesById } from "./enemies";
+import { endgameArenaDefs } from "./endgameEnemies";
 import { arenaEnemyPower, cooldownLevelMultiplier, hpLevelMultiplier, levelBonus } from "../arena/enemyScale";
 import { createActor, toActorStats } from "../arena/sim";
 import type { StatKey } from "../types/game";
 import type { ArenaActor, ArenaSkillSpec, Debuff } from "../arena/types";
+import type { AiExtras } from "../arena/aiTypes";
 
 // Fase de jefe: al bajar de hpBelow (fracción de la vida) se activa una vez (flag) y aplica mejoras y/o invoca refuerzos.
 export type BossPhase = {
@@ -13,9 +15,9 @@ export type BossPhase = {
   summon?: { enemyId: string; count: number };
 };
 
-export type ArenaEnemyDef = {
+export type ArenaEnemyDef = AiExtras & {
   enemyId: string;
-  behavior: "melee" | "boss-wolf" | "boss-ifrit" | "boss-geld" | "boss-spider" | "boss-gabil" | "boss-orc-general" | "boss-falmuth" | "boss-zegion" | "boss-phobio";
+  behavior: "melee" | "boss-wolf" | "boss-ifrit" | "boss-geld" | "boss-spider" | "boss-gabil" | "boss-orc-general" | "boss-falmuth" | "boss-zegion" | "boss-phobio" | "boss-endgame";
   hpScale?: number; // multiplica la vida de enemies.ts solo en la arena (el combate por turnos no cambia); calibrado en tests/balanceBot.test.ts
   aggroRange: number;
   attackRange: number; // debe ser <= ATTACK_RANGE (70) o el golpe nunca alcanza
@@ -98,7 +100,7 @@ Object.assign(arenaEnemyDefs, {
   "falmuth-soldier": { enemyId: "falmuth-soldier", behavior: "melee", aggroRange: 480, attackRange: 58, attackCooldownMs: 1700, combo: true, windup: { minMs: 150, maxMs: 350 }, shape: { kind: "goblin", color: "#94a3b8", w: 40, h: 64 } },
   "falmuth-archer": { enemyId: "falmuth-archer", behavior: "melee", aggroRange: 600, attackRange: 50, attackCooldownMs: 1300, castRangePx: 460, skills: [arrow], kite: { minPx: 170 }, kiteMaxMs: 2500, shape: { kind: "goblin", color: "#a16207", w: 38, h: 62 } },
   "falmuth-mage": { enemyId: "falmuth-mage", behavior: "melee", aggroRange: 620, attackRange: 50, attackCooldownMs: 1300, castRangePx: 480, skills: [falmuthBolt], kite: { minPx: 190 }, kiteMaxMs: 2500, evade: { mode: "roll", chance: 0.3, cooldownMs: 4000 }, shape: { kind: "goblin", color: "#7c3aed", w: 38, h: 62 } },
-  "falmuth-knight": { enemyId: "falmuth-knight", behavior: "melee", hpScale: 1.2, aggroRange: 450, attackRange: 62, attackCooldownMs: 1700, windup: { minMs: 300, maxMs: 700 }, shape: { kind: "orc", color: "#cbd5e1", w: 50, h: 70 } },
+  "falmuth-knight": { enemyId: "falmuth-knight", behavior: "melee", hpScale: 0.8, aggroRange: 450, attackRange: 62, attackCooldownMs: 1700, windup: { minMs: 300, maxMs: 700 }, shape: { kind: "orc", color: "#cbd5e1", w: 50, h: 70 } },
   "falmuth-commander": { enemyId: "falmuth-commander", behavior: "boss-falmuth", hpScale: 1.7, aggroRange: 700, attackRange: 66, attackCooldownMs: 1400, charge: { minPx: 200, rangePx: 450, telegraphMs: 800, runMs: 800, cooldownMs: 9000, speedMult: 5, strMult: 1.3 }, rally: { rangePx: 500, cooldownMs: 10000, durationMs: 6000, buffs: [{ stat: "str", multiplier: 1.25 }], allyDefIds: falmuthAllies }, pattern: { steps: ["fast", "fast", "heavy", "summon"], fastCooldownMult: 0.85, heavy: { telegraphMs: 1000, radiusPx: 190, damageMult: 1 }, summon: { enemyId: "falmuth-soldier", count: 1, cap: 2 } }, phases: [{ flag: "enraged", hpBelow: 0.4, buffs: [{ stat: "str", multiplier: 1.3 }, { stat: "spd", multiplier: 1.3 }] }], shape: { kind: "orc", color: "#facc15", w: 64, h: 92 } },
   "labyrinth-golem": { enemyId: "labyrinth-golem", behavior: "melee", hpScale: 1.0, aggroRange: 380, attackRange: 66, attackCooldownMs: 1400, windup: { minMs: 400, maxMs: 900 }, charge: { minPx: 150, rangePx: 380, telegraphMs: 700, runMs: 700, cooldownMs: 8000, speedMult: 4, strMult: 1.3 }, shape: { kind: "orc", color: "#78716c", w: 56, h: 76 } },
   "labyrinth-weaver": { enemyId: "labyrinth-weaver", behavior: "melee", aggroRange: 500, attackRange: 55, attackCooldownMs: 1100, castRangePx: 380, skills: [labyrinthWeb], onHitDebuff: { stat: "def", multiplier: 0.9, durationMs: 4000 }, evade: { mode: "jump", chance: 0.5, cooldownMs: 3000 }, shape: { kind: "spider", color: "#166534", w: 56, h: 36 } },
@@ -120,6 +122,9 @@ Object.assign(arenaEnemyDefs, {
   "falmuth-knight-elite": { ...arenaEnemyDefs["falmuth-knight"], enemyId: "falmuth-knight-elite", damagePerk: 0.2, castRangePx: 320, skills: [guard], retreat: { hits: 5, windowMs: 3000, backMs: 600, cooldownMs: 8000 }, shape: { kind: "orc", color: "#e2e8f0", w: 54, h: 76 } },
   "beastman-warrior-elite": { ...arenaEnemyDefs["beastman-warrior"], enemyId: "beastman-warrior-elite", damagePerk: 0.2, charge: { minPx: 170, rangePx: 420, telegraphMs: 500, runMs: 700, cooldownMs: 7000, speedMult: 5, strMult: 1.3 }, shape: { kind: "wolf", color: "#92400e", w: 70, h: 48 } },
 } satisfies Record<string, ArenaEnemyDef>);
+
+// Capítulos 11-20 (niveles 31-60, endgameEnemies.ts).
+Object.assign(arenaEnemyDefs, endgameArenaDefs);
 
 // Los enemigos normales aguantan más (feedback: los básicos y las habilidades los eliminaban al instante); los jefes se calibran con su hpScale.
 // Sube de x1 (nivel 1: el primer slime sigue siendo fácil) a x1,4 desde el nivel 5.
