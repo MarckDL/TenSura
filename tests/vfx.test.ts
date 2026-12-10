@@ -33,6 +33,15 @@ describe("every mob has its own silhouette", () => {
   it("no enemy falls back to the generic biped/beast box", () => {
     for (const [id, def] of Object.entries(arenaEnemyDefs)) expect(["biped", "beast", "hero", "blob", "block"], id).not.toContain(def.shape.kind);
   });
+  it("humans, vampires, beastmen and dragonoids are humanoid silhouettes, not animals", () => {
+    const kind = (id: string) => arenaEnemyDefs[id].shape.kind;
+    expect(["lycan", "werewolf"]).toContain(kind("beastman-warrior"));
+    expect(["lycan", "werewolf"]).toContain(kind("phobio"));
+    expect(kind("forest-wolf")).toBe("wolf");
+    expect(kind("luminus")).toBe("vampire");
+    expect(kind("clayman-puppet")).toBe("puppet");
+    expect(kind("dragonoid-soldier")).toBe("dragonoid");
+  });
 });
 
 import { slashFor, slashPoints } from "../src/arena/vfx";

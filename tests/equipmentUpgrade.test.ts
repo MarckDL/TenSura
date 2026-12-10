@@ -37,7 +37,7 @@ describe("catálogo ampliado", () => {
     const mage = items.filter((i) => (i.statBonuses.mag?.gt(0) || i.statBonuses.mp?.gt(0)));
     expect(mage.length).toBeGreaterThanOrEqual(25);
     expect(Math.min(...mage.map((i) => i.requiredLevel))).toBeLessThanOrEqual(3);
-    expect(Math.max(...mage.map((i) => i.requiredLevel))).toBe(40);
+    expect(Math.max(...mage.map((i) => i.requiredLevel))).toBe(60);
     for (const slot of ["weapon", "armor", "accessory"]) expect(mage.some((i) => i.slot === slot && i.requiredLevel >= 30)).toBe(true);
   });
   it("los conjuntos referencian objetos existentes y de huecos distintos", () => {
