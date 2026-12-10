@@ -13,7 +13,7 @@ export function RankPanel() {
 
   return <section className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
     <h3 className="font-semibold text-amber-100">Rangos de habilidad</h3>
-    <p className="mt-1 text-xs text-slate-400">Base → Avanzada → Superior → Definitiva. Cada rango: activas +35 % de poder, -8 % de recarga y +20 % de MP; exige nivel 5, 15 y 25; pasivas y mejoras +30 % de su efecto; buffs e invocaciones duran +20 %. Definitiva: los ataques añaden un eco con el 50 % del poder. El rango Definitiva exige haber derrotado al Orc Lord.</p>
+    <p className="mt-1 text-xs text-slate-400">Base → Avanzada → Superior → Definitiva. Cada rango: activas +35 % de poder, -8 % de recarga y +20 % de MP; exige nivel 5, 15 y 25; pasivas y mejoras +30 % de su efecto; buffs e invocaciones duran +20 %. Definitiva: los ataques añaden un eco con el 50 % del poder. Sentidos, Depredador, utilidades y Superviviente mejoran con cifras propias (alcance del análisis, curación y copia al devorar, regeneración…): compara «Ahora» y «Después». El rango Definitiva exige haber derrotado al Orc Lord.</p>
     <div className="mt-3 grid max-h-[28rem] gap-3 overflow-auto md:grid-cols-2">
       {owned.map((skill) => {
         const rank = player.skillRanks[skill.id] ?? 0;

@@ -18,4 +18,16 @@ export const materialSellValues: Record<string, number> = {
   "Insignia Orca": 22,
   "Núcleo Ígneo": 50,
   "Núcleo de Orc Lord": 100,
+  // Capítulos 8-10 (Falmuth, Laberinto, Carrion): valen más que los del capítulo 7 salvo el núcleo del Orc Lord.
+  "Insignia de Falmuth": 28,
+  "Placa de Acero Sagrado": 34,
+  "Sello del Comandante": 120,
+  "Fragmento de Piedra Mágica": 40,
+  "Quitina del Laberinto": 45,
+  "Núcleo de Zegion": 150,
+  "Garra de Bestia": 52,
+  "Pluma de Carrion": 58,
+  "Colmillo de Phobio": 180,
+  "Hierba Hipokute": 3, // por debajo del precio de compra (8): sin bucle de dinero
+  "Hierba Hipokute Fresca": 8,
 };

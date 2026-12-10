@@ -1,11 +1,13 @@
 import type { CombatEffectDefinition, CombatElement, SkillDefinition, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
+import { clampRank, rankPassiveMult } from "./skillRanks";
 
 // Efectos concretos de cada habilidad, inspirados en la novela. Se aplican sobre el catálogo en skills.ts.
 type Patch = Partial<SkillDefinition>;
 
 // Ventajas que da SOLO poseer la habilidad (no hace falta equiparla): fuera del combate o al devorar.
-export type OwnershipPerks = { devourHeal?: number; devourMp?: number; fragmentBonus?: number; sellBonus?: number; xpBonus?: number };
+// practiceBonus: probabilidad de +1 práctica extra por resto; stealChance: probabilidad de copiar una habilidad del enemigo devorado.
+export type OwnershipPerks = { devourHeal?: number; devourMp?: number; fragmentBonus?: number; practiceBonus?: number; stealChance?: number; sellBonus?: number; xpBonus?: number };
 
 const stat = (s: StatKey, percent: number): CombatEffectDefinition => ({ kind: "stat-buff", stat: s, percent });
 const resist = (element: CombatElement, percent: number): CombatEffectDefinition => ({ kind: "resistance", element, percent });
@@ -23,16 +25,18 @@ const buffs = (mp: number, cd: number, list: [StatKey, number][], turns: number,
   active(mp, cd, { kind: "buffs", buffs: list.map(([s, percent]) => ({ stat: s, percent })), durationTurns: turns, ...(allies ? { allies } : {}) }, text);
 
 export const ownershipPerks: Record<string, OwnershipPerks> = {
-  predator: { devourHeal: 0.1 },
-  gluttony: { devourHeal: 0.15 },
-  beelzebuth: { devourHeal: 0.25, devourMp: 0.1 },
+  predator: { devourHeal: 0.1, stealChance: 0.03 },
+  gluttony: { devourHeal: 0.15, stealChance: 0.1, fragmentBonus: 0.04, practiceBonus: 0.25 },
+  beelzebuth: { devourHeal: 0.25, devourMp: 0.1, stealChance: 0.18, fragmentBonus: 0.08, practiceBonus: 0.5 },
   "devouring-core": { devourHeal: 0.2 },
   hunger: { devourHeal: 0.05 },
   mammon: { sellBonus: 0.25 },
   "analytic-devourer": { devourHeal: 0.18 },
   gourmand: { devourMp: 0.1 },
   gourmet: { devourMp: 0.05 },
-  researcher: { fragmentBonus: 0.2 },
+  researcher: { fragmentBonus: 0.05 },
+  degenerate: { fragmentBonus: 0.02 },
+  fusionist: { fragmentBonus: 0.02 },
   "godly-craftsman": { sellBonus: 0.15 },
   "material-creation": { sellBonus: 0.05 },
   creator: { sellBonus: 0.05 },
@@ -60,7 +64,7 @@ export const skillEffectPatches: Record<string, Patch> = {
   beelzebuth: { actionType: "active", mpCost: decimal(35), cooldownTurns: 5, power: decimal(60), element: "dark", combatEffect: { kind: "fusion", parts: [{ shape: "area", element: "dark", power: 60 }, { shape: "heal", element: "dark", power: 0.12 }] }, effectDescription: "Devoración total: gran golpe oscuro en área que además te cura. Devorar cura un 25 % y devuelve MP." },
   raphael: passive(multi({ kind: "advisor" }, { kind: "damage-modifier", percent: 0.15 }, { kind: "regeneration", percentMaxHp: 0.01 }, stat("mag", 0.2)), "Análisis y optimización: ves a los enemigos, golpeas más fuerte, te regeneras y tu magia crece."),
   "battle-master": passive(multi({ kind: "damage-modifier", percent: 0.15 }, stat("def", 0.1)), "Maestría de combate: más daño y defensa."),
-  "flame-immunity": passive(resist("fire", 0.9), "Casi inmune al fuego (90 % menos daño)."),
+  "flame-immunity": passive(resist("fire", 0.5), "Resistencia mayor al fuego (50 % menos daño; con rangos llega al tope de 90 %)."),
   "advanced-analysis": passive(multi({ kind: "advisor" }, stat("mag", 0.15)), "Análisis completo de los enemigos y más poder mágico."),
   "devouring-core": passive({ kind: "lifesteal", percent: 0.08 }, "Núcleo devorador: robas vida al golpear y devorar cura un 20 %."),
   "godly-craftsman": passive(undefined, "Maestro herrero: vendes materiales un 15 % más caro."),
@@ -93,7 +97,7 @@ export const skillEffectPatches: Record<string, Patch> = {
   spearhead: strike(14, 3, "physical", 40, "projectile", "Estocada penetrante a distancia."),
   starved: passive(multi({ kind: "lifesteal", percent: 0.08 }, stat("str", 0.08)), "Hambre: más fuerza y robo de vida."),
   suppressor: strike(14, 3, "magic", 20, "projectile", "Suprime el poder mágico del objetivo.", { stat: "mag", percent: -0.5, turns: 3 }),
-  survivor: passive({ kind: "survive" }, "Superviviente: sobrevives con 1 de vida a un golpe mortal (una vez por combate)."),
+  survivor: passive({ kind: "survive" }, "Superviviente: sobrevives con 1 de vida a un golpe mortal (una vez por combate); cada rango añade regeneración."),
   thrower: strike(6, 1, "physical", 30, "projectile", "Lanzamiento rápido y barato."),
   traveler: passive(stat("spd", 0.12), "Viajero: +12 % de velocidad."),
   tuner: passive(stat("mp", 0.2), "Afinador: +20 % de MP."),
@@ -148,8 +152,27 @@ export const skillEffectPatches: Record<string, Patch> = {
   "dragon-eye": passive(multi({ kind: "advisor" }, { kind: "damage-modifier", percent: 0.1 }), "Ojo de dragón: ves debilidades y golpeas un 10 % más."),
 };
 
-// Mejor valor (devourHeal) o suma (el resto) de una ventaja entre las habilidades poseídas.
-export const ownedPerk = (perk: keyof OwnershipPerks, ownedIds: string[]): number => {
-  const values = ownedIds.map((id) => ownershipPerks[id]?.[perk] ?? 0);
-  return perk === "devourHeal" ? Math.max(0, ...values) : values.reduce((total, value) => total + value, 0);
+// Depredador mejora a mano en cada rango (curación, MP, fragmentos, práctica y copia de habilidades); el resto escala por rankPassiveMult.
+const predatorRanks: OwnershipPerks[] = [
+  { devourHeal: 0.1, stealChance: 0.03 },
+  { devourHeal: 0.15, stealChance: 0.05 },
+  { devourHeal: 0.2, devourMp: 0.05, fragmentBonus: 0.04, practiceBonus: 0.25, stealChance: 0.08 },
+  { devourHeal: 0.3, devourMp: 0.1, fragmentBonus: 0.08, practiceBonus: 0.5, stealChance: 0.12 },
+];
+
+// Ventajas de poseer la habilidad según su rango.
+export const perksAt = (id: string, rank = 0): OwnershipPerks => {
+  const r = clampRank(rank);
+  if (id === "predator") return predatorRanks[r];
+  const base = ownershipPerks[id];
+  if (!base || r === 0) return base ?? {};
+  const m = rankPassiveMult(r);
+  return Object.fromEntries(Object.entries(base).map(([key, value]) => [key, Math.min(1, Math.round(value * m * 1e4) / 1e4)]));
+};
+
+const maxPerks: (keyof OwnershipPerks)[] = ["devourHeal", "practiceBonus", "stealChance"];
+// Mejor valor (curación, práctica extra, copia) o suma (el resto) de una ventaja entre las habilidades poseídas, con su rango.
+export const ownedPerk = (perk: keyof OwnershipPerks, ownedIds: string[], ranks: Record<string, number> = {}): number => {
+  const values = ownedIds.map((id) => perksAt(id, ranks[id] ?? 0)[perk] ?? 0);
+  return maxPerks.includes(perk) ? Math.max(0, ...values) : values.reduce((total, value) => total + value, 0);
 };

@@ -1,5 +1,5 @@
 import { HEAL_ALLY_RANGE } from "./constants";
-import { DEFINITIVE_ECHO, clampRank, summonCountForRank, rankCooldownMult, rankDurationMult, rankMpMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
+import { DEFINITIVE_ECHO, SURVIVE_REGEN_PER_RANK, clampRank, summonCountForRank, rankCooldownMult, rankDurationMult, rankMpMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
 import { skillsById } from "../data/skills";
 import type { SkillDefinition } from "../types/game";
 import { MAX_RESISTANCE } from "./constants";
@@ -110,6 +110,7 @@ export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[], rank
         next.perks[key] = (next.perks[key] ?? 0) + single.percent * m;
       } else if (single.kind === "survive") {
         next.flags = { ...next.flags, survive: true };
+        next.regenPctPerSec += SURVIVE_REGEN_PER_RANK * clampRank(ranks[id]);
       } else if (single.kind === "stat-buff" && single.durationTurns === undefined) {
         const gain = 1 + single.percent * m;
         next.stats[single.stat] *= gain;

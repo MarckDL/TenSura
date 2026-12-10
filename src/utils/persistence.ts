@@ -20,6 +20,7 @@ import { stages } from "../data/stages";
 import { enemiesById } from "../data/enemies";
 import { evolutionsById } from "../data/evolutions";
 import { itemsById } from "../data/items";
+import { potionsById } from "../data/potions";
 import { quizQuestions } from "../data/quizQuestions";
 import { missionsById } from "../data/missions";
 import { skillsById } from "../data/skills";
@@ -79,12 +80,15 @@ export type PersistedAlly = {
   buildingId: string | null;
 };
 
+export type PersistedGarden = { plots: (number | null)[] };
+
 export type PersistedAllyState = { allies: PersistedAlly[] };
 
 export type PersistedMissions = { accepted: Record<string, number>; completed: string[] };
 
 export type SaveSnapshot = {
   missions?: PersistedMissions;
+  garden?: PersistedGarden;
   version: number;
   savedAt: number;
   player: PersistedPlayerState;
@@ -208,7 +212,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
   const inventory: Record<string, number> = {};
   if (source.inventory && typeof source.inventory === "object") {
     for (const [itemId, quantity] of Object.entries(source.inventory)) {
-      if (has(itemsById, itemId) && safeInt(quantity, 1)) inventory[itemId] = quantity;
+      if ((has(itemsById, itemId) || has(potionsById, itemId)) && safeInt(quantity, 1)) inventory[itemId] = quantity;
     }
   }
 
@@ -266,6 +270,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     skillRanks: validRanks(source.skillRanks, ownedSkillIds),
     skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.slice(0, MAX_ARRAY).filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],
+    ...(source.basicAttackMode === "melee" || source.basicAttackMode === "magic" || source.basicAttackMode === "auto" ? { basicAttackMode: source.basicAttackMode } : {}),
   };
 };
 
@@ -355,6 +360,12 @@ const validateStages = (raw: unknown): { clearedStageIds: string[]; killCounts: 
   };
 };
 
+// Huerto: hasta 4 parcelas con marca de tiempo entera o null; lo demás se descarta.
+const validateGarden = (raw: unknown): PersistedGarden => {
+  const plots = isObject(raw) && Array.isArray(raw.plots) ? raw.plots.slice(0, 4) : [];
+  return { plots: Array.from({ length: 4 }, (_, i) => (safeInt(plots[i], 0) ? (plots[i] as number) : null)) };
+};
+
 const validateMissions = (raw: unknown): PersistedMissions => {
   if (!isObject(raw)) return { accepted: {}, completed: [] };
   const accepted: Record<string, number> = {};
@@ -411,6 +422,7 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
     quiz,
     stages: stagesState,
     missions: validateMissions(source.missions),
+    garden: validateGarden(source.garden),
     city,
     allies,
     offline,

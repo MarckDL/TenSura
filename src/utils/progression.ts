@@ -5,7 +5,7 @@ import type { AttributeBonuses, PlayerState, StatInput, StatKey, Stats } from ".
 import { decimal } from "./decimal";
 import { createStats } from "./stats";
 
-export const experienceToNextLevel = (level: number): Decimal => decimal(Math.round(80 * level ** 1.5));
+export const experienceToNextLevel = (level: number): Decimal => decimal(100 * level ** 2);
 
 export const createAttributeBonuses = (): AttributeBonuses => ({
   hp: 0,

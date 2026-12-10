@@ -51,7 +51,7 @@ describe("evolucion de razas", () => {
   it("las formas posteriores exigen jefes derrotados", () => {
     unlockRoute();
     usePlayerStore.setState((state) => ({
-      player: { ...state.player, raceId: "high-orc", level: 30, souls: decimal(99999), materials: { "Núcleo de Orc Lord": decimal(1), "Piel de Orc": decimal(8) } },
+      player: { ...state.player, raceId: "high-orc", level: 30, souls: decimal(99999), materials: { "Núcleo de Orc Lord": decimal(3), "Piel de Orc": decimal(18) } },
     }));
     usePlayerStore.getState().evolve("high-orc-to-orc-lord");
     expect(usePlayerStore.getState().player.raceId).toBe("high-orc");
@@ -102,11 +102,12 @@ describe("evolucion de razas", () => {
   it("consume costes, cambia raza y conserva build, equipo y habilidades", () => {
     unlockRoute();
     usePlayerStore.getState().applyQuizResult({ raceId: "slime", skillIds: ["predator", "great-sage"] });
-    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: xpToReach(8) + 25, materials: [], skillIds: [] });
-    for (let index = 0; index < 5; index += 1) {
+    useGameStore.getState().recordStageClear("jura-wolf-lair");
+    usePlayerStore.getState().grantCombatRewards({ souls: 1200, experience: xpToReach(12) + 25, materials: [], skillIds: [] });
+    for (let index = 0; index < 12; index += 1) {
       usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Gel de Slime"] });
     }
-    usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Núcleo Ígneo"] });
+    for (let index = 0; index < 3; index += 1) usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Núcleo Ígneo"] });
     usePlayerStore.getState().allocateAttribute("hp", 2);
     usePlayerStore.getState().addItem("slime-gel-charm");
     usePlayerStore.getState().equipItem("slime-gel-charm");
@@ -116,10 +117,10 @@ describe("evolucion de razas", () => {
     const after = usePlayerStore.getState().player;
 
     expect(after.raceId).toBe("demon-slime");
-    expect(after.level).toBe(8);
+    expect(after.level).toBe(12);
     expect(after.experience.toNumber()).toBe(25);
     expect(after.attributeBonuses.hp).toBe(2);
-    expect(after.attributePoints).toBe(12);
+    expect(after.attributePoints).toBe(20);
     expect(after.skillIds).toEqual(["predator", "great-sage"]);
     expect(after.inventory["slime-gel-charm"]).toBe(1);
     expect(after.equippedItemIds.accessory).toBe("slime-gel-charm");
@@ -134,11 +135,12 @@ describe("evolucion de razas", () => {
 
   it("no permite aplicar dos veces la misma evolucion", () => {
     unlockRoute();
-    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: xpToReach(8), materials: [], skillIds: [] });
-    for (let index = 0; index < 5; index += 1) {
+    useGameStore.getState().recordStageClear("jura-wolf-lair");
+    usePlayerStore.getState().grantCombatRewards({ souls: 1200, experience: xpToReach(12), materials: [], skillIds: [] });
+    for (let index = 0; index < 12; index += 1) {
       usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Gel de Slime"] });
     }
-    usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Núcleo Ígneo"] });
+    for (let index = 0; index < 3; index += 1) usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Núcleo Ígneo"] });
     usePlayerStore.getState().evolve("slime-to-demon-slime");
     const before = usePlayerStore.getState().player;
     usePlayerStore.getState().evolve("slime-to-demon-slime");

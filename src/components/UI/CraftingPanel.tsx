@@ -4,14 +4,14 @@ import { itemsById } from "../../data/items";
 import { recipeForgeLevel } from "../../data/forgeTiers";
 import { recipes } from "../../data/recipes";
 import { useCityStore } from "../../store/useCityStore";
-import { useGameStore } from "../../store/useGameStore";
+import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
 
 export function CraftingPanel() {
   const player = usePlayerStore((state) => state.player);
   const craft = usePlayerStore((state) => state.craft);
-  const defeatedEnemyIds = useGameStore((state) => state.defeatedEnemyIds);
+  const game = useGameStore();
   const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -24,7 +24,7 @@ export function CraftingPanel() {
         {recipes.map((recipe) => {
           const output = itemsById[recipe.outputItemId];
           const enemy = enemiesById[recipe.requiredEnemyId];
-          const defeated = defeatedEnemyIds.includes(recipe.requiredEnemyId);
+          const defeated = hasDefeated(game, recipe.requiredEnemyId);
           const enoughSouls = player.souls.gte(recipe.soulCost);
           const enoughMaterials = Object.entries(recipe.materialCosts).every(([material, required]) => (player.materials[material]?.gte(required) ?? false));
           const forgeReady = forgeLevel >= recipeForgeLevel(recipe.id);

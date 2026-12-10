@@ -21,12 +21,20 @@ export const practiceSkillsByEnemyId: Record<string, string[]> = {
   ifrit: ["ifrit-summon"],
 };
 
-// Devorar un enemigo da 1 de práctica a cada habilidad de su lista; las poderosas piden más.
-const STRONG_PRACTICE = 12;
+// Devorar un enemigo da 1 de práctica a cada habilidad de su lista (Depredador de rango alto puede dar +1).
+// Antes: 5 devoraciones (12 las poderosas) y todas las de la lista a la vez. Ahora cuesta 4 veces más (20 / 48) y
+// las habilidades de la lista se desbloquean escalonadas (+25 % por posición, tope x2) para no regalar varias de golpe.
+export const PRACTICE_BASE = 20;
+const STRONG_PRACTICE = 48;
+export const FRAGMENT_BASE_CHANCE = 0.08; // antes 30 %: devorar da un fragmento mucho menos a menudo
 const strongPractice = ["martial-master", "royal-beast", "absolute-severance", "pride", "engorger", "severer"];
-export const practiceRequiredProgress: Record<string, number> = Object.fromEntries(
-  [...new Set(Object.values(practiceSkillsByEnemyId).flat())].map((skillId) => [skillId, strongPractice.includes(skillId) ? STRONG_PRACTICE : 5]),
-);
+export const practiceRequiredProgress: Record<string, number> = {};
+for (const list of Object.values(practiceSkillsByEnemyId)) {
+  list.forEach((skillId, index) => {
+    const required = strongPractice.includes(skillId) ? STRONG_PRACTICE : Math.round(PRACTICE_BASE * Math.min(2, 1 + 0.25 * index));
+    practiceRequiredProgress[skillId] = Math.min(practiceRequiredProgress[skillId] ?? Infinity, required);
+  });
+}
 
 export const skillFusionRecipes: SkillFusionRecipe[] = [
   { id: "fusion-battle-master", name: "Maestría de Batalla", description: "Fusiona Fighter y Martial Master.", requiredSkillIds: ["fighter", "martial-master"], outputSkillId: "battle-master", requiredFragments: { fighter: 2, "martial-master": 2 }, soulCost: decimal(250), requiredLabSkillId: "fusionist" },

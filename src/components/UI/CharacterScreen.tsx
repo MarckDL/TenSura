@@ -7,6 +7,7 @@ import { formatDecimal } from "../../utils/decimal";
 import { experienceToNextLevel, statsForLevel } from "../../utils/progression";
 import { EvolutionPanel } from "./EvolutionPanel";
 import { InventoryPanel } from "./InventoryPanel";
+import { RaceAvatar } from "./RaceAvatar";
 import { StatCard } from "./StatCard";
 
 const statLabels: Record<StatKey, string> = { hp: "HP", mp: "MP", str: "STR", mag: "MAG", def: "DEF", spd: "SPD" };
@@ -23,11 +24,14 @@ export function CharacterScreen() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-      <header>
+      <header className="flex items-start gap-4">
+        <RaceAvatar raceId={race.id} />
+        <div>
         <h2 className="text-2xl font-bold text-white">{race.name}</h2>
         <p className="text-sm text-sky-300">{race.family} · Nivel {player.level} · EP {formatDecimal(player.ep)}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {race.traits.map((trait) => <span key={trait} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs text-sky-100">{trait}</span>)}
+        </div>
         </div>
       </header>
 

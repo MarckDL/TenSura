@@ -1,6 +1,7 @@
 import { SkillCodexPanel } from "./SkillCodexPanel";
 import { SageAdvicePanel } from "./SageAdvicePanel";
 import { RankPanel } from "./RankPanel";
+import { BasicAttackSelector } from "./BasicAttackSelector";
 import { SkillLoadoutPanel } from "./SkillLoadoutPanel";
 
 export function SkillsScreen() {
@@ -11,6 +12,7 @@ export function SkillsScreen() {
         Equipa hasta 4 activas (teclas 1-4 en combate) y 4 pasivas. Cada habilidad dice qué hace de verdad en la pelea.
         Para fusionar o evolucionar, construye el Taller de Habilidades en Tempest.
       </p>
+      <BasicAttackSelector />
       <SkillLoadoutPanel />
       <SageAdvicePanel />
       <RankPanel />

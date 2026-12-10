@@ -1,11 +1,11 @@
-import { practiceSkillsByEnemyId } from "../data/skillProgression";
+import { FRAGMENT_BASE_CHANCE, practiceSkillsByEnemyId } from "../data/skillProgression";
 import type { StageDef } from "../data/stages";
 import { enemiesById } from "../data/enemies";
 import { useAllyStore } from "../store/useAllyStore";
 import { useCityStore } from "../store/useCityStore";
 import { useGameStore } from "../store/useGameStore";
 import { usePlayerStore } from "../store/usePlayerStore";
-import type { CombatRewards } from "../types/game";
+import type { CombatRewards, DevourEntry } from "../types/game";
 import { ownedPerk } from "../data/skillEffects";
 import { DEVOUR_HEAL_FRACTION, DEVOUR_RANGE } from "./constants";
 import type { ArenaState } from "./types";
@@ -35,9 +35,13 @@ const sumRewards = (enemyIds: string[]): CombatRewards =>
 
 // Solo una victoria da recompensas; una derrota no deja nada ni desbloquea la siguiente etapa.
 export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: CombatRewards | null } => {
-  if (state.status !== "won") return { rewards: null };
+  if (state.status !== "won") {
+    clearDevourLog();
+    return { rewards: null };
+  }
   const killed = state.actors.filter((actor) => actor.side === "enemy" && (actor.hp <= 0 || actor.state === "dead"));
-  const rewards = sumRewards(killed.map((actor) => actor.defId));
+  const rewards: CombatRewards = { ...sumRewards(killed.map((actor) => actor.defId)), devoured: [...devourLog] };
+  clearDevourLog();
   usePlayerStore.getState().grantCombatRewards(rewards);
   useGameStore.getState().recordStageClear(stage.id);
   for (const actor of killed) {
@@ -55,7 +59,21 @@ export const canDevour = (): boolean => {
   return skillIds.includes("predator") || skillIds.includes("gluttony") || skillIds.includes("beelzebuth");
 };
 
-// Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura según tus habilidades (10 % base).
+// Registro de lo absorbido en la etapa en curso (módulo, no store). devourCorpse lo llena; resolveStage lo copia a
+// rewards.devoured y lo vacía, y también se vacía si el reloj de la arena retrocede (etapa nueva tras huir o perder).
+export const devourLog: DevourEntry[] = [];
+let lastDevourMs = 0;
+export const clearDevourLog = () => { devourLog.length = 0; lastDevourMs = 0; };
+
+// Tirada determinista 0..99 (FNV-1a sobre tiempo de sim, salt, resto y etiqueta): sin Math.random.
+const roll = (timeMs: number, salt: number, corpseId: string, tag: string): number => {
+  let h = 2166136261;
+  for (const char of `${Math.floor(timeMs)}|${salt}|${corpseId}|${tag}`) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
+  return (h >>> 0) % 100;
+};
+
+// Devorar: consume el cadáver más cercano (<= 90 px). Según el rango de Depredador (y otras habilidades) cura, devuelve MP,
+// da práctica (a veces +1), fragmentos y puede copiar una habilidad del enemigo con el rango que él tenía.
 export const devourCorpse = (state: ArenaState, playerId: string, allowed: boolean, anyRange = false, salt = 0): ArenaState => {
   const player = state.actors.find((actor) => actor.id === playerId);
   if (!allowed || !player || player.hp <= 0) return state;
@@ -65,15 +83,35 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
   const corpse = reachable[0];
   if (!corpse) return state;
 
+  if (state.timeMs < lastDevourMs) devourLog.length = 0;
+  lastDevourMs = state.timeMs;
   const store = usePlayerStore.getState();
-  const owned = [...store.player.skillIds, ...store.player.intrinsicSkillIds];
-  const heal = Math.max(DEVOUR_HEAL_FRACTION, ownedPerk("devourHeal", owned));
-  const mpBack = ownedPerk("devourMp", owned);
-  const fragmentLimit = 3 + Math.round(ownedPerk("fragmentBonus", owned) * 10);
-  store.grantSkillPractice(corpse.defId);
+  const ids = [...store.player.skillIds, ...store.player.intrinsicSkillIds];
+  const ranks = store.player.skillRanks;
+  const heal = Math.max(DEVOUR_HEAL_FRACTION, ownedPerk("devourHeal", ids, ranks));
+  const mpBack = ownedPerk("devourMp", ids, ranks);
+  const entry: DevourEntry = { enemyId: corpse.defId, practice: {}, fragments: {}, healFraction: heal, mpFraction: mpBack };
+
+  const extraPractice = roll(state.timeMs, salt, corpse.id, "practice") < Math.round(ownedPerk("practiceBonus", ids, ranks) * 100) ? 1 : 0;
+  const amount = 1 + extraPractice;
+  const practiced = (practiceSkillsByEnemyId[corpse.defId] ?? []).filter((skillId) => !ids.includes(skillId));
+  store.grantSkillPractice(corpse.defId, amount);
+  for (const skillId of practiced) entry.practice[skillId] = amount;
+
   const fragmentSkill = practiceSkillsByEnemyId[corpse.defId]?.[0];
-  // 30 % de fragmento, determinista según el tiempo de la partida (sin Math.random).
-  if (fragmentSkill && (Math.floor(state.timeMs) + salt * 3) % 10 < fragmentLimit) store.addSkillFragments(fragmentSkill, 1);
+  const fragmentChance = Math.round((FRAGMENT_BASE_CHANCE + ownedPerk("fragmentBonus", ids, ranks)) * 100);
+  if (fragmentSkill && roll(state.timeMs, salt, corpse.id, "fragment") < fragmentChance) {
+    store.addSkillFragments(fragmentSkill, 1);
+    entry.fragments[fragmentSkill] = 1;
+  }
+
+  const stealable = enemiesById[corpse.defId]?.stealableSkills ?? [];
+  if (stealable.length > 0 && roll(state.timeMs, salt, corpse.id, "steal") < Math.round(ownedPerk("stealChance", ids, ranks) * 100)) {
+    const pick = stealable[roll(state.timeMs, salt, corpse.id, "pick") % stealable.length];
+    const result = store.stealSkill(pick.skillId, pick.rank);
+    if (result !== "none") entry.copied = { skillId: pick.skillId, rank: pick.rank, upgraded: result === "upgrade" };
+  }
+  devourLog.push(entry);
 
   return {
     ...state,

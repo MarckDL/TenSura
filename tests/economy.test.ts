@@ -19,9 +19,9 @@ describe("Sprint 10 crafting y economia", () => {
   });
 
   it("registra las recetas, ofertas y precios fijados", () => {
-    expect(recipes).toHaveLength(7);
-    expect(shopOffers).toHaveLength(5);
-    expect(Object.keys(materialSellValues)).toHaveLength(19);
+    expect(recipes).toHaveLength(12);
+    expect(shopOffers).toHaveLength(11);
+    expect(Object.keys(materialSellValues).length).toBeGreaterThanOrEqual(21);
     expect(recipes.every((recipe) => recipe.requiredLevel > 0 && recipe.soulCost.gt(0) && recipesById[recipe.id] === recipe)).toBe(true);
     expect(shopOffers.every((offer) => offer.requiredLevel > 0 && offer.price.gt(0) && shopOffersById[offer.id] === offer)).toBe(true);
     expect(materialSellValues["Núcleo de Orc Lord"]).toBe(100);

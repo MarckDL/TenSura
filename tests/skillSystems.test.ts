@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { practiceRequiredProgress } from "../src/data/skillProgression";
 import { skillsById } from "../src/data/skills";
 import { useCombatStore } from "../src/store/useCombatStore";
 import { useGameStore } from "../src/store/useGameStore";
@@ -12,8 +13,12 @@ describe("Sprint 12 ecosistema de habilidades", () => {
   });
 
   it("acumula practica determinista y permite reclamar una habilidad", () => {
-    for (let index = 0; index < 5; index += 1) usePlayerStore.getState().grantSkillPractice("goblin-scout");
-    expect(usePlayerStore.getState().player.skillPractice.fighter).toBe(5);
+    const required = practiceRequiredProgress.fighter;
+    for (let index = 0; index < required - 1; index += 1) usePlayerStore.getState().grantSkillPractice("goblin-scout");
+    usePlayerStore.getState().claimPracticeSkill("fighter");
+    expect(usePlayerStore.getState().player.skillIds).not.toContain("fighter");
+    usePlayerStore.getState().grantSkillPractice("goblin-scout");
+    expect(usePlayerStore.getState().player.skillPractice.fighter).toBe(required);
     usePlayerStore.getState().claimPracticeSkill("fighter");
     expect(usePlayerStore.getState().player.skillIds).toContain("fighter");
   });

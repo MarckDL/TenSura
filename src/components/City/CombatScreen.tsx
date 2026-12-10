@@ -1,15 +1,23 @@
 import { useRef, useState } from "react";
 import { canDevour } from "../../arena/outcome";
 import { enemiesById } from "../../data/enemies";
+import { rankLabel } from "../../data/skillRanks";
+import { skillsById } from "../../data/skills";
 import { stages, type StageDef } from "../../data/stages";
 import { useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
-import type { CombatRewards } from "../../types/game";
+import type { CombatRewards, DevourEntry } from "../../types/game";
 import { ArenaCanvas } from "../Arena/ArenaCanvas";
 import { Bestiary } from "./Bestiary";
 
 const stageDrops = (stage: StageDef): string => [...new Set(stage.waves.flatMap((wave) => enemiesById[wave.enemyId].rewards.materials))].join(", ");
 const stageLevel = (stage: StageDef): number => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
+
+// Capítulos en orden de campaña, con sus etapas.
+const chapters = [...new Set(stages.map((stage) => stage.chapter))].sort((a, b) => a - b).map((chapter) => {
+  const inChapter = stages.filter((stage) => stage.chapter === chapter);
+  return { chapter, name: inChapter[0].chapterName, stages: inChapter };
+});
 
 const stageName = (id: string) => stages.find((stage) => stage.id === id)?.name ?? id;
 
@@ -21,7 +29,31 @@ const groupMaterials = (materials: string[]) => {
   return Object.entries(counts);
 };
 
-function ResultDialog({ result, onClose }: { result: Result; onClose: () => void }) {
+const skillName = (id: string) => skillsById[id]?.name ?? id;
+const listSkills = (record: Record<string, number>, prefix = "") => Object.entries(record).map(([id, amount]) => `${skillName(id)} ${prefix}${amount}`).join(", ");
+
+// Sección «Absorbido con Depredador» de la ventana de victoria (lee rewards.devoured, que llena arena/outcome.ts).
+function DevouredSection({ devoured }: { devoured: DevourEntry[] }) {
+  if (devoured.length === 0) return null;
+  return (
+    <section className="mt-4 rounded-lg border border-violet-400/30 bg-violet-400/5 p-3" aria-label="Absorbido con Depredador">
+      <h4 className="text-sm font-semibold text-violet-200">Absorbido con Depredador</h4>
+      <ul className="mt-2 max-h-48 space-y-2 overflow-auto text-xs text-slate-200">
+        {devoured.map((entry, index) => (
+          <li key={index}>
+            <span className="font-semibold text-white">{enemiesById[entry.enemyId]?.name ?? entry.enemyId}</span>
+            {Object.keys(entry.practice).length > 0 && <span className="block">Práctica: {listSkills(entry.practice, "+")}</span>}
+            {Object.keys(entry.fragments).length > 0 && <span className="block text-amber-200">Fragmentos: {listSkills(entry.fragments, "×")}</span>}
+            {entry.copied && <span className="block text-emerald-300">{entry.copied.upgraded ? "Mejoraste" : "Copiaste"} {rankLabel(skillName(entry.copied.skillId), entry.copied.rank)}</span>}
+            <span className="block text-slate-400">Curación {Math.round(entry.healFraction * 100)} %{entry.mpFraction > 0 ? ` · MP ${Math.round(entry.mpFraction * 100)} %` : ""}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function ResultDialog({ result, onClose }: { result: Result; onClose: () => void }) {
   const { rewards } = result;
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/80 p-4">
@@ -37,6 +69,7 @@ function ResultDialog({ result, onClose }: { result: Result; onClose: () => void
         ) : (
           <p className="mt-3 text-sm text-slate-300">No ganaste recompensas. Puedes volver a intentarlo.</p>
         )}
+        {result.won && <DevouredSection devoured={rewards?.devoured ?? []} />}
         <button type="button" autoFocus onClick={onClose} className="mt-5 w-full rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950">Continuar</button>
       </div>
     </div>
@@ -47,6 +80,7 @@ export function CombatScreen() {
   const clearedStageIds = useGameStore((state) => state.clearedStageIds);
   const [stageId, setStageId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<number[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const levelBefore = useRef(1);
 
@@ -79,23 +113,35 @@ export function CombatScreen() {
       </p>
       {message && <p role="status" className="rounded-lg bg-slate-800 p-3 text-sm text-slate-100">{message}</p>}
       {result && <ResultDialog result={result} onClose={() => setResult(null)} />}
-      <div className="grid gap-3 md:grid-cols-3">
-        {[...stages].sort((a, b) => a.chapter - b.chapter).map((stage) => {
-          const locked = Boolean(stage.requiresStageId) && !clearedStageIds.includes(stage.requiresStageId ?? "");
-          return (
-            <button key={stage.id} type="button" disabled={locked} onClick={() => start(stage.id)}
-              className="rounded-xl border border-sky-400/30 bg-sky-400/5 p-4 text-left transition hover:border-sky-300/60 disabled:cursor-not-allowed disabled:opacity-50">
-              <span className="block font-semibold text-white">{stage.name}</span>
-              <span className="block text-xs text-sky-200">Capítulo {stage.chapter}: {stage.chapterName}</span>
-              <span className="mt-1 block text-xs text-slate-400">
-                {locked ? `Bloqueada: completa «${stageName(stage.requiresStageId ?? "")}»` : clearedStageIds.includes(stage.id) ? "Completada" : "Disponible"}
-              </span>
-              <span className="mt-2 block text-xs text-slate-300">Nivel recomendado {stageLevel(stage)}</span>
-              <span className="block text-xs text-emerald-200">Botín: {stageDrops(stage)}</span>
+      {chapters.map((chapter) => {
+        const done = chapter.stages.filter((stage) => clearedStageIds.includes(stage.id)).length;
+        const open = !collapsed.includes(chapter.chapter);
+        return (
+          <section key={chapter.chapter} aria-label={`Capítulo ${chapter.chapter}`} className="rounded-xl border border-slate-700 bg-slate-900/40 p-3">
+            <button type="button" aria-expanded={open} onClick={() => setCollapsed((current) => open ? [...current, chapter.chapter] : current.filter((id) => id !== chapter.chapter))} className="flex w-full items-center justify-between gap-3 text-left">
+              <span className="font-semibold text-white">{open ? "▾" : "▸"} Capítulo {chapter.chapter}: {chapter.name}</span>
+              <span className="text-xs tabular-nums text-sky-200">{done}/{chapter.stages.length} completadas</span>
             </button>
-          );
-        })}
-      </div>
+            <div role="progressbar" aria-label={`Progreso del capítulo ${chapter.chapter}`} aria-valuemin={0} aria-valuemax={chapter.stages.length} aria-valuenow={done} className="mt-2 h-2 overflow-hidden rounded-full bg-slate-950"><div className="h-full bg-sky-400" style={{ width: `${(done / chapter.stages.length) * 100}%` }} /></div>
+            {open && <div className="mt-3 grid gap-3 md:grid-cols-3">
+              {chapter.stages.map((stage) => {
+                const locked = Boolean(stage.requiresStageId) && !clearedStageIds.includes(stage.requiresStageId ?? "");
+                return (
+                  <button key={stage.id} type="button" disabled={locked} onClick={() => start(stage.id)}
+                    className="rounded-xl border border-sky-400/30 bg-sky-400/5 p-4 text-left transition hover:border-sky-300/60 disabled:cursor-not-allowed disabled:opacity-50">
+                    <span className="block font-semibold text-white">{stage.name}</span>
+                    <span className="mt-1 block text-xs text-slate-400">
+                      {locked ? `Bloqueada: completa «${stageName(stage.requiresStageId ?? "")}»` : clearedStageIds.includes(stage.id) ? "Completada · repetible" : "Disponible"}
+                    </span>
+                    <span className="mt-2 block text-xs text-slate-300">Nivel recomendado {stageLevel(stage)}</span>
+                    <span className="block text-xs text-emerald-200">Botín: {stageDrops(stage)}</span>
+                  </button>
+                );
+              })}
+            </div>}
+          </section>
+        );
+      })}
       <Bestiary />
     </div>
   );

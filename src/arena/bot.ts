@@ -1,5 +1,5 @@
 import { arenaEnemyDefs } from "../data/arenaEnemies";
-import { ATTACK_HIT_AT_MS, ATTACK_RANGE } from "./constants";
+import { ATTACK_HIT_AT_MS, ATTACK_RANGE, DODGE_MS } from "./constants";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
 // Bot de "jugador competente" para medir el balance (no se usa en el juego). Determinista y sin estado:
@@ -38,10 +38,13 @@ export const competentBot = (arena: ArenaState, reliability = DODGE_RELIABILITY)
       return foe.state === "attack" && foe.stateMs < ATTACK_HIT_AT_MS && Math.abs(foe.x - me.x) <= Math.max(reach, THREAT_RANGE) && Math.abs(foe.y - me.y) < 60
         && roll(`${foe.id}@${Math.round((arena.timeMs - foe.stateMs) / 16)}`) < reliability;
     });
+    // Golpe en área de jefe con aviso (parpadeo rojo): una persona lo ve venir y rueda justo antes del impacto (más fiable que un golpe normal).
+    const slam = foes.find((foe) => foe.flags.slam && (foe.cooldownsMs.slamWind ?? 0) > 0 && (foe.cooldownsMs.slamWind ?? 0) <= DODGE_MS + 40
+      && Math.abs(foe.x - me.x) <= (foe.skills.find((spec) => spec.id.endsWith("-slam"))?.rangePx ?? 0) && roll(`${foe.id}#slam@${Math.round(arena.timeMs / 500)}`) < Math.min(0.9, reliability + 0.3));
     const incoming = arena.projectiles.find((shot) => shot.ownerId !== me.id && (shot.vx > 0) === (me.x > shot.x) && Math.abs(shot.x - me.x) <= PROJECTILE_DODGE_PX
       && roll(`${shot.id}`) < reliability);
-    const toward = striking ?? target;
-    if (striking || incoming) return { ...NONE, left: toward.x < me.x, right: toward.x >= me.x, dodge: true };
+    const toward = striking ?? slam ?? target;
+    if (striking || incoming || slam) return { ...NONE, left: toward.x < me.x, right: toward.x >= me.x, dodge: true };
   }
 
   if (me.state !== "attack" && me.state !== "dodge") {

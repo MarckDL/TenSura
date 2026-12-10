@@ -22,8 +22,8 @@ beforeEach(() => {
 });
 
 describe("city buildings", () => {
-  it("defines the three buildings with a cost per level", () => {
-    expect(buildings.map((building) => building.id)).toEqual(["council-hall", "forge", "skill-workshop"]);
+  it("defines the four buildings with a cost per level", () => {
+    expect(buildings.map((building) => building.id)).toEqual(["council-hall", "forge", "skill-workshop", "garden"]);
     for (const building of buildings) {
       expect(building.costs).toHaveLength(building.maxLevel);
       expect(building.unlocks).toHaveLength(building.maxLevel);

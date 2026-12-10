@@ -12,5 +12,7 @@ export const readKeyboard = (down: (name: string) => boolean): ArenaInput => {
     dodge: down("K"),
     skillSlot: slot === -1 ? null : (slot as 0 | 1 | 2 | 3),
     devour: down("L"),
+    potionHp: down("Q"),
+    potionMp: down("E"),
   };
 };

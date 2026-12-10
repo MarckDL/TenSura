@@ -46,12 +46,12 @@ describe("Jura stages", () => {
     expect(ids.indexOf("jura-goblin-village")).toBeLessThan(ids.indexOf("jura-wolf-lair"));
   });
 
-  it("each chapter has a name and 1-4 stages; every chapter but the last has 2+", () => {
+  it("each chapter has a name and 1-4 stages; every chapter has 2+ except the lone Orc Lord boss chapter", () => {
     const chapters = [...new Set(stages.map((stage) => stage.chapter))];
     for (const chapter of chapters) {
       const inChapter = stages.filter((stage) => stage.chapter === chapter);
       expect(new Set(inChapter.map((stage) => stage.chapterName)).size).toBe(1);
-      if (chapter !== chapters[chapters.length - 1]) expect(inChapter.length).toBeGreaterThanOrEqual(2);
+      if (inChapter[0].id !== "jura-orc-lord") expect(inChapter.length).toBeGreaterThanOrEqual(2);
     }
   });
 

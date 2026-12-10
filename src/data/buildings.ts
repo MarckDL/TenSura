@@ -1,4 +1,4 @@
-export type BuildingId = "council-hall" | "forge" | "skill-workshop";
+export type BuildingId = "council-hall" | "forge" | "skill-workshop" | "garden";
 
 export type BuildingCost = { souls: number; materials: Record<string, number> };
 
@@ -52,6 +52,19 @@ export const buildings: BuildingDef[] = [
     ],
     unlocks: [["skill-lab"], [], []],
     perks: ["Fusionar dos habilidades activas (hasta 5 híbridas)", "Fusionar también pasivas (hasta 10 híbridas)", "Hasta 20 híbridas y fusiones un 20 % más baratas"],
+  },
+  {
+    id: "garden",
+    name: "Huerto de Hipokute",
+    description: "Cultiva hierbas Hipokute para las pociones. Parcelas que crecen con el tiempo real.",
+    maxLevel: 3,
+    costs: [
+      { souls: 80, materials: { "Gel de Slime": 2 } },
+      { souls: 300, materials: { "Cuerno de Conejo": 3 } },
+      { souls: 900, materials: { "Polvo de Polilla": 4 } },
+    ],
+    unlocks: [["garden"], [], []],
+    perks: ["2 parcelas de hierbas", "3 parcelas", "4 parcelas"],
   },
 ];
 

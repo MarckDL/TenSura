@@ -1,7 +1,6 @@
 import { combatSummary } from "../../data/skillHelp";
 import { rankLabel } from "../../data/skillRanks";
-import { stages } from "../../data/stages";
-import { costStatus } from "../../utils/costStatus";
+import { skillEvolutionRequirements } from "../../utils/skillEvolutionStatus";
 import { FusionPanel } from "./FusionPanel";
 import { skillFusionRecipes, skillEvolutionDefinitions } from "../../data/skillProgression";
 import { skillsById } from "../../data/skills";
@@ -14,7 +13,7 @@ export function SkillLabPanel() {
   const fuseSkill = usePlayerStore((state) => state.fuseSkill);
   const decomposeSkill = usePlayerStore((state) => state.decomposeSkill);
   const evolveSkill = usePlayerStore((state) => state.evolveSkill);
-  const unlocked = useGameStore((state) => state.evolutionUnlockIds.includes("base-evolution-route"));
+  const evolutionUnlockIds = useGameStore((state) => state.evolutionUnlockIds);
   const cleared = useGameStore((state) => state.clearedStageIds);
   const owns = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
 
@@ -28,14 +27,12 @@ export function SkillLabPanel() {
       })}
     </div>
     <div className="mt-4 rounded-lg border border-violet-400/20 bg-violet-400/5 p-3"><p className="text-sm font-semibold text-violet-200">Evoluciones lineales</p><div className="mt-2 space-y-2">{skillEvolutionDefinitions.map((evolution) => {
-      const status = costStatus({ souls: evolution.soulCost.toNumber(), materials: evolution.materialCosts }, player);
-      const levelOk = player.level >= evolution.requiredLevel;
-      const stageReqs = (evolution.requiredStageIds ?? []).map((id) => ({ id, name: stages.find((stage) => stage.id === id)?.name ?? id, ok: cleared.includes(id) }));
+      const requirements = skillEvolutionRequirements(player, { evolutionUnlockIds, clearedStageIds: cleared }, evolution);
       const from = skillsById[evolution.fromSkillId];
       const rank = player.skillRanks[evolution.fromSkillId] ?? 0;
-      const available = unlocked && owns(evolution.fromSkillId) && levelOk && status.affordable && stageReqs.every((stage) => stage.ok) && !player.skillEvolutionHistory.includes(evolution.id);
+      const available = requirements.every((requirement) => requirement.ok);
       const tone = (ok: boolean) => ok ? "text-emerald-300" : "text-rose-300";
-      return <div key={evolution.id} className="flex flex-col gap-2 rounded bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {skillsById[evolution.toSkillId]?.name}</p><p className="text-xs text-slate-300">Antes: {combatSummary(from, rank)}</p><p className="text-xs text-emerald-200">Después: {combatSummary(skillsById[evolution.toSkillId])}</p>{rank > 0 && owns(evolution.fromSkillId) && <p className="text-xs text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}<p className="text-xs"><span className={`mr-2 ${tone(levelOk)}`}>Nivel {player.level}/{evolution.requiredLevel}</span>{status.lines.map((line) => <span key={line.label} className={`mr-2 ${tone(line.ok)}`}>{line.label} {line.have}/{line.need}</span>)}{stageReqs.map((stage) => <span key={stage.id} className={`mr-2 ${tone(stage.ok)}`}>Requiere derrotar: {stage.name}</span>)}</p></div><button type="button" disabled={!available} onClick={() => evolveSkill(evolution.id)} className="rounded bg-violet-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Evolucionar</button></div>;
+      return <div key={evolution.id} className="flex flex-col gap-2 rounded bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {skillsById[evolution.toSkillId]?.name}</p><p className="text-xs text-slate-300">Antes: {combatSummary(from, rank)}</p><p className="text-xs text-emerald-200">Después: {combatSummary(skillsById[evolution.toSkillId])}</p>{rank > 0 && owns(evolution.fromSkillId) && <p className="text-xs text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}<p className="text-xs">{requirements.map((requirement) => <span key={requirement.key} className={`mr-2 ${tone(requirement.ok)}`}>{requirement.ok ? "✓" : "✗"} {requirement.label}</span>)}</p></div><button type="button" disabled={!available} onClick={() => evolveSkill(evolution.id)} className="rounded bg-violet-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Evolucionar</button></div>;
     })}</div></div>
     <div className="mt-3 flex flex-wrap gap-2">{player.skillIds.filter((id) => skillFusionRecipes.some((recipe) => recipe.outputSkillId === id) || player.fusedSkills.some((record) => record.id === id)).map((id) => <button key={id} type="button" disabled={!owns("degenerate") && !owns("fusionist")} onClick={() => decomposeSkill(id)} className="rounded border border-fuchsia-300/50 px-3 py-1 text-xs text-fuchsia-100 disabled:opacity-30">Descomponer {skillsById[id]?.name}</button>)}</div>
   </section></div>;

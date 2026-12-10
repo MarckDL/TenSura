@@ -15,6 +15,7 @@ export const rankCooldownMult = (rank: number): number => 1 - 0.08 * clampRank(r
 export const rankPassiveMult = (rank: number): number => 1 + 0.3 * clampRank(rank); // % de pasivas, buffs y debuffs
 export const rankDurationMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // buffs e invocaciones
 export const summonCountForRank = (rank: number): number => 1 + (clampRank(rank) >= 1 ? 1 : 0) + (clampRank(rank) >= 3 ? 1 : 0); // Clonación: 1 → 2 (Avanzada) → 3 (Definitiva)
+export const SURVIVE_REGEN_PER_RANK = 0.004; // «sobrevivir» no tiene número: cada rango añade 0,4 % de regeneración por segundo
 export const DEFINITIVE_ECHO = 0.5; // rango 3: las activas de daño añaden un eco con el 50 % del poder
 
 const SOUL_BASE: Record<SkillDefinition["category"], number> = { intrinsic: 100, support: 150, unique: 300, ultimate: 600 };

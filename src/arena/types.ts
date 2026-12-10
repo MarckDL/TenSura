@@ -8,6 +8,8 @@ export type ArenaInput = {
   dodge: boolean;
   skillSlot: 0 | 1 | 2 | 3 | null;
   devour: boolean;
+  potionHp?: boolean; // Q
+  potionMp?: boolean; // E
 };
 
 export type ActorStats = { hp: number; mp: number; str: number; mag: number; def: number; spd: number };
@@ -91,12 +93,13 @@ export type Projectile = {
   element: CombatElement;
   ttlMs: number;
   debuff?: Debuff;
+  multiplier?: number; // disparo básico cargado
 };
 
 export type Corpse = { id: string; defId: string; x: number };
 
 export type ArenaEvent = {
-  type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon" | "devour";
+  type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon" | "devour" | "potion";
   actorId: string;
   x?: number; // devour: posición del cadáver absorbido
   targetId?: string;

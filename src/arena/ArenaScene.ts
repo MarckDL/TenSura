@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { arenaEnemyDefs } from "../data/arenaEnemies";
 import { analysisLabels, hitPopups, skillName } from "./hud";
+import { POTION_LIMIT_PER_FIGHT } from "../data/potions";
 import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
@@ -12,7 +13,14 @@ import type { ArenaActor } from "./types";
 
 export const VIEW_W = 960;
 export const VIEW_H = 540;
-const KEY_NAMES = ["A", "D", "W", "J", "K", "L", "LEFT", "RIGHT", "UP", "SPACE", "ONE", "TWO", "THREE", "FOUR"];
+const KEY_NAMES = ["A", "D", "W", "J", "K", "L", "Q", "E", "LEFT", "RIGHT", "UP", "SPACE", "ONE", "TWO", "THREE", "FOUR"];
+
+const potionLine = (potions: ArenaRunner["potions"], player: ArenaActor): string => {
+  if (!potions) return "";
+  const cooldown = Math.ceil((player.cooldownsMs.potion ?? 0) / 1000);
+  const left = Math.max(0, POTION_LIMIT_PER_FIGHT - (player.perks.potionsUsed ?? 0));
+  return `Q: pociones x${potions.count("hp")} · E: maná x${potions.count("mp")} · quedan ${left}/${POTION_LIMIT_PER_FIGHT}${cooldown > 0 ? ` (${cooldown}s)` : ""}`;
+};
 
 const toColor = (css: string): number => Number.parseInt(css.replace("#", ""), 16);
 
@@ -90,6 +98,7 @@ export class ArenaScene extends Phaser.Scene {
         `HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}   MP ${Math.floor(player.mp)}/${Math.floor(player.maxMp)}`,
         cooldowns.join("  ") || "Sin habilidades activas",
         player.comboStep > 0 && (player.state === "attack" || player.comboMs > 0) ? `Combo ${player.comboStep + 1}/3` : "",
+        potionLine(this.runner.potions, player),
         `A/D mover · W/Espacio saltar · J atacar · K esquivar · 1-4 habilidades${canDevour() ? " · L devorar" : ""}`,
       ]);
     }
@@ -150,6 +159,12 @@ export class ArenaScene extends Phaser.Scene {
     if (dodging || (this.flashUntil.get(actor.id) ?? 0) > this.time.now) g.fillStyle(0xffffff, 0.45).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
     // Aviso de embestida: el enemigo parpadea en rojo mientras se prepara.
     if (def?.charge && (actor.cooldownsMs["charge-run"] ?? 0) > def.charge.runMs) g.fillStyle(0xef4444, 0.5).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
+    // Aviso de ataque con ventana (windup) o de golpe en área del jefe: parpadeo rojo y, en el área, el radio que va a alcanzar.
+    if (actor.flags.winding || actor.flags.slam) {
+      g.fillStyle(0xef4444, 0.35 + 0.25 * Math.sin(this.time.now / 60)).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
+      const slam = actor.skills.find((spec) => spec.id.endsWith("-slam"));
+      if (actor.flags.slam && slam) g.lineStyle(3, 0xef4444, 0.7).strokeEllipse(actor.x, actor.y, slam.rangePx * 2, 24);
+    }
     if (actor.state === "attack") {
       const slash = slashFor(actor.comboStep);
       const points = slashPoints(slash, actor.stateMs, actor.facing, actor.x, actor.y - shape.h / 2);

@@ -4,11 +4,13 @@ import { tickCity } from "../../store/cityTick";
 import { useCityStore } from "../../store/useCityStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { costStatus } from "../../utils/costStatus";
+import { AlchemyPanel } from "../UI/AlchemyPanel";
 import { CraftingPanel } from "../UI/CraftingPanel";
 import { MaterialExchangePanel } from "../UI/MaterialExchangePanel";
 import { ShopPanel } from "../UI/ShopPanel";
 import { SkillLabPanel } from "../UI/SkillLabPanel";
 import { GettingStarted } from "../Game/GettingStarted";
+import { GardenPanel } from "./GardenPanel";
 import { AlliesPanel } from "./AlliesPanel";
 import { MissionBoard } from "./MissionBoard";
 
@@ -68,8 +70,9 @@ function CouncilHall() {
 
 const detail: Record<string, () => ReactElement> = {
   "council-hall": () => <CouncilHall />,
-  forge: () => <><CraftingPanel /><ShopPanel /><MaterialExchangePanel /></>,
+  forge: () => <><CraftingPanel /><ShopPanel /><AlchemyPanel /><MaterialExchangePanel /></>,
   "skill-workshop": () => <SkillLabPanel />,
+  garden: () => <GardenPanel />,
 };
 
 export function TempestScreen() {

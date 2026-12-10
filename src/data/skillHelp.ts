@@ -1,9 +1,9 @@
 import { toArenaSkill } from "../arena/skills";
-import { RANK_NAMES, clampRank, rankPassiveMult, rankPowerMult, summonCountForRank } from "./skillRanks";
-import { ownershipPerks } from "./skillEffects";
+import { RANK_NAMES, SURVIVE_REGEN_PER_RANK, clampRank, rankDurationMult, rankPassiveMult, rankPowerMult, summonCountForRank } from "./skillRanks";
+import { perksAt } from "./skillEffects";
 import type { CombatEffectDefinition, FusionPart, SkillDefinition } from "../types/game";
 
-const pct = (value: number) => `${Math.round(value * 100)} %`;
+const pct = (value: number) => `${Math.round(value * 1000) / 10} %`;
 
 const debuffText = (debuff?: { stat: string; multiplier: number; durationMs: number }): string =>
   debuff ? `, y el objetivo pierde ${Math.round((1 - debuff.multiplier) * 100)} % de ${statNames[debuff.stat]} ${Math.round(debuff.durationMs / 1000)} s` : "";
@@ -19,15 +19,15 @@ const scalePassive = (effect: CombatEffectDefinition, m: number): CombatEffectDe
 const partText = (part: FusionPart): string =>
   part.shape === "heal" ? `cura ${pct(part.power)} de tu vida` : part.shape === "area" ? `golpe en área ${part.element} ${part.power}` : `proyectil de ${part.element} ${part.power}`;
 
-const passiveText = (raw: CombatEffectDefinition, m = 1): string | null => {
+const passiveText = (raw: CombatEffectDefinition, m = 1, rank = 0): string | null => {
   const effect = scalePassive(raw, m);
   if (effect.kind === "resistance") return `${pct(Math.min(0.9, effect.percent))} menos daño ${effect.element}`;
   if (effect.kind === "regeneration") return `regenera ${pct(effect.percentMaxHp)} de la vida por segundo`;
-  if (effect.kind === "advisor") return "muestra nombre y vida de los enemigos";
+  if (effect.kind === "advisor") return `muestra nombre y vida de los enemigos${rank >= 1 ? ", su nivel" : ""}${rank >= 2 ? ", inmunidades y resistencias" : ""}${rank >= 3 ? " y avisa cuando va a atacar" : ""}`;
   if (effect.kind === "stat-buff" && effect.durationTurns === undefined) return `${effect.stat} +${pct(effect.percent)}`;
   if (effect.kind === "lifesteal") return `recuperas ${pct(effect.percent)} del daño que infliges`;
   if (effect.kind === "reflect") return `devuelves ${pct(effect.percent)} del daño recibido`;
-  if (effect.kind === "survive") return "sobrevives con 1 de vida a un golpe mortal (una vez por combate)";
+  if (effect.kind === "survive") return `sobrevives con 1 de vida a un golpe mortal (una vez por combate)${rank > 0 ? `, y regeneras ${pct(SURVIVE_REGEN_PER_RANK * rank)} de la vida por segundo` : ""}`;
   if (effect.kind === "damage-modifier") {
     if (effect.condition === "low-hp") return `hasta +${pct(effect.percent)} de daño cuanto menos vida tienes`;
     if (effect.condition === "execute") return `+${pct(effect.percent)} de daño a enemigos con menos del 30 % de vida`;
@@ -41,13 +41,14 @@ const summonLabel = (id: string): string => (id === "ifrit" ? "a Ifrit, un espí
 
 const statNames: Record<string, string> = { hp: "vida", mp: "MP", str: "fuerza", mag: "magia", def: "defensa", spd: "velocidad" };
 
-const ownershipText = (skill: SkillDefinition): string => {
-  const perk = ownershipPerks[skill.id];
-  if (!perk) return "";
+const ownershipText = (skill: SkillDefinition, rank = 0): string => {
+  const perk = perksAt(skill.id, rank);
   const lines = [
     perk.devourHeal ? `al devorar curas ${pct(perk.devourHeal)} de tu vida` : null,
     perk.devourMp ? `al devorar recuperas ${pct(perk.devourMp)} de tu MP` : null,
     perk.fragmentBonus ? `+${pct(perk.fragmentBonus)} de probabilidad de fragmento al devorar` : null,
+    perk.practiceBonus ? `${pct(perk.practiceBonus)} de probabilidad de +1 práctica extra por resto` : null,
+    perk.stealChance ? `${pct(perk.stealChance)} de probabilidad de copiar una habilidad del enemigo devorado (con su rango)` : null,
     perk.xpBonus ? `ganas ${pct(perk.xpBonus)} más de experiencia` : null,
     perk.sellBonus ? `vendes materiales ${pct(perk.sellBonus)} más caro` : null,
   ].filter(Boolean);
@@ -67,7 +68,7 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
     return `${skill.origin === "fusion" ? "Híbrida" : "Combinada"} (${cost}): ${effect.parts.map((part) => partText({ ...part, power: Math.round(part.power * rankPowerMult(rank) * (part.shape === "heal" ? 1e6 : 1)) / (part.shape === "heal" ? 1e6 : 1) })).join(" + ")}.`;
   }
   if (effect?.kind === "multi") {
-    const lines = effect.effects.map((single) => passiveText(single, m)).filter(Boolean);
+    const lines = effect.effects.map((single) => passiveText(single, m, clampRank(rank))).filter(Boolean);
     return lines.length > 0 ? `Pasiva: ${lines.join(" · ")}.` : "Sin efecto en combate todavía.";
   }
 
@@ -75,20 +76,20 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
     const list = effect.buffs.map((buff) => `${statNames[buff.stat]} ${buff.percent >= 0 ? "+" : ""}${pct(buff.percent * m)}`).join(", ");
     return `${skill.actionType === "spirit" ? "Espíritu: " : ""}${effect.allies ? "Tú y tus aliados" : "Tú"}: ${list} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   }
-  if (effect?.kind === "summon") return `Invoca ${summonCountForRank(rank) > 1 ? `${summonCountForRank(rank)} copias de ` : ""}${summonLabel(effect.summonId)} durante ${Math.round(effect.durationTurns * 1.5)} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
+  if (effect?.kind === "summon") return `Invoca ${summonCountForRank(rank) > 1 ? `${summonCountForRank(rank)} copias de ` : ""}${summonLabel(effect.summonId)} durante ${Math.round(effect.durationTurns * 1.5 * rankDurationMult(rank) * 10) / 10} s (${skill.mpCost.toNumber()} MP, recarga ${Math.round(Math.max(1500, skill.cooldownTurns * 1500) / 1000)} s).`;
   const spec = toArenaSkill(skill, rank);
   if (spec) {
     const cost = `${spec.mpCost} MP, recarga ${Math.round(spec.cooldownMs / 1000)} s`;
     switch (spec.kind) {
-      case "area": return `Golpe en área ${spec.element} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
-      case "projectile": return `Proyectil de ${spec.element}${debuffText(spec.debuff)} (${cost}).`;
+      case "area": return `Golpe en área ${spec.element} de poder ${Math.round(spec.power)} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
+      case "projectile": return `Proyectil de ${spec.element} de poder ${Math.round(spec.power)}${debuffText(spec.debuff)} (${cost}).`;
       case "heal": return `${spec.healAllies ? "Cura a ti y a tus aliados cercanos" : "Te cura"} ${pct(spec.power)} de la vida máxima (${cost}).`;
-      case "buff": return `Mejora tu ${spec.buffStat} un tiempo (${cost}).`;
+      case "buff": return `Mejora tu ${statNames[spec.buffStat ?? ""] ?? spec.buffStat}${spec.buffMultiplier ? ` ${pct(spec.buffMultiplier - 1)}` : ""} durante ${Math.round((spec.durationMs ?? 0) / 100) / 10} s (${cost}).`;
       default: return `Efecto activo (${cost}).`;
     }
   }
   if (skill.actionType === "passive" && effect) {
-    const line = passiveText(effect, m);
+    const line = passiveText(effect, m, clampRank(rank));
     if (line) return `Pasiva: ${line}.`;
   }
   return "Sin efecto en combate todavía.";
@@ -96,7 +97,7 @@ const summarize = (skill: SkillDefinition, rank = 0): string => {
 
 export const combatSummary = (skill: SkillDefinition, rank = 0): string => {
   const text = summarize(skill, rank) + (rank > 0 ? ` [${RANK_NAMES[clampRank(rank)]}${rank >= 3 ? ": eco extra en ataques" : ""}]` : "");
-  const perks = ownershipText(skill);
+  const perks = ownershipText(skill, rank);
   if (!perks) return text;
   return text.startsWith("Sin efecto en combate todavía.") ? perks.trim() : text + perks;
 };

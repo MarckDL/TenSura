@@ -11,16 +11,17 @@ import { materialSellValues } from "../data/materialEconomy";
 import { recipesById } from "../data/recipes";
 import { shopOffersById } from "../data/shopOffers";
 import { skillsById } from "../data/skills";
-import { MAX_RANK, inheritedRank, rankCost } from "../data/skillRanks";
-import { practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
-import type { CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
+import { MAX_RANK, clampRank, inheritedRank, rankCost } from "../data/skillRanks";
+import { PRACTICE_BASE, practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
+import type { BasicAttackMode, CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
 import { emptyEquipment, summarizeEquipment } from "../utils/equipment";
 import { calculateEp } from "../utils/epCalculator";
 import { applyExperience, createAttributeBonuses, statsForLevel } from "../utils/progression";
 import { mergeStats } from "../utils/stats";
+import { canEvolveSkill } from "../utils/skillEvolutionStatus";
 import { planFusion } from "../utils/skillFusion";
-import { useGameStore } from "./useGameStore";
+import { hasDefeated, useGameStore } from "./useGameStore";
 import { addInventoryItem, addMaterial, normalizeDecimalRecord, normalizeQuantityRecord, removeMaterial } from "../utils/inventory";
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
@@ -52,7 +53,7 @@ const buildPlayer = (raceId: string): PlayerState => {
   const skillEp = decimal(0);
   const attributeBonuses = createAttributeBonuses();
   const equippedItemIds = emptyEquipment();
-  const equipment = summarizeEquipment(equippedItemIds);
+  const equipment = summarizeEquipment(equippedItemIds, { level: 1, mag: statsForLevel(race.id, 1, attributeBonuses).mag });
   const stats = statsForLevel(race.id, 1, attributeBonuses, equipment.statBonuses);
 
   return {
@@ -85,7 +86,7 @@ const buildPlayer = (raceId: string): PlayerState => {
 };
 
 const recalculate = (player: PlayerState, rebuildStats = true): PlayerState => {
-  const equipment = summarizeEquipment(player.equippedItemIds);
+  const equipment = summarizeEquipment(player.equippedItemIds, { level: player.level, mag: statsForLevel(player.raceId, player.level, player.attributeBonuses).mag });
   const stats = rebuildStats
     ? statsForLevel(player.raceId, player.level, player.attributeBonuses, equipment.statBonuses)
     : player.stats;
@@ -119,7 +120,8 @@ export type PlayerStore = {
   setPassiveSkillLoadout: (skillIds: string[]) => void;
   setSpiritSkillLoadout: (skillId: string | null) => void;
   resetSkillLoadout: () => void;
-  grantSkillPractice: (enemyId: string) => void;
+  grantSkillPractice: (enemyId: string, amount?: number) => void;
+  stealSkill: (skillId: string, rank: number) => "new" | "upgrade" | "none";
   claimPracticeSkill: (skillId: string) => void;
   addSkillFragments: (skillId: string, amount?: number) => void;
   captureSkills: (skillIds: string[]) => void;
@@ -133,6 +135,7 @@ export type PlayerStore = {
   evolve: (evolutionId: string) => void;
   applyQuizResult: (result: { raceId: string; skillIds: string[] }) => void;
   grantCombatRewards: (rewards: CombatRewards) => void;
+  setBasicAttackMode: (mode: BasicAttackMode) => void;
   resetPlayer: () => void;
 };
 
@@ -229,7 +232,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       const recipe = recipesById[recipeId];
       const output = recipe ? itemsById[recipe.outputItemId] : undefined;
       const game = useGameStore.getState();
-      if (!recipe || !output || !game.defeatedEnemyIds.includes(recipe.requiredEnemyId) || state.player.level < recipe.requiredLevel || state.player.souls.lt(recipe.soulCost)) return state;
+      if (!recipe || !output || !hasDefeated(game, recipe.requiredEnemyId) || state.player.level < recipe.requiredLevel || state.player.souls.lt(recipe.soulCost)) return state;
       for (const [material, required] of Object.entries(recipe.materialCosts)) {
         if (!(state.player.materials[material]?.gte(required) ?? false)) return state;
       }
@@ -260,7 +263,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       const offer = shopOffersById[offerId];
       const item = offer ? itemsById[offer.itemId] : undefined;
       const game = useGameStore.getState();
-      if (!offer || !item || state.player.level < offer.requiredLevel || (offer.requiredEnemyId && !game.defeatedEnemyIds.includes(offer.requiredEnemyId)) || state.player.souls.lt(offer.price)) return state;
+      if (!offer || !item || state.player.level < offer.requiredLevel || (offer.requiredEnemyId && !hasDefeated(game, offer.requiredEnemyId)) || state.player.souls.lt(offer.price)) return state;
 
       return {
         player: recalculate({
@@ -396,16 +399,16 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     player: { ...state.player, ...loadoutFor(state.player.skillIds, state.player.intrinsicSkillIds) },
   })),
 
-  grantSkillPractice: (enemyId) => set((state) => {
+  grantSkillPractice: (enemyId, amount = 1) => set((state) => {
     const skillIds = practiceSkillsByEnemyId[enemyId] ?? [];
     if (skillIds.length === 0) return state;
     const skillPractice = { ...state.player.skillPractice };
-    for (const skillId of skillIds) skillPractice[skillId] = Math.min(practiceRequiredProgress[skillId] ?? 5, (skillPractice[skillId] ?? 0) + 1);
+    for (const skillId of skillIds) skillPractice[skillId] = Math.min(practiceRequiredProgress[skillId] ?? 5, (skillPractice[skillId] ?? 0) + amount);
     return { player: { ...state.player, skillPractice } };
   }),
 
   claimPracticeSkill: (skillId) => set((state) => {
-    if (!skillsById[skillId] || state.player.skillIds.includes(skillId) || state.player.intrinsicSkillIds.includes(skillId) || (state.player.skillPractice[skillId] ?? 0) < (practiceRequiredProgress[skillId] ?? 5)) return state;
+    if (!skillsById[skillId] || state.player.skillIds.includes(skillId) || state.player.intrinsicSkillIds.includes(skillId) || (state.player.skillPractice[skillId] ?? 0) < (practiceRequiredProgress[skillId] ?? PRACTICE_BASE)) return state;
     const skillIds = [...state.player.skillIds, skillId];
     const nextPlayer = { ...state.player, skillIds };
     return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, nextPlayer.activeSkillLoadoutIds, nextPlayer.passiveSkillLoadoutIds, nextPlayer.spiritSkillLoadoutId) } };
@@ -415,6 +418,19 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     if (!skillsById[skillId] || !Number.isInteger(amount) || amount <= 0) return state;
     return { player: { ...state.player, skillFragments: { ...state.player.skillFragments, [skillId]: (state.player.skillFragments[skillId] ?? 0) + amount } } };
   }),
+
+  // Copia de Depredador: la habilidad queda con el rango del enemigo salvo que ya la tengas igual o mejor.
+  stealSkill: (skillId, rank) => {
+    const { player } = get();
+    if (!skillsById[skillId]) return "none";
+    const owned = player.skillIds.includes(skillId) || player.intrinsicSkillIds.includes(skillId);
+    const current = player.skillRanks[skillId] ?? 0;
+    const next = clampRank(rank);
+    if (owned && next <= current) return "none";
+    if (!owned) get().captureSkills([skillId]);
+    if (next > 0) set((state) => ({ player: { ...state.player, skillRanks: { ...state.player.skillRanks, [skillId]: next } } }));
+    return owned ? "upgrade" : "new";
+  },
 
   captureSkills: (skillIds) => set((state) => {
     const valid = [...new Set(skillIds.filter((skillId) => skillsById[skillId] && !state.player.skillIds.includes(skillId)))];
@@ -475,11 +491,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   evolveSkill: (evolutionId) => set((state) => {
     const evolution = skillEvolutionDefinitionsById[evolutionId];
     const player = state.player;
-    const owns = player.skillIds.includes(evolution?.fromSkillId ?? "") || player.intrinsicSkillIds.includes(evolution?.fromSkillId ?? "");
-    if (!evolution || !skillsById[evolution.toSkillId] || !useGameStore.getState().evolutionUnlockIds.includes("base-evolution-route") || !owns || player.skillEvolutionHistory.includes(evolution.id) || player.level < evolution.requiredLevel || player.souls.lt(evolution.soulCost)) return state;
-    const cleared = useGameStore.getState().clearedStageIds;
-    if (!(evolution.requiredStageIds ?? []).every((stageId) => cleared.includes(stageId))) return state;
-    for (const [materialId, amount] of Object.entries(evolution.materialCosts)) if (!(player.materials[materialId]?.gte(amount) ?? false)) return state;
+    if (!evolution || !skillsById[evolution.toSkillId] || !canEvolveSkill(player, useGameStore.getState(), evolution)) return state;
     let materials = { ...player.materials };
     for (const [materialId, amount] of Object.entries(evolution.materialCosts)) {
       const nextMaterials = removeMaterial(materials, materialId, amount);
@@ -519,7 +531,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   grantCombatRewards: (rewards) =>
     set((state) => {
-      const xpBonus = ownedPerk("xpBonus", [...state.player.skillIds, ...state.player.intrinsicSkillIds]);
+      const xpBonus = ownedPerk("xpBonus", [...state.player.skillIds, ...state.player.intrinsicSkillIds], state.player.skillRanks);
       const experienceResult = applyExperience(state.player, decimal(Math.floor(rewards.experience * (1 + xpBonus))));
       const progressedPlayer = experienceResult.player;
       const materials = { ...state.player.materials };
@@ -551,6 +563,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
         player: { ...nextPlayer, inventory: normalizeQuantityRecord(nextPlayer.inventory), materials: normalizeDecimalRecord(nextPlayer.materials), ...sanitizeLoadout(nextPlayer, state.player.activeSkillLoadoutIds, state.player.passiveSkillLoadoutIds, state.player.spiritSkillLoadoutId) },
       };
     }),
+
+  setBasicAttackMode: (mode) => set((state) => (["auto", "melee", "magic"].includes(mode) ? { player: { ...state.player, basicAttackMode: mode } } : state)),
 
   resetPlayer: () => set({ player: buildPlayer(defaultRaceId) }),
 }));

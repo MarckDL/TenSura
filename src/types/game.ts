@@ -154,7 +154,10 @@ export type PlayerState = {
   skillEvolutionHistory: string[];
   skillRanks: Record<string, number>;
   materials: Record<string, Decimal>;
+  basicAttackMode?: BasicAttackMode; // ausente = "auto"
 };
+
+export type BasicAttackMode = "auto" | "melee" | "magic";
 
 export type EquipmentSlot = "weapon" | "armor" | "accessory";
 
@@ -168,6 +171,8 @@ export type ItemDefinition = {
   description: string;
   requiredLevel: number;
   statBonuses: Partial<Record<StatKey, Decimal>>;
+  /** Equipo "vivo": suma factor x (nivel del jugador | MAG base del jugador, sin equipo) a la estadistica indicada. */
+  scaling?: { stat: StatKey; per: "level" | "mag"; factor: number }[];
   epBonus: Decimal;
   sourceEnemyId?: string;
   sourceRecipeId?: string;
@@ -263,6 +268,17 @@ export type CombatRewards = {
   evolutionUnlockId?: string;
   skillPractice?: Record<string, number>;
   skillFragments?: Record<string, number>;
+  devoured?: DevourEntry[];
+};
+
+// Lo que Depredador absorbió de un resto (se muestra en la ventana de victoria).
+export type DevourEntry = {
+  enemyId: string;
+  practice: Record<string, number>;
+  fragments: Record<string, number>;
+  copied?: { skillId: string; rank: number; upgraded: boolean };
+  healFraction: number;
+  mpFraction: number;
 };
 
 export type SkillPracticeProgress = {
@@ -354,6 +370,7 @@ export type EnemyDefinition = {
   nextEnemyId?: string;
   hasAntiMagicField?: boolean;
   stealableSkillIds?: string[];
+  stealableSkills?: { skillId: string; rank: number }[]; // Depredador las copia con este rango
 };
 
 export type CombatSummon = {

@@ -4,14 +4,14 @@ import { itemsById } from "../../data/items";
 import { offerForgeLevel } from "../../data/forgeTiers";
 import { shopOffers } from "../../data/shopOffers";
 import { useCityStore } from "../../store/useCityStore";
-import { useGameStore } from "../../store/useGameStore";
+import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { formatDecimal } from "../../utils/decimal";
 
 export function ShopPanel() {
   const player = usePlayerStore((state) => state.player);
   const buyShopItem = usePlayerStore((state) => state.buyShopItem);
-  const defeatedEnemyIds = useGameStore((state) => state.defeatedEnemyIds);
+  const game = useGameStore();
   const forgeLevel = useCityStore((state) => state.buildingLevels.forge ?? 0);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -24,7 +24,7 @@ export function ShopPanel() {
         {shopOffers.map((offer) => {
           const item = itemsById[offer.itemId];
           const levelReady = player.level >= offer.requiredLevel;
-          const enemyReady = !offer.requiredEnemyId || defeatedEnemyIds.includes(offer.requiredEnemyId);
+          const enemyReady = !offer.requiredEnemyId || hasDefeated(game, offer.requiredEnemyId);
           const forgeReady = forgeLevel >= offerForgeLevel(offer.id);
           const available = forgeReady && levelReady && enemyReady && player.souls.gte(offer.price);
           const reason = !forgeReady ? `Requiere Forja nivel ${offerForgeLevel(offer.id)}` : !levelReady ? `Requiere nivel ${offer.requiredLevel}` : !enemyReady ? `Derrota a ${enemiesById[offer.requiredEnemyId ?? ""]?.name ?? offer.requiredEnemyId}` : !player.souls.gte(offer.price) ? "Faltan Almas" : "Disponible";

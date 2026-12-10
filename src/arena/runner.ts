@@ -1,6 +1,11 @@
 import { ABSORB_MS, MAX_DT_MS } from "./constants";
+import { potionsById, type PotionKind } from "../data/potions";
+import { applyPotion } from "./potions";
 import { stepStage, type StageRun } from "./stage";
 import type { ArenaEvent, ArenaInput, ArenaState } from "./types";
+
+// Inventario de pociones del jugador: `pick` elige qué poción usar (o null si no hay), `consume` la descuenta.
+export type PotionHooks = { pick: (kind: PotionKind) => string | null; consume: (potionId: string) => void; count: (kind: PotionKind) => number };
 
 export const STEP_MS = 1000 / 60;
 const MAX_FRAME_MS = MAX_DT_MS * 3; // tope de recuperación: un tirón largo se convierte en cámara lenta
@@ -10,6 +15,7 @@ export class ArenaRunner {
   private accumulatorMs = 0;
   private finished = false;
   private devourHeld = false;
+  private potionHeld = { hp: false, mp: false };
   private absorbLeftMs: number | null = null;
 
   constructor(
@@ -17,10 +23,22 @@ export class ArenaRunner {
     private readonly onFinish: (result: "won" | "lost", state: ArenaState) => void,
     private readonly devour?: (state: ArenaState) => ArenaState,
     private readonly autoDevour?: (state: ArenaState) => ArenaState,
+    readonly potions?: PotionHooks,
   ) {}
 
   private emitDevoured(before: ArenaState, after: ArenaState): void {
     for (const corpse of before.corpses) if (!after.corpses.some((c) => c.id === corpse.id)) this.events.push({ type: "devour", actorId: "player", targetId: corpse.id, x: corpse.x });
+  }
+
+  // La poción solo se descuenta si de verdad se aplicó (enfriamiento, límite y vida/maná completos la rechazan).
+  private drink(kind: PotionKind): void {
+    const id = this.potions?.pick(kind);
+    const potion = id ? potionsById[id] : undefined;
+    const arena = potion && this.run.arena.status === "running" ? applyPotion(this.run.arena, "player", potion) : null;
+    if (!arena || !potion) return;
+    this.run = { ...this.run, arena };
+    this.events.push(arena.events[arena.events.length - 1]);
+    this.potions?.consume(potion.id);
   }
 
   get state(): ArenaState {
@@ -36,6 +54,11 @@ export class ArenaRunner {
       this.emitDevoured(before, this.run.arena);
     }
     this.devourHeld = input.devour;
+    for (const kind of ["hp", "mp"] as const) {
+      const pressed = Boolean(kind === "hp" ? input.potionHp : input.potionMp);
+      if (pressed && !this.potionHeld[kind]) this.drink(kind);
+      this.potionHeld[kind] = pressed;
+    }
     while (this.accumulatorMs >= STEP_MS && this.run.arena.status === "running") {
       this.run = stepStage(this.run, input, STEP_MS);
       this.events.push(...this.run.arena.events);

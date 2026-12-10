@@ -37,7 +37,7 @@ describe("combat screen", () => {
     useGameStore.getState().recordStageClear("jura-spider-boss");
     render(<CombatScreen />);
     expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toHaveTextContent(/Capítulo 2/);
+    expect(screen.getByRole("button", { name: /^Bosque de Jura/ })).toHaveTextContent(/Disponible/);
   });
 
   it("clicking an unlocked stage mounts the arena, and finishing returns to the list with the result", () => {

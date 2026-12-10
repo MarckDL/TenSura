@@ -17,7 +17,9 @@ export type EquipmentSummary = {
   epBonus: Decimal;
 };
 
-export const summarizeEquipment = (equippedItemIds: Record<EquipmentSlot, string | null>): EquipmentSummary => {
+export type EquipmentContext = { level: number; mag: Decimal };
+
+export const summarizeEquipment = (equippedItemIds: Record<EquipmentSlot, string | null>, context?: EquipmentContext): EquipmentSummary => {
   const statBonuses = createStats({});
   let epBonus = decimal(0);
 
@@ -29,6 +31,10 @@ export const summarizeEquipment = (equippedItemIds: Record<EquipmentSlot, string
     epBonus = epBonus.plus(item.epBonus);
     for (const stat of statKeys) {
       statBonuses[stat] = statBonuses[stat].plus(item.statBonuses[stat] ?? 0);
+    }
+    for (const rule of context ? item.scaling ?? [] : []) {
+      const source = rule.per === "level" ? decimal(context!.level) : context!.mag;
+      statBonuses[rule.stat] = statBonuses[rule.stat].plus(source.mul(rule.factor).floor());
     }
   }
 

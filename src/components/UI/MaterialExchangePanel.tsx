@@ -9,8 +9,9 @@ import { formatDecimal } from "../../utils/decimal";
 export function MaterialExchangePanel() {
   const materials = usePlayerStore((state) => state.player.materials);
   const sellMaterial = usePlayerStore((state) => state.sellMaterial);
+  const skillRanks = usePlayerStore((state) => state.player.skillRanks);
   const skillsOwned = usePlayerStore((state) => state.player.skillIds.join(",") + "|" + state.player.intrinsicSkillIds.join(",")).split(/[,|]/);
-  const bonus = sellBonusFor(useCityStore((state) => state.buildingLevels.forge ?? 0)) * (1 + ownedPerk("sellBonus", skillsOwned));
+  const bonus = sellBonusFor(useCityStore((state) => state.buildingLevels.forge ?? 0)) * (1 + ownedPerk("sellBonus", skillsOwned, skillRanks));
   const [message, setMessage] = useState<string | null>(null);
 
   return (

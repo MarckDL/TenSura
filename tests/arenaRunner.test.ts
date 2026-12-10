@@ -9,7 +9,7 @@ import { toActorStats } from "../src/arena/sim";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import type { ArenaInput } from "../src/arena/types";
 
-const none: ArenaInput = { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false };
+const none: ArenaInput = { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false, potionHp: false, potionMp: false };
 const stage = (id: string) => stages.find((candidate) => candidate.id === id)!;
 const hero = (hp = 500) =>
   createActor({ id: "player", side: "player", defId: "hero", stats: { hp, mp: 20, str: 20, mag: 5, def: 50, spd: 40 }, x: 100 });

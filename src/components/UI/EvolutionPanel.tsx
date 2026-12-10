@@ -6,6 +6,7 @@ import { stages } from "../../data/stages";
 import { useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { EvolutionDefinition, StatKey } from "../../types/game";
+import { evolutionPowerGainPercent } from "../../utils/evolutionPower";
 import { costStatus } from "../../utils/costStatus";
 import { formatDecimal } from "../../utils/decimal";
 
@@ -37,6 +38,7 @@ function EvolutionOption({ evolution }: { evolution: EvolutionDefinition }) {
       <div className="mt-2 grid grid-cols-3 gap-1 text-xs tabular-nums text-slate-200 sm:grid-cols-6">
         {statKeys.map((key) => <span key={key}>{key.toUpperCase()} {formatDecimal(from.baseStats[key])} → <b className="text-violet-200">{formatDecimal(to.baseStats[key])}</b></span>)}
       </div>
+      <p className="mt-1 text-sm font-semibold text-amber-200">Poder total +{evolutionPowerGainPercent(evolution.fromRaceId, evolution.toRaceId)} %</p>
       <p className="mt-2 text-xs text-slate-300">
         Habilidades intrínsecas nuevas: <b>{gained.length ? gained.map(skillName).join(", ") : "ninguna"}</b>.
         {lost.length > 0 && <> Se pierden: <b>{lost.map(skillName).join(", ")}</b>.</>} Tus habilidades aprendidas y tu equipo se conservan.

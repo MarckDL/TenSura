@@ -9,6 +9,13 @@ export const ATTACK_MS = 350;
 export const ATTACK_HIT_AT_MS = 120;
 export const COMBO_WINDOW_MS = 450; // tiempo tras un golpe para encadenar el siguiente
 export const COMBO_MULTIPLIERS = [1, 1.15, 1.6]; // daño del 1.º, 2.º y 3.er golpe de la cadena
+// Ataque básico mágico (J con flags.magicBasic): proyectil con daño mag×2 + BOLT_POWER − def.
+export const BOLT_POWER = 8;
+export const BOLT_MP_COST = 3;
+export const BOLT_COOLDOWN_MS = 420;
+export const BOLT_CHARGED_MULT = 1.5; // 3.er disparo seguido
+export const BOLT_CHAIN_MS = 800; // ventana para encadenar disparos hacia el cargado
+export const MAGIC_AUTO_RATIO = 1.2; // modo auto: mágico si mag ≥ str × 1,2
 export const ATTACK_RANGE = 70; // px
 export const ATTACK_REACH_Y = 60; // px: saltar por encima evita el golpe cuerpo a cuerpo
 export const FLOOR_Y = 400; // y por defecto de un actor recién creado

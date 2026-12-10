@@ -9,8 +9,8 @@ describe("player progression", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
   it("uses a power-curve experience thresholds and preserves the remainder", () => {
-    expect(experienceToNextLevel(1).toNumber()).toBe(80);
-    expect(experienceToNextLevel(3).toNumber()).toBe(416);
+    expect(experienceToNextLevel(1).toNumber()).toBe(100);
+    expect(experienceToNextLevel(3).toNumber()).toBe(900);
 
     const player = usePlayerStore.getState().player;
     const result = applyExperience(player, experienceToNextLevel(1).plus(25));

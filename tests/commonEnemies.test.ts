@@ -3,8 +3,8 @@ import { enemies } from "../src/data/enemies";
 
 describe("common hunting catalog", () => {
   it("contains the eight common enemies in the intended order", () => {
-    const common = enemies.filter((enemy) => enemy.kind === "common");
-    expect(common).toHaveLength(16);
+    // Los 16 primeros son la caza base; después vienen los capítulos 8-10 y las élites (lateEnemies.ts).
+    const common = enemies.filter((enemy) => enemy.kind === "common").slice(0, 16);
     expect(common.map((enemy) => enemy.id)).toEqual([
       "common-slime",
       "goblin-scout",

@@ -24,6 +24,10 @@ const initialProgress = {
   killCounts: {} as Record<string, number>,
 };
 
+// Un enemigo cuenta como derrotado si lo mató el combate por turnos (defeatedEnemyIds) o la arena actual (killCounts).
+export const hasDefeated = (game: Pick<GameStore, "defeatedEnemyIds" | "killCounts">, enemyId: string): boolean =>
+  game.defeatedEnemyIds.includes(enemyId) || (game.killCounts[enemyId] ?? 0) > 0;
+
 export const useGameStore = create<GameStore>((set) => ({
   ...initialProgress,
   recordVictory: (enemyId, rewards) =>

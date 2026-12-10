@@ -16,14 +16,19 @@ describe("EvolutionPanel", () => {
   });
 
   it("pide confirmacion irreversible y evoluciona", () => {
-    useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"] });
-    usePlayerStore.setState((s) => ({ player: { ...s.player, level: 8, souls: decimal(500), materials: { "Gel de Slime": decimal(5), "Núcleo Ígneo": decimal(1) } } }));
+    useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"], clearedStageIds: ["jura-wolf-lair"] });
+    usePlayerStore.setState((s) => ({ player: { ...s.player, level: 12, souls: decimal(1200), materials: { "Gel de Slime": decimal(12), "Núcleo Ígneo": decimal(3) } } }));
     render(<EvolutionPanel />);
     fireEvent.click(screen.getByRole("button", { name: "Evolucionar" }));
     expect(screen.getByText(/irreversible/)).toBeInTheDocument();
     expect(usePlayerStore.getState().player.raceId).toBe("slime");
     fireEvent.click(screen.getByRole("button", { name: "Confirmar evolución" }));
     expect(usePlayerStore.getState().player.raceId).toBe("demon-slime");
+  });
+
+  it("resume el poder total ganado en texto", () => {
+    render(<EvolutionPanel />);
+    expect(screen.getByText(/Poder total \+\d+ %/)).toBeInTheDocument();
   });
 
   it("forma final: muestra la razon", () => {

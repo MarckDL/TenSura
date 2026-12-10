@@ -1,5 +1,6 @@
 import type { EnemyDefinition } from "../types/game";
 import { createStats } from "../utils/stats";
+import { eliteBaseIds, lateEnemies, makeElite } from "./lateEnemies";
 
 export const enemies: EnemyDefinition[] = [
   {
@@ -163,7 +164,7 @@ export const enemies: EnemyDefinition[] = [
     ],
     basicAttackPower: 10,
     basicAttackElement: "physical",
-    rewards: { souls: 100, experience: 120, materials: ["Colmillo de Lobo"], skillIds: ["black-ray"], itemIds: ["black-ray-talisman"] },
+    rewards: { souls: 100, experience: 1900, materials: ["Colmillo de Lobo"], skillIds: ["black-ray"], itemIds: ["black-ray-talisman"] },
     storyOrder: 1,
     repeatable: true,
     canFlee: false,
@@ -187,7 +188,7 @@ export const enemies: EnemyDefinition[] = [
     ],
     basicAttackPower: 20,
     basicAttackElement: "fire",
-    rewards: { souls: 500, experience: 800, materials: ["Núcleo Ígneo"], skillIds: ["cloning", "fire-resistance"], itemIds: ["ifrit-core"] },
+    rewards: { souls: 500, experience: 4300, materials: ["Núcleo Ígneo"], skillIds: ["cloning", "fire-resistance"], itemIds: ["ifrit-core"] },
     storyOrder: 2,
     repeatable: true,
     canFlee: false,
@@ -208,7 +209,7 @@ export const enemies: EnemyDefinition[] = [
     basicAttackElement: "physical",
     rewards: {
       souls: 2500,
-      experience: 3000,
+      experience: 9700,
       materials: ["Núcleo de Orc Lord"],
       skillIds: ["starved"],
       itemIds: ["orc-lord-armor"],
@@ -368,7 +369,7 @@ export const enemies: EnemyDefinition[] = [
     pattern: [{ turn: 1, actionId: "spider-web", power: 6, element: "physical" }],
     basicAttackPower: 12,
     basicAttackElement: "physical",
-    rewards: { souls: 60, experience: 300, materials: ["Seda de Araña", "Veneno de Serpiente"], skillIds: ["shadow-striker"], itemIds: ["black-spider-fang"] },
+    rewards: { souls: 60, experience: 480, materials: ["Seda de Araña", "Veneno de Serpiente"], skillIds: ["shadow-striker"], itemIds: ["black-spider-fang"] },
     repeatable: true,
     canFlee: false,
   },
@@ -385,7 +386,7 @@ export const enemies: EnemyDefinition[] = [
     pattern: [{ turn: 1, actionId: "gabil-javelin", power: 25, element: "physical" }],
     basicAttackPower: 20,
     basicAttackElement: "physical",
-    rewards: { souls: 250, experience: 700, materials: ["Escama Lizardman", "Lanza Lizardman"], skillIds: ["thrower"], itemIds: ["gabil-trident"] },
+    rewards: { souls: 250, experience: 2400, materials: ["Escama Lizardman", "Lanza Lizardman"], skillIds: ["thrower"], itemIds: ["gabil-trident"] },
     repeatable: true,
     canFlee: false,
   },
@@ -402,11 +403,15 @@ export const enemies: EnemyDefinition[] = [
     pattern: [{ turn: 1, actionId: "orc-general-strike", power: 30, element: "physical" }],
     basicAttackPower: 30,
     basicAttackElement: "physical",
-    rewards: { souls: 700, experience: 1500, materials: ["Piel de Orc", "Insignia Orca"], skillIds: ["pain-nullification"], itemIds: ["orc-general-blade"] },
+    rewards: { souls: 700, experience: 5000, materials: ["Piel de Orc", "Insignia Orca"], skillIds: ["pain-nullification"], itemIds: ["orc-general-blade"] },
     repeatable: true,
     canFlee: false,
   },
 ];
+
+// Capítulos 8-10 y élites (lateEnemies.ts).
+enemies.push(...lateEnemies);
+enemies.push(...eliteBaseIds.map((id) => makeElite(enemies.find((enemy) => enemy.id === id)!)));
 
 const stealableSkillIdsByEnemyId: Record<string, string[]> = {
   "common-slime": ["absorb-dissolve"],
@@ -422,6 +427,22 @@ const stealableSkillIdsByEnemyId: Record<string, string[]> = {
   geld: ["guardian", "great-sage"],
 };
 
+// Habilidades que Depredador puede copiar al devorar el resto, con el rango que tenía el enemigo (0 base, 1 avanzada, 2 superior).
+// Los comunes tienen rango 0; los jefes llevan versiones mejoradas o evolucionadas. Propio del juego, no canon.
+const stealableSkillsByEnemyId: Record<string, { skillId: string; rank: number }[]> = {
+  "common-slime": [{ skillId: "absorb-dissolve", rank: 0 }],
+  "forest-wolf": [{ skillId: "shadow-striker", rank: 0 }],
+  "skeleton-soldier": [{ skillId: "reaper", rank: 0 }],
+  "orc-soldier": [{ skillId: "berserker", rank: 1 }],
+  "hell-moth": [{ skillId: "wind-spirit", rank: 1 }, { skillId: "wind-transform", rank: 1 }],
+  "leader-wolf": [{ skillId: "black-ray", rank: 2 }, { skillId: "ultra-smell", rank: 1 }],
+  ifrit: [{ skillId: "flame-breath", rank: 2 }, { skillId: "hellflare-breath", rank: 1 }],
+  "giant-black-spider": [{ skillId: "shadow-striker", rank: 1 }],
+  geld: [{ skillId: "guardian", rank: 1 }],
+  "orc-general": [{ skillId: "pain-nullification", rank: 2 }],
+};
+
 for (const enemy of enemies) enemy.stealableSkillIds = stealableSkillIdsByEnemyId[enemy.id] ?? [];
+for (const enemy of enemies) enemy.stealableSkills = stealableSkillsByEnemyId[enemy.id] ?? [];
 
 export const enemiesById = Object.fromEntries(enemies.map((enemy) => [enemy.id, enemy])) as Record<string, EnemyDefinition>;

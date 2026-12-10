@@ -8,6 +8,7 @@ import {
   ALLY_ATTACK_RANGE,
   ALLY_FOLLOW_DISTANCE,
 } from "./constants";
+import { behaviorInput, commitBehavior, patternStep } from "./aiExtras";
 import { stepArena } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
@@ -50,6 +51,9 @@ export const decideEnemy = (actor: ArenaActor, state: ArenaState): ArenaInput =>
   const run = actor.cooldownsMs[CHARGE_RUN] ?? 0;
   if (def.charge && run > def.charge.runMs) return NO_INPUT;
   if (def.charge && run > 0) return chase(actor, target, def.attackRange, Infinity);
+
+  const extra = behaviorInput(actor, target, state, def);
+  if (extra) return extra;
 
   const spec = actor.skills[0];
   if (spec && def.castRangePx && distance <= def.castRangePx && (distance > def.attackRange || def.kite)
@@ -111,7 +115,7 @@ export const applyBossPhases = (state: ArenaState): ArenaState => {
       if (phase.summon) {
         const { enemyId, count } = phase.summon;
         const minions = Array.from({ length: count }, (_, index) =>
-          createEnemyActor(enemyId, `${boss.id}-${enemyId}-${index + 1}`, Math.min(next.width, Math.max(0, boss.x + (index % 2 ? 1 : -1) * 80 * (1 + Math.floor(index / 2))))));
+          createEnemyActor(enemyId, `${boss.id}-${enemyId}-${index + 1}`, Math.min(next.width, Math.max(0, boss.x + (index % 2 ? 1 : -1) * 80 * (1 + Math.floor(index / 2)))), boss.perks.playerLevel));
         next = { ...next, actors: [...next.actors, ...minions], events: [...next.events, { type: "summon", actorId: boss.id }] };
       }
     }
@@ -152,9 +156,20 @@ export const applyEnemySpecials = (state: ArenaState): ArenaState => {
       const living = actors.filter((other) => other.id.startsWith(`${actor.id}-`) && other.defId === def.summonDefId && alive(other)).length;
       if (living < (def.summonCap ?? 1)) {
         actor.cooldownsMs.summon = def.summonEveryMs;
-        actors.push(createEnemyActor(def.summonDefId, `${actor.id}-${def.summonDefId}-t${Math.round(state.timeMs)}`, Math.min(state.width, Math.max(0, actor.x - 60))));
+        actors.push(createEnemyActor(def.summonDefId, `${actor.id}-${def.summonDefId}-t${Math.round(state.timeMs)}`, Math.min(state.width, Math.max(0, actor.x - 60)), actor.perks.playerLevel));
         events.push({ type: "summon", actorId: actor.id });
       }
+    }
+
+    // Paso "summon" del patrón de jefe: invoca (hasta el tope de vivos) y pasa al siguiente paso.
+    if (def.pattern?.summon && patternStep(actor, def) === "summon" && distance <= def.aggroRange) {
+      const { enemyId, count, cap } = def.pattern.summon;
+      const living = actors.filter((other) => other.id.startsWith(`${actor.id}-p`) && other.defId === enemyId && alive(other)).length;
+      for (let index = 0; index < Math.min(count, cap - living); index++) {
+        actors.push(createEnemyActor(enemyId, `${actor.id}-p${Math.round(state.timeMs)}-${index}`, Math.min(state.width, Math.max(0, actor.x + (index % 2 ? 1 : -1) * 90 * (1 + Math.floor(index / 2)))), actor.perks.playerLevel));
+        events.push({ type: "summon", actorId: actor.id });
+      }
+      actor.perks = { ...actor.perks, step: (actor.perks.step ?? 0) + 1 };
     }
 
     if (rally && (actor.cooldownsMs.rally ?? 0) <= 0 && distance <= def.aggroRange) {
@@ -190,9 +205,13 @@ export const stepWithAi = (state: ArenaState, playerInput: ArenaInput, dt: numbe
       const gaveUp = actor.flags.kiteGaveUp || spent >= (arenaEnemyDefs[actor.defId].kiteMaxMs ?? KITE_MAX_MS);
       actor = { ...actor, flags: { ...actor.flags, kiteGaveUp: gaveUp }, cooldownsMs: { ...actor.cooldownsMs, [KITE_SPENT]: spent } };
     }
+    if (actor.side === "enemy") {
+      const foe = nearest(actor, state.actors.filter((other) => alive(other) && opposing(actor, other)));
+      const committed = commitBehavior(actor, input, state, foe);
+      return input.attack && !arenaEnemyDefs[actor.defId] ? { ...committed, cooldownsMs: { ...committed.cooldownsMs, attack: 1000 } } : committed;
+    }
     if (!input.attack) return actor;
-    const cooldown = actor.side === "ally" ? ALLY_ATTACK_COOLDOWN_MS : (arenaEnemyDefs[actor.defId]?.attackCooldownMs ?? 1000);
-    return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: cooldown } };
+    return { ...actor, cooldownsMs: { ...actor.cooldownsMs, attack: ALLY_ATTACK_COOLDOWN_MS } };
   });
   const next = stepArena({ ...state, actors }, inputs, dt);
   return next.status === "running" ? applyEnemySpecials(applyBossPhases(next)) : next;

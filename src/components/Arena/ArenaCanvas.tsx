@@ -3,10 +3,12 @@ import { useEffect, useRef } from "react";
 import { ArenaScene, VIEW_H, VIEW_W } from "../../arena/ArenaScene";
 import { buildCompanions } from "../../arena/companions";
 import { buildPlayerActor } from "../../arena/fromPlayer";
-import { canDevour, devourAll, devourCorpse, resolveStage } from "../../arena/outcome";
+import { canDevour, clearDevourLog, devourAll, devourCorpse, resolveStage } from "../../arena/outcome";
 import { ArenaRunner } from "../../arena/runner";
 import { createStageRun } from "../../arena/stage";
 import type { CombatRewards } from "../../types/game";
+import { herbDropsForStage } from "../../data/potions";
+import { consumePotion, pickPotion, potionCount } from "../../store/potionActions";
 import { stages } from "../../data/stages";
 import { useAllyStore } from "../../store/useAllyStore";
 import { useCityStore } from "../../store/useCityStore";
@@ -24,14 +26,24 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
 
   useEffect(() => {
     const stage = stages.find((candidate) => candidate.id === stageId);
+    clearDevourLog(); // registro de absorciones de una etapa anterior (p. ej. si huiste) no debe aparecer en esta
     if (!stage || !container.current) return undefined;
 
     const player = buildPlayerActor(usePlayerStore.getState().player);
     const runner = new ArenaRunner(
       createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
-      (result, state) => finishRef.current(result, resolveStage(state, stage).rewards),
+      (result, state) => {
+        const { rewards } = resolveStage(state, stage);
+        const herbs = rewards ? herbDropsForStage(stage.id) : [];
+        if (rewards && herbs.length > 0) {
+          usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 0, materials: herbs, skillIds: [] });
+          rewards.materials = [...rewards.materials, ...herbs];
+        }
+        finishRef.current(result, rewards);
+      },
       (state) => devourCorpse(state, "player", canDevour()),
       (state) => devourAll(state, "player", canDevour()),
+      { pick: pickPotion, consume: consumePotion, count: potionCount },
     );
     const game = new Phaser.Game({
       type: Phaser.AUTO,

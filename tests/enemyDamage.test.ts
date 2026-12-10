@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createEnemyActor } from "../src/data/arenaEnemies";
+import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemies } from "../src/data/enemies";
 import { damageBetween } from "../src/arena/sim";
-import { referencePlayer } from "../src/arena/enemyScale";
+import { arenaEnemyPower, cooldownLevelMultiplier, hpLevelMultiplier, levelBonus, referencePlayer } from "../src/arena/enemyScale";
 
 // Un golpe básico de cada enemigo contra un jugador de referencia de su nivel recomendado, sin resistencias.
 const hitFraction = (id: string) => {
@@ -17,11 +17,11 @@ describe("enemy damage follows the enemy's level", () => {
     for (const enemy of enemies) {
       const fraction = hitFraction(enemy.id);
       if (enemy.kind === "boss") {
-        expect(fraction, enemy.id).toBeGreaterThanOrEqual(0.1);
-        expect(fraction, enemy.id).toBeLessThanOrEqual(0.22);
+        expect(fraction, enemy.id).toBeGreaterThanOrEqual(0.125);
+        expect(fraction, enemy.id).toBeLessThanOrEqual(0.24);
       } else {
-        expect(fraction, enemy.id).toBeGreaterThanOrEqual(0.045);
-        expect(fraction, enemy.id).toBeLessThanOrEqual(0.12);
+        expect(fraction, enemy.id).toBeGreaterThanOrEqual(0.06); // x1,35 sobre la banda anterior (0,045-0,12): 3-5 golpes normales bajan la mitad de la vida
+        expect(fraction, enemy.id).toBeLessThanOrEqual(0.16);
       }
     }
   });
@@ -46,5 +46,54 @@ describe("enemy damage follows the enemy's level", () => {
     const player = referencePlayer(12);
     const fireball = damageBetween(ifrit.stats, { ...player, str: 0, mag: 0, mp: 0, spd: 0 }, 35, "fire");
     expect(fireball / player.hp).toBeGreaterThan(0.15);
+  });
+});
+
+describe("difficulty scales softly with the player's level", () => {
+  it("levelBonus is half a level per level over the recommended, capped at +8, and zero without a player level", () => {
+    expect(levelBonus(5)).toBe(0);
+    expect(levelBonus(5, 3)).toBe(0);
+    expect(levelBonus(5, 5)).toBe(0);
+    expect(levelBonus(5, 9)).toBe(2);
+    expect(levelBonus(5, 10)).toBe(2);
+    expect(levelBonus(5, 40)).toBe(8);
+  });
+
+  it("an over-leveled player faces more health, harder hits and a faster attack, but the reward is unchanged", () => {
+    const base = createEnemyActor("orc-soldier", "a", 0);
+    const scaled = createEnemyActor("orc-soldier", "b", 0, 6 + 10); // +5
+    expect(scaled.maxHp).toBeCloseTo(base.maxHp * hpLevelMultiplier(5), 5);
+    expect(scaled.stats.str).toBeGreaterThan(base.stats.str);
+    expect(scaled.perks.haste).toBe(cooldownLevelMultiplier(5));
+    expect(arenaEnemyPower(enemies.find((e) => e.id === "orc-soldier")!, 5)).toBe(scaled.stats.str);
+    expect(createEnemyActor("orc-soldier", "c", 0, 3).maxHp).toBe(base.maxHp); // por debajo del recomendado, nada
+  });
+
+  it("an over-leveled player still feels real damage: the bite keeps at least 60 % of its fraction at a level 10 above", () => {
+    const hit = (playerLevel: number) => {
+      const foe = createEnemyActor("orc-soldier", "o", 0, playerLevel);
+      const player = referencePlayer(playerLevel);
+      return damageBetween(foe.stats, { ...player, mp: 0, mag: 0, str: 0, spd: 0 }, 0, "physical") / player.hp;
+    };
+    expect(hit(16)).toBeGreaterThan(hit(6) * 0.6);
+    expect(hit(16)).toBeLessThan(0.25);
+  });
+});
+
+describe("no special attack takes a quarter of the reference player's health in one blow", () => {
+  it("skills (projectiles, javelins, fireballs) and the boss area slam stay under 25 %", () => {
+    for (const enemy of enemies) {
+      const def = arenaEnemyDefs[enemy.id];
+      const foe = createEnemyActor(enemy.id, "x", 0);
+      const player = { ...referencePlayer(enemy.recommendedLevel), mp: 0, str: 0, spd: 0 };
+      for (const skill of def?.skills ?? []) {
+        if (skill.kind !== "projectile" && skill.kind !== "area") continue;
+        expect(damageBetween(foe.stats, player, skill.power, skill.element) / player.hp, `${enemy.id} ${skill.id}`).toBeLessThan(0.25);
+      }
+      if (def?.pattern?.heavy) {
+        const buffed = { ...foe.stats, str: foe.stats.str * def.pattern.heavy.damageMult };
+        expect(damageBetween(buffed, player, 0, "physical") / player.hp, `${enemy.id} slam`).toBeLessThan(0.25);
+      }
+    }
   });
 });

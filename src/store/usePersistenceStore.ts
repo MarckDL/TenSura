@@ -18,6 +18,7 @@ import { useAllyStore } from "./useAllyStore";
 import { useCityStore } from "./useCityStore";
 import { useCombatStore } from "./useCombatStore";
 import { useMissionStore } from "./useMissionStore";
+import { useGardenStore } from "./useGardenStore";
 import { useGameStore } from "./useGameStore";
 import { usePlayerStore } from "./usePlayerStore";
 import { useQuizStore } from "./useQuizStore";
@@ -51,6 +52,7 @@ const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveS
   },
   allies: { allies: useAllyStore.getState().allies.map((member) => ({ ...member })) },
   missions: { accepted: { ...useMissionStore.getState().accepted }, completed: [...useMissionStore.getState().completed] },
+  garden: { plots: [...useGardenStore.getState().plots] },
   offline,
 });
 
@@ -90,6 +92,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
     useCityStore.setState({ ...snapshot.city, workerProgress: { ...snapshot.city.workerProgress } });
     useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member, xp: member.xp ?? 0 })) });
     useMissionStore.setState({ accepted: { ...snapshot.missions?.accepted }, completed: [...(snapshot.missions?.completed ?? [])] });
+    useGardenStore.setState({ plots: [...(snapshot.garden?.plots ?? [])] });
     useQuizStore.setState({
       status: snapshot.quiz.status,
       currentQuestionIndex: snapshot.quiz.currentQuestionIndex,
@@ -134,6 +137,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       useCityStore.getState().resetCity();
       useAllyStore.getState().resetAllies();
       useMissionStore.getState().resetMissions();
+      useGardenStore.getState().resetGarden();
       useCombatStore.getState().resetCombat();
       useQuizStore.getState().resetQuiz();
       set({ status: "idle", lastSavedAt: null, message: null, lastOfflineSummary: null, offline: { enabled: false, enemyId: null, lastProcessedAt: null } });

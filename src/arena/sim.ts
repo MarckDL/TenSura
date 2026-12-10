@@ -18,6 +18,11 @@ import {
   FLOOR_Y,
   GRAVITY,
   JUMP_VELOCITY,
+  BOLT_CHAIN_MS,
+  BOLT_CHARGED_MULT,
+  BOLT_COOLDOWN_MS,
+  BOLT_MP_COST,
+  BOLT_POWER,
   MAX_DT_MS,
   MAX_STAT,
   MP_REGEN_PCT_PER_SEC,
@@ -137,6 +142,8 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
       actor.cooldownsMs.dodge = DODGE_COOLDOWN_MS;
     } else if (input.skillSlot !== null && tryCast(actor, input.skillSlot, ctx)) {
       actor.state = dir !== 0 ? "run" : "idle";
+    } else if (input.attack && actor.flags.magicBasic && tryBolt(actor, ctx)) {
+      actor.state = dir !== 0 ? "run" : "idle";
     } else if (input.attack) {
       actor.comboStep = actor.comboMs > 0 ? (actor.comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
       actor.comboMs = 0;
@@ -254,6 +261,29 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
   }
 };
 
+// Ataque básico mágico: sin MP devuelve false y el golpe cae a puño; en enfriamiento no hace nada (no cae a puño).
+const tryBolt = (actor: ArenaActor, ctx: StepContext): boolean => {
+  if (actor.mp < BOLT_MP_COST) return false;
+  if ((actor.cooldownsMs.basic ?? 0) > 0) return true;
+  actor.mp -= BOLT_MP_COST;
+  actor.cooldownsMs.basic = BOLT_COOLDOWN_MS;
+  actor.comboStep = actor.comboMs > 0 ? (actor.comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
+  actor.comboMs = BOLT_CHAIN_MS;
+  ctx.events.push({ type: "cast", actorId: actor.id, skillId: "basic-bolt" });
+  ctx.projectiles.push({
+    id: `${actor.id}-bolt-${ctx.timeMs}`,
+    ownerId: actor.id,
+    x: actor.x + actor.facing * 20,
+    y: actor.y,
+    vx: actor.facing * PROJECTILE_SPEED,
+    damage: BOLT_POWER,
+    element: "magic",
+    ttlMs: PROJECTILE_TTL_MS,
+    ...(actor.comboStep === 2 ? { multiplier: BOLT_CHARGED_MULT } : {}),
+  });
+  return true;
+};
+
 const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => {
   const spec = actor.skills[slot];
   if (!spec || actor.mp < spec.mpCost || (actor.cooldownsMs[spec.id] ?? 0) > 0) return false;
@@ -317,7 +347,7 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       canHit(owner, target) && lo <= target.x + PROJECTILE_HIT_X && hi >= target.x - PROJECTILE_HIT_X
       && Math.abs(target.y - projectile.y) <= ATTACK_REACH_Y);
     if (owner && victim) {
-      dealDamage(owner, victim, projectile.damage, projectile.element, ctx, 1, undefined, projectile.debuff);
+      dealDamage(owner, victim, projectile.damage, projectile.element, ctx, projectile.multiplier ?? 1, undefined, projectile.debuff);
       continue;
     }
     const ttlMs = projectile.ttlMs - dt;
