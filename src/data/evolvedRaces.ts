@@ -80,7 +80,7 @@ type Derived = { id: string; name: string; from: string; tier: RaceDefinition["t
 const derived: Derived[] = [
   { id: "hero", name: "Héroe", from: "human", tier: "exceptional", mult: 1.8, traits: ["Despertar heroico", "Ganancia de experiencia acelerada"], skills: ["body-armor"] },
   { id: "goblin-lord", name: "Señor Goblin", from: "hobgoblin", tier: "rare", mult: 1.4, traits: ["Liderazgo de clan"], skills: ["hunger"] },
-  { id: "true-demon-lord", name: "Verdadero Rey Demonio", from: "demon-slime", tier: "exceptional", mult: 2, mp: 2.5, traits: ["Cosecha de almas", "Aura de rey demonio"], skills: ["material-creation"] },
+  { id: "true-demon-lord", name: "Verdadero Rey Demonio", from: "demon-slime", tier: "exceptional", mult: 3, mp: 4, traits: ["Cosecha de almas", "Aura de rey demonio"], skills: ["material-creation"] },
   { id: "divine-slime", name: "Slime Divino", from: "true-demon-lord", tier: "mythic", mult: 1.8, mp: 1.5, traits: ["Forma primigenia"], skills: ["dragon-eye"] },
   { id: "death-knight", name: "Caballero de la Muerte", from: "skeleton", tier: "rare", mult: 1.5, traits: ["Armadura de huesos"], skills: ["body-armor"] },
   { id: "divine-star-wolf", name: "Lobo Estelar Divino", from: "star-wolf", tier: "exceptional", mult: 1.5, traits: ["Bestia divina de tormenta"], skills: ["wind-transform"] },
