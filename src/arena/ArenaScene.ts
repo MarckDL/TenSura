@@ -5,6 +5,7 @@ import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { summonShapeByDefId } from "./summons";
+import { allyShape, playerShape } from "./actorShapes";
 import { drawShape, type ShapeKind } from "./shapes";
 import type { ArenaActor } from "./types";
 
@@ -95,7 +96,7 @@ export class ArenaScene extends Phaser.Scene {
     const dead = actor.hp <= 0 || actor.state === "dead";
     if (dead && actor.side === "enemy") return;
 
-    const shape = def?.shape ?? summonShapeByDefId(actor.defId) ?? { kind: "biped" as ShapeKind, color: actor.side === "player" ? "#38bdf8" : "#4ade80", w: 38, h: 58 };
+    const shape = def?.shape ?? summonShapeByDefId(actor.defId) ?? (actor.side === "player" ? playerShape(actor.defId) : allyShape(actor.defId)) ?? { kind: "biped" as ShapeKind, color: actor.side === "player" ? "#38bdf8" : "#4ade80", w: 38, h: 58 };
     const dodging = actor.state === "dodge";
     drawShape(g, shape.kind as ShapeKind, actor.x, actor.y, shape.w, shape.h, toColor(shape.color), actor.facing);
     if (dodging || (this.flashUntil.get(actor.id) ?? 0) > this.time.now) g.fillStyle(0xffffff, 0.45).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);

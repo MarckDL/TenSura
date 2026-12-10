@@ -124,7 +124,11 @@ export const drawShape = (
       g.fillTriangle(x - w / 4, y, x + w / 4, y, x, y - h / 2);
       break;
     case "bat":
-      g.fillTriangle(x - w / 2, y - h, x + w / 2, y - h, x, y);
+      g.fillTriangle(x - w / 2, y - h * 0.9, x - w * 0.08, y - h * 0.6, x - w * 0.14, y - h * 0.1);
+      g.fillTriangle(x + w / 2, y - h * 0.9, x + w * 0.08, y - h * 0.6, x + w * 0.14, y - h * 0.1);
+      g.fillEllipse(x, y - h * 0.5, w * 0.26, h * 0.7);
+      g.fillTriangle(x - 6, y - h * 0.82, x - 2, y - h * 0.82, x - 5, y - h * 1.02).fillTriangle(x + 6, y - h * 0.82, x + 2, y - h * 0.82, x + 5, y - h * 1.02);
+      g.fillStyle(0xfca5a5, 1).fillCircle(x - 3, y - h * 0.6, 2).fillCircle(x + 3, y - h * 0.6, 2);
       break;
     case "beast":
       g.fillRoundedRect(x - w / 2, y - h, w, h, 8);

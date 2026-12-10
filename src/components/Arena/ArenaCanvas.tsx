@@ -44,5 +44,6 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
     return () => game.destroy(true);
   }, [stageId]);
 
-  return <div ref={container} className="mx-auto w-full max-w-[960px] overflow-hidden rounded-lg border border-slate-700" />;
+  // Proporción fija: sin ella el contenedor mide 0 al crear Phaser y el lienzo se recoloca tarde y desplazado.
+  return <div ref={container} style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }} className="mx-auto w-full max-w-[960px] overflow-hidden rounded-lg border border-slate-700" />;
 }
