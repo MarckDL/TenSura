@@ -504,6 +504,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const rank = player.skillRanks[skillId] ?? 0;
     if (rank >= MAX_RANK) return { ok: false, reason: "Ya es Definitiva." };
     const cost = rankCost(skill, rank + 1);
+    if (player.level < cost.requiresLevel) return { ok: false, reason: `Requiere nivel ${cost.requiresLevel}.` };
     if (cost.requiresStageId && !useGameStore.getState().clearedStageIds.includes(cost.requiresStageId)) return { ok: false, reason: "El rango Definitiva exige derrotar al Orc Lord (Jura)." };
     if (player.souls.lt(cost.souls)) return { ok: false, reason: `Faltan almas: cuesta ${cost.souls}.` };
     let materials = player.materials;

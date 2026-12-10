@@ -13,7 +13,7 @@ export function RankPanel() {
 
   return <section className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
     <h3 className="font-semibold text-amber-100">Rangos de habilidad</h3>
-    <p className="mt-1 text-xs text-slate-400">Base → Avanzada → Superior → Definitiva. Cada rango: activas +25 % de poder y -8 % de recarga; pasivas y mejoras +30 % de su efecto; buffs e invocaciones duran +20 %. Definitiva: los ataques añaden un eco con el 50 % del poder. El rango Definitiva exige haber derrotado al Orc Lord.</p>
+    <p className="mt-1 text-xs text-slate-400">Base → Avanzada → Superior → Definitiva. Cada rango: activas +35 % de poder, -8 % de recarga y +20 % de MP; exige nivel 5, 15 y 25; pasivas y mejoras +30 % de su efecto; buffs e invocaciones duran +20 %. Definitiva: los ataques añaden un eco con el 50 % del poder. El rango Definitiva exige haber derrotado al Orc Lord.</p>
     <div className="mt-3 grid max-h-[28rem] gap-3 overflow-auto md:grid-cols-2">
       {owned.map((skill) => {
         const rank = player.skillRanks[skill.id] ?? 0;
@@ -25,8 +25,8 @@ export function RankPanel() {
           <p className="font-semibold text-white">{rankLabel(skill.name, rank)}</p>
           <p className="mt-1 text-xs text-slate-300">Ahora: {combatSummary(skill, rank)}</p>
           {!maxed && <p className="text-xs text-emerald-200">Después: {combatSummary(skill, rank + 1)}</p>}
-          {status && <p className="mt-1 text-xs">{status.lines.map((line) => <span key={line.label} className={`mr-2 ${line.ok ? "text-emerald-300" : "text-rose-300"}`}>{line.label} {line.have}/{line.need}</span>)}{locked && <span className="text-rose-300">Requiere derrotar al Orc Lord</span>}</p>}
-          <button type="button" disabled={maxed || locked || !status?.affordable} onClick={() => rankUp(skill.id)} className="mt-2 rounded bg-amber-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">{maxed ? "Definitiva" : "Mejorar"}</button>
+          {status && <p className="mt-1 text-xs">{status.lines.map((line) => <span key={line.label} className={`mr-2 ${line.ok ? "text-emerald-300" : "text-rose-300"}`}>{line.label} {line.have}/{line.need}</span>)}{cost && <span className={`mr-2 ${player.level >= cost.requiresLevel ? "text-emerald-300" : "text-rose-300"}`}>Nivel {player.level}/{cost.requiresLevel}</span>}{locked && <span className="text-rose-300">Requiere derrotar al Orc Lord</span>}</p>}
+          <button type="button" disabled={maxed || locked || !status?.affordable || (cost ? player.level < cost.requiresLevel : false)} onClick={() => rankUp(skill.id)} className="mt-2 rounded bg-amber-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">{maxed ? "Definitiva" : "Mejorar"}</button>
         </article>;
       })}
     </div>

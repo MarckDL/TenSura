@@ -1,5 +1,5 @@
 import { HEAL_ALLY_RANGE } from "./constants";
-import { DEFINITIVE_ECHO, clampRank, summonCountForRank, rankCooldownMult, rankDurationMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
+import { DEFINITIVE_ECHO, clampRank, summonCountForRank, rankCooldownMult, rankDurationMult, rankMpMult, rankPassiveMult, rankPowerMult } from "../data/skillRanks";
 import { skillsById } from "../data/skills";
 import type { SkillDefinition } from "../types/game";
 import { MAX_RESISTANCE } from "./constants";
@@ -28,6 +28,7 @@ const applyRank = (spec: ArenaSkillSpec, rank: number): ArenaSkillSpec => {
     power: spec.kind === "heal" ? Math.min(1, scaled.power) : spec.kind === "buff" || spec.kind === "summon" ? spec.power : scaled.power,
     debuff: scaled.debuff,
     cooldownMs: spec.cooldownMs * rankCooldownMult(rank),
+    mpCost: Math.round(spec.mpCost * rankMpMult(rank)),
     ...(extra || echo.length ? { extra: [...(extra ?? []), ...echo] } : {}),
     ...(spec.kind === "heal" && spec.healAllies ? { healRangePx: HEAL_ALLY_RANGE * (1 + 0.25 * rank) } : {}),
     ...(spec.kind === "summon" ? { summonCount: summonCountForRank(rank) } : {}),

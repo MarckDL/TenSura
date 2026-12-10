@@ -18,7 +18,7 @@ export function SkillLabPanel() {
   const cleared = useGameStore((state) => state.clearedStageIds);
   const owns = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
 
-  return <div className="space-y-3"><FusionPanel /><section className="rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
+  return <div className="space-y-3">{(owns("degenerate") || owns("fusionist")) && <FusionPanel />}<section className="rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
     <h3 className="font-semibold text-fuchsia-100">Laboratorio de habilidades</h3>
     <p className="mt-1 text-xs text-slate-400">Recetas especiales con resultado fijo, evoluciones y descomposición de híbridas. Las habilidades originales se conservan.</p>
     <div className="mt-4 grid gap-3 md:grid-cols-2">

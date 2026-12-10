@@ -9,7 +9,8 @@ export const clampRank = (rank: number | undefined): number => Math.min(MAX_RANK
 export const rankLabel = (name: string, rank: number): string => `${name} · ${RANK_NAMES[clampRank(rank)]}`;
 
 // Multiplicadores por rango (se compara siempre contra el rango 0).
-export const rankPowerMult = (rank: number): number => 1 + 0.25 * clampRank(rank); // poder de activas y de sanación
+export const rankPowerMult = (rank: number): number => 1 + 0.35 * clampRank(rank); // poder de activas y de sanación (en la novela las mejoradas saltan mucho)
+export const rankMpMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // pero cuestan más MP: más poder, más requisitos
 export const rankCooldownMult = (rank: number): number => 1 - 0.08 * clampRank(rank);
 export const rankPassiveMult = (rank: number): number => 1 + 0.3 * clampRank(rank); // % de pasivas, buffs y debuffs
 export const rankDurationMult = (rank: number): number => 1 + 0.2 * clampRank(rank); // buffs e invocaciones
@@ -24,7 +25,8 @@ const RANK_MATERIALS: Record<number, Record<string, number>> = {
   3: { "Núcleo Ígneo": 2, "Núcleo de Orc Lord": 1 },
 };
 
-export type RankCost = { souls: number; materials: Record<string, number>; requiresStageId?: string };
+export const RANK_LEVELS = [5, 15, 25]; // nivel mínimo del jugador para rango 1, 2 y 3
+export type RankCost = { souls: number; materials: Record<string, number>; requiresStageId?: string; requiresLevel: number };
 
 // Coste de pasar al rango `nextRank` (1..3). El rango Definitiva exige haber derrotado al Orc Lord.
 export const rankCost = (skill: SkillDefinition, nextRank: number): RankCost => {
@@ -32,6 +34,7 @@ export const rankCost = (skill: SkillDefinition, nextRank: number): RankCost => 
   return {
     souls: SOUL_BASE[skill.category] * SOUL_RANK_MULT[rank - 1],
     materials: { ...RANK_MATERIALS[rank] },
+    requiresLevel: RANK_LEVELS[rank - 1],
     ...(rank === MAX_RANK ? { requiresStageId: ORC_LORD_STAGE_ID } : {}),
   };
 };

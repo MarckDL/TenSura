@@ -58,7 +58,7 @@ export const evolutions: EvolutionDefinition[] = [
   link("goblin", "hobgoblin", "Ascension Hobgoblin", "El Goblin fortalece su cuerpo y consolida la organizacion de su clan.", 8, 250, { "Oreja Goblin": 3, "Piel de Orc": 1 }),
   link("hobgoblin", "goblin-lord", "Ascension Señor Goblin", "El Hobgoblin lidera a todo un clan y su cuerpo se adapta al mando.", 20, 1000, { "Oreja Goblin": 8, "Piel de Orc": 4 }, [orcLord]),
   link("slime", "demon-slime", "Despertar Demon Slime", "El nucleo del Slime adquiere una densidad magica superior.", 8, 500, { "Gel de Slime": 5, "Núcleo Ígneo": 1 }),
-  link("demon-slime", "true-demon-lord", "Ascension Verdadero Rey Demonio", "El Demon Slime se alza como un verdadero Rey Demonio tras cosechar almas.", 25, 3000, { "Gel de Slime": 10, "Núcleo de Orc Lord": 1 }, [orcLord]),
+  link("demon-slime", "true-demon-lord", "Ascension Verdadero Rey Demonio", "El Demon Slime se alza como un verdadero Rey Demonio tras cosechar almas.", 25, 6000, { "Gel de Slime": 10, "Núcleo de Orc Lord": 2, "Núcleo Ígneo": 3 }, [orcLord]),
   link("true-demon-lord", "divine-slime", "Trascendencia Slime Divino", "El Rey Demonio trasciende su linaje hasta una forma primigenia.", 40, 12000, { "Núcleo de Orc Lord": 3, "Núcleo Ígneo": 5 }, [orcLord, ifrit, wolfLair]),
   link("skeleton", "death-knight", "Ascension Caballero de la Muerte", "El Esqueleto se reviste de una armadura de huesos y rencor.", 12, 600, { "Hueso Antiguo": 6, "Núcleo Ígneo": 1 }),
   link("wolf", "star-wolf", "Ascension Star Wolf", "El Lobo despierta un instinto depredador de rango superior.", 8, 500, { "Piel de Lobo": 3, "Colmillo de Lobo": 1 }),

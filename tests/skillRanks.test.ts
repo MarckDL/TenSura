@@ -17,7 +17,7 @@ const richPlayer = (skillIds: string[]) => {
   const store = usePlayerStore.getState();
   store.resetPlayer();
   const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord"].map((m) => [m, decimal(999)]));
-  usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(1e12), materials, skillIds } }));
+  usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(1e12), level: 40, materials, skillIds } }));
 };
 
 describe("rangos de habilidad", () => {
@@ -104,11 +104,12 @@ describe("rangos de habilidad", () => {
     expect(hi.power).toBeGreaterThan(lo.power);
   });
 
-  it("activas: +25 % poder y -8 % recarga por rango; el rango 3 añade un eco; las pasivas respetan el tope", () => {
+  it("activas: +35 % poder, +20 % MP y -8 % recarga por rango; el rango 3 añade un eco; las pasivas respetan el tope", () => {
     const sk = skillsById["black-ray"];
     const lo = toArenaSkill(sk, 0)!;
     const r2 = toArenaSkill(sk, 2)!;
-    expect(r2.power).toBeCloseTo(lo.power * 1.5);
+    expect(r2.power).toBeCloseTo(lo.power * 1.7);
+    expect(r2.mpCost).toBe(Math.round(lo.mpCost * 1.4));
     expect(r2.cooldownMs).toBeCloseTo(lo.cooldownMs * 0.84, 0);
     expect((toArenaSkill(sk, 3)!.extra ?? []).length).toBe((lo.extra ?? []).length + 1);
     const res = skills.find((s) => s.combatEffect?.kind === "resistance")!;
@@ -177,5 +178,15 @@ describe("escalado con estadísticas", () => {
       return st.actors[0].hp;
     };
     expect(heal(200)).toBeGreaterThan(heal(0));
+  });
+});
+
+describe("rangos: requisito de nivel", () => {
+  it("exige nivel 5, 15 y 25 y lo dice", () => {
+    richPlayer(["black-ray"]);
+    usePlayerStore.setState((s) => ({ player: { ...s.player, level: 4 } }));
+    const res = usePlayerStore.getState().rankUpSkill("black-ray");
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.reason).toMatch(/nivel 5/);
   });
 });
