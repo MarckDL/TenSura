@@ -3,7 +3,7 @@ import { ATTACK_MS } from "./constants";
 import type { ArenaEvent, ArenaState } from "./types";
 
 // Efectos visuales de habilidades. Esta parte es pura (datos); ArenaScene los dibuja con el tiempo de la escena.
-export type Vfx = { kind: "ring" | "burst" | "column" | "aura"; x: number; y: number; color: number; radius: number; durationMs: number };
+export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
 
 const COLORS: Record<string, number> = { fire: 0xf97316, dark: 0x8b5cf6, magic: 0x60a5fa, physical: 0xe2e8f0, ice: 0x67e8f9, lightning: 0xfde047, holy: 0xfef08a };
 export const elementColor = (element: CombatElement | string | undefined): number => COLORS[element ?? "physical"] ?? 0xa78bfa;
@@ -14,6 +14,11 @@ export const SUMMON_COLOR = 0x22d3ee;
 export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => {
   const out: Vfx[] = [];
   for (const event of events) {
+    if (event.type === "devour" && event.x !== undefined) {
+      const player = state.actors.find((candidate) => candidate.id === event.actorId);
+      out.push({ kind: "vortex", x: event.x, y: state.floorY - 12, color: 0x7c3aed, radius: 54, durationMs: 1100, tx: player?.x ?? event.x, ty: (player?.y ?? state.floorY) - 30 });
+      continue;
+    }
     const actor = state.actors.find((candidate) => candidate.id === event.actorId);
     if (event.type === "cast" && actor) {
       const spec = actor.skills.find((skill) => skill.id === event.skillId);

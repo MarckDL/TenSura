@@ -96,8 +96,9 @@ export type Projectile = {
 export type Corpse = { id: string; defId: string; x: number };
 
 export type ArenaEvent = {
-  type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon";
+  type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon" | "devour";
   actorId: string;
+  x?: number; // devour: posición del cadáver absorbido
   targetId?: string;
   amount?: number;
   combo?: number; // en "hit" cuerpo a cuerpo: paso de la cadena (0..2)

@@ -56,11 +56,11 @@ export const canDevour = (): boolean => {
 };
 
 // Devorar: consume el cadáver más cercano (<= 90 px), suma práctica de habilidad y cura según tus habilidades (10 % base).
-export const devourCorpse = (state: ArenaState, playerId: string, allowed: boolean): ArenaState => {
+export const devourCorpse = (state: ArenaState, playerId: string, allowed: boolean, anyRange = false, salt = 0): ArenaState => {
   const player = state.actors.find((actor) => actor.id === playerId);
   if (!allowed || !player || player.hp <= 0) return state;
   const reachable = state.corpses
-    .filter((corpse) => Math.abs(corpse.x - player.x) <= DEVOUR_RANGE)
+    .filter((corpse) => anyRange || Math.abs(corpse.x - player.x) <= DEVOUR_RANGE)
     .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
   const corpse = reachable[0];
   if (!corpse) return state;
@@ -73,7 +73,7 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
   store.grantSkillPractice(corpse.defId);
   const fragmentSkill = practiceSkillsByEnemyId[corpse.defId]?.[0];
   // 30 % de fragmento, determinista según el tiempo de la partida (sin Math.random).
-  if (fragmentSkill && Math.floor(state.timeMs) % 10 < fragmentLimit) store.addSkillFragments(fragmentSkill, 1);
+  if (fragmentSkill && (Math.floor(state.timeMs) + salt * 3) % 10 < fragmentLimit) store.addSkillFragments(fragmentSkill, 1);
 
   return {
     ...state,
@@ -81,4 +81,15 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
     actors: state.actors.map((actor) =>
       actor.id === playerId ? { ...actor, hp: Math.min(actor.maxHp, actor.hp + actor.maxHp * heal), mp: Math.min(actor.maxMp, actor.mp + actor.maxMp * mpBack) } : actor),
   };
+};
+
+// Al ganar con Depredador se absorben todos los restos (de cerca o de lejos): no hace falta correr hacia ellos antes de que acabe la pelea.
+export const devourAll = (state: ArenaState, playerId: string, allowed: boolean): ArenaState => {
+  let next = state;
+  for (let i = 0; i < 40 && next.corpses.length > 0; i++) {
+    const after = devourCorpse(next, playerId, allowed, true, i);
+    if (after === next) break;
+    next = after;
+  }
+  return next;
 };

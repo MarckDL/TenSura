@@ -38,3 +38,4 @@ export const DEVOUR_HEAL_FRACTION = 0.1;
 
 
 export const EXECUTE_THRESHOLD = 0.3; // vida del objetivo bajo la que actúa el bono de remate
+export const ABSORB_MS = 1300; // pausa tras ganar con Depredador para ver cómo absorbe los restos

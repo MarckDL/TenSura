@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ArenaScene, VIEW_H, VIEW_W } from "../../arena/ArenaScene";
 import { buildCompanions } from "../../arena/companions";
 import { buildPlayerActor } from "../../arena/fromPlayer";
-import { canDevour, devourCorpse, resolveStage } from "../../arena/outcome";
+import { canDevour, devourAll, devourCorpse, resolveStage } from "../../arena/outcome";
 import { ArenaRunner } from "../../arena/runner";
 import { createStageRun } from "../../arena/stage";
 import type { CombatRewards } from "../../types/game";
@@ -31,6 +31,7 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
       createStageRun(stage, player, buildCompanions(useAllyStore.getState().allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
       (result, state) => finishRef.current(result, resolveStage(state, stage).rewards),
       (state) => devourCorpse(state, "player", canDevour()),
+      (state) => devourAll(state, "player", canDevour()),
     );
     const game = new Phaser.Game({
       type: Phaser.AUTO,

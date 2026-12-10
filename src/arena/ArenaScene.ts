@@ -101,6 +101,31 @@ export class ArenaScene extends Phaser.Scene {
   private drawEffect(effect: Vfx & { t0: number }, g: Phaser.GameObjects.Graphics): void {
     const p = Math.min(1, (this.time.now - effect.t0) / effect.durationMs);
     const alpha = 1 - p;
+    if (effect.kind === "vortex") {
+      // Depredador: un agujero negro se traga los restos y una estela de energía vuelve hacia ti.
+      const shrink = 1 - p * 0.8;
+      g.fillStyle(0x020617, 0.95 * Math.min(1, alpha * 2)).fillEllipse(effect.x, effect.y, effect.radius * 1.6 * shrink, effect.radius * 0.7 * shrink);
+      for (let arm = 0; arm < 3; arm++) {
+        g.lineStyle(3, effect.color, 0.85 * alpha);
+        let prev: { x: number; y: number } | null = null;
+        for (let i = 0; i <= 10; i++) {
+          const r = effect.radius * shrink * (1 - i / 10);
+          const a = arm * 2.094 + p * 9 + i * 0.55;
+          const point = { x: effect.x + Math.cos(a) * r, y: effect.y - 8 + Math.sin(a) * r * 0.45 };
+          if (prev) g.lineBetween(prev.x, prev.y, point.x, point.y);
+          prev = point;
+        }
+      }
+      const tx = effect.tx ?? effect.x;
+      const ty = effect.ty ?? effect.y;
+      for (let i = 0; i < 7; i++) {
+        const t = Math.min(1, Math.max(0, p * 1.4 - i * 0.07));
+        if (t <= 0 || t >= 1) continue;
+        const curve = Math.sin(t * Math.PI) * 40;
+        g.fillStyle(i % 2 ? 0xc4b5fd : 0xa78bfa, 1 - t * 0.5).fillCircle(effect.x + (tx - effect.x) * t, effect.y - 8 + (ty - effect.y) * t - curve, 5 - t * 3);
+      }
+      return;
+    }
     if (effect.kind === "ring") g.lineStyle(2 + 5 * alpha, effect.color, alpha).strokeCircle(effect.x, effect.y, effect.radius * (0.35 + 0.65 * p));
     else if (effect.kind === "burst") {
       g.fillStyle(effect.color, alpha * 0.8).fillCircle(effect.x, effect.y, effect.radius * (0.4 + p));
