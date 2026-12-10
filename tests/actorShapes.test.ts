@@ -14,3 +14,10 @@ describe("actor shapes", () => {
     expect(allyShape("nope")).toBeUndefined();
   });
 });
+
+describe("Phobio", () => {
+  it("usa la silueta de hombre-pantera negro", async () => {
+    const { arenaEnemyDefs } = await import("../src/data/arenaEnemies");
+    expect(arenaEnemyDefs.phobio.shape).toMatchObject({ kind: "panther", color: "#0f172a" });
+  });
+});

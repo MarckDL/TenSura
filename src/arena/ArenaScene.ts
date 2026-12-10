@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { arenaEnemyDefs } from "../data/arenaEnemies";
-import { analysisLabels, hitPopups, skillName } from "./hud";
+import { analysisLabels, basicModeLabel, hitPopups, skillName } from "./hud";
 import { POTION_LIMIT_PER_FIGHT } from "../data/potions";
 import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
@@ -10,17 +10,18 @@ import { summonShapeByDefId } from "./summons";
 import { elementColor, slashFor, slashPoints, vfxForEvents, type Vfx } from "./vfx";
 import { allyShape, playerShape } from "./actorShapes";
 import { drawShape, type ShapeKind } from "./shapes";
+import type { BasicAttackMode } from "../types/game";
 import type { ArenaActor } from "./types";
 
 export const VIEW_W = 960;
 export const VIEW_H = 540;
-const KEY_NAMES = ["A", "D", "W", "J", "K", "L", "Q", "E", "LEFT", "RIGHT", "UP", "SPACE", "ONE", "TWO", "THREE", "FOUR"];
+const KEY_NAMES = ["A", "D", "W", "J", "K", "L", "Q", "E", "R", "LEFT", "RIGHT", "UP", "SPACE", "ONE", "TWO", "THREE", "FOUR"];
 
 const potionLine = (potions: ArenaRunner["potions"], player: ArenaActor): string => {
   if (!potions) return "";
   const cooldown = Math.ceil((player.cooldownsMs.potion ?? 0) / 1000);
   const left = Math.max(0, POTION_LIMIT_PER_FIGHT - (player.perks.potionsUsed ?? 0));
-  return `Q pociones x${potions.count("hp")} · E maná x${potions.count("mp")} · ${left}/${POTION_LIMIT_PER_FIGHT}${cooldown > 0 ? ` (${cooldown}s)` : ""}`;
+  return `Q pociones x${potions.count("hp")} · E maná x${potions.count("mp")} · R antídoto x${potions.count("cure")} · ${left}/${POTION_LIMIT_PER_FIGHT}${cooldown > 0 ? ` (${cooldown}s)` : ""}`;
 };
 
 const HUD_BAR_W = 170;
@@ -38,6 +39,7 @@ export class ArenaScene extends Phaser.Scene {
   private hudBarText!: Phaser.GameObjects.Text;
   private hudSkills: Phaser.GameObjects.Text[] = [];
   private hudPotions!: Phaser.GameObjects.Text;
+  private hudBasic!: Phaser.GameObjects.Text;
   private hudCombo!: Phaser.GameObjects.Text;
   private helpText!: Phaser.GameObjects.Text;
   private helpToggle!: Phaser.GameObjects.Text;
@@ -48,7 +50,7 @@ export class ArenaScene extends Phaser.Scene {
   private flashUntil = new Map<string, number>();
   private effects: (Vfx & { t0: number })[] = [];
 
-  constructor(private readonly runner: ArenaRunner, private readonly stageName: string) {
+  constructor(private readonly runner: ArenaRunner, private readonly stageName: string, private readonly basicMode: BasicAttackMode = "auto") {
     super("arena");
   }
 
@@ -62,6 +64,7 @@ export class ArenaScene extends Phaser.Scene {
     this.hudGfx = this.add.graphics().setScrollFactor(0).setDepth(10);
     this.hudBarText = this.add.text(12 + HUD_BAR_W + 8, 8, "", mono("12px")).setScrollFactor(0).setDepth(11);
     this.hudPotions = this.add.text(VIEW_W - 36, 8, "", mono("11px", "#bae6fd")).setOrigin(1, 0).setScrollFactor(0).setDepth(11);
+    this.hudBasic = this.add.text(0, 0, "", { fontFamily: "monospace", fontSize: "11px", color: "#fde68a", backgroundColor: "#0f172acc", padding: { x: 4, y: 2 } }).setScrollFactor(0).setDepth(11);
     this.hudCombo = this.add.text(12, 60, "", mono("11px", "#fbbf24")).setScrollFactor(0).setDepth(11);
     // La ayuda de teclas se muestra solo al empezar (4 s) y luego con el «?» (clic).
     this.helpText = this.add.text(VIEW_W / 2, VIEW_H - 8, helpLine(), mono("12px", "#cbd5e1")).setOrigin(0.5, 1).setScrollFactor(0).setDepth(11);
@@ -138,6 +141,7 @@ export class ArenaScene extends Phaser.Scene {
         chip.setText(`${index + 1} ${name.length > 11 ? `${name.slice(0, 10)}…` : name}${left > 0 ? ` ${left}s` : ""}`).setAlpha(left > 0 ? 0.45 : 1).setColor(left > 0 ? "#94a3b8" : "#e2e8f0").setPosition(12 + index * 112, 38).setVisible(true);
       });
       this.hudSkills.slice(player.skills.length).forEach((chip) => chip.setVisible(false));
+      this.hudBasic.setText(basicModeLabel(this.basicMode, Boolean(player.flags.magicBasic))).setPosition(12 + player.skills.length * 112, 38);
       this.hudCombo.setText(player.comboStep > 0 && (player.state === "attack" || player.comboMs > 0) ? `Combo ${player.comboStep + 1}/3` : "");
       this.hudPotions.setText(potionLine(this.runner.potions, player));
       this.helpText.setVisible(this.helpOn).setText(helpLine());
@@ -176,7 +180,14 @@ export class ArenaScene extends Phaser.Scene {
       }
       return;
     }
-    if (effect.kind === "ring") g.lineStyle(2 + 5 * alpha, effect.color, alpha).strokeCircle(effect.x, effect.y, effect.radius * (0.35 + 0.65 * p));
+    if (effect.kind === "bubbles") {
+      for (let i = 0; i < 6; i++) {
+        const bx = effect.x + Math.sin(i * 2.1 + p * 4) * effect.radius * 0.6;
+        const by = effect.y - 10 - ((p * 90 + i * 17) % 90);
+        g.fillStyle(effect.color, alpha * 0.6).fillCircle(bx, by, 3 + (i % 3));
+        g.lineStyle(1, 0xffffff, alpha * 0.8).strokeCircle(bx, by, 3 + (i % 3));
+      }
+    } else if (effect.kind === "ring") g.lineStyle(2 + 5 * alpha, effect.color, alpha).strokeCircle(effect.x, effect.y, effect.radius * (0.35 + 0.65 * p));
     else if (effect.kind === "burst") {
       g.fillStyle(effect.color, alpha * 0.8).fillCircle(effect.x, effect.y, effect.radius * (0.4 + p));
       g.lineStyle(2, 0xffffff, alpha);

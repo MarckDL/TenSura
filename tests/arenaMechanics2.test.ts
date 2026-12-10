@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { applyEnemySpecials, decideAlly, decideEnemy, stepWithAi } from "../src/arena/ai";
-import { createActor, createArena, stepArena } from "../src/arena/sim";
+import { createActor, createArena, dealDamage, stepArena } from "../src/arena/sim";
 import { toArenaSkill } from "../src/arena/skills";
 import { summonDefs } from "../src/arena/summons";
 import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { combatSummary } from "../src/data/skillHelp";
 import { skillsById } from "../src/data/skills";
-import type { ArenaActor, ArenaInput, ArenaState } from "../src/arena/types";
+import type { ArenaActor, ArenaEvent, ArenaInput, ArenaState } from "../src/arena/types";
 
 const none: ArenaInput = { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false };
 const stats = { hp: 1000, mp: 500, str: 10, mag: 10, def: 10, spd: 40 };
@@ -97,5 +97,28 @@ describe("kite limits", () => {
     expect(state.timeMs).toBeGreaterThanOrEqual(arenaEnemyDefs["hell-moth"].kiteMaxMs ?? 4000);
     const m = state.actors.find((a) => a.id === "m")!;
     expect(decideEnemy(m, state).right).toBe(false); // ya no huye
+  });
+});
+
+describe("barrera de Uriel", () => {
+  it("devuelve el 30 % del daño al atacante mientras dura, también a los aliados, y deja de hacerlo al expirar", () => {
+    const spec = toArenaSkill(skillsById.uriel)!;
+    expect(spec.reflect).toBe(0.3);
+    const caster = hero({ skills: [spec], mp: 500 });
+    const ally = createActor({ id: "a1", side: "ally", defId: "x", stats, x: 150 });
+    const foe = createActor({ id: "e", side: "enemy", defId: "x", stats: { ...stats, str: 100 }, x: 300 });
+    const up = stepArena(world(3000, caster, ally, foe), { p: { ...none, skillSlot: 0 } }, 16);
+    for (const id of ["p", "a1"]) expect(up.actors.find((a) => a.id === id)!.buffs.some((b) => b.reflect === 0.3), id).toBe(true);
+    const hitBy = (state: ArenaState, targetId: string) => {
+      const attacker = { ...state.actors.find((a) => a.id === "e")!, hp: 100000, maxHp: 100000 };
+      const target = { ...state.actors.find((a) => a.id === targetId)!, hp: 100000, maxHp: 100000 };
+      const events: ArenaEvent[] = [];
+      dealDamage(attacker, target, 50, "physical", { events } as never);
+      return { amount: events[0].amount!, reflected: 100000 - attacker.hp };
+    };
+    const during = hitBy(up, "a1");
+    expect(during.reflected).toBe(Math.floor(during.amount * 0.3));
+    const expired = { ...up, actors: up.actors.map((a) => ({ ...a, buffs: [] })) };
+    expect(hitBy(expired, "a1").reflected).toBe(0);
   });
 });

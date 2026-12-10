@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 
 export type ShapeKind = "blob" | "biped" | "beast" | "bat" | "hero" | "block" | "flame"
   | "ifrit" | "slime" | "rabbit" | "wolf" | "goblin" | "skeleton" | "spider" | "snake" | "moth" | "beetle" | "orc" | "lizard"
-  | "knight" | "mage" | "archer" | "lycan" | "werewolf" | "vampire" | "puppet" | "dragonoid" | "demon" | "wyvern" | "icespirit" | "harpy" | "mecha" | "fighter";
+  | "knight" | "mage" | "archer" | "lycan" | "werewolf" | "vampire" | "puppet" | "dragonoid" | "demon" | "wyvern" | "icespirit" | "harpy" | "mecha" | "fighter" | "panther";
 
 const shade = (color: number, factor: number): number => {
   const r = Math.min(255, Math.round(((color >> 16) & 255) * factor));
@@ -170,6 +170,16 @@ export const drawShape = (
       g.fillTriangle(x - f * w * 0.34, y - h * 0.5, x - f * w * 0.34, y - h * 0.36, x - f * w * 0.8, y - h * 0.18);
       g.fillStyle(0xfde047, 1).fillCircle(x + f * w * 0.2, y - h * 0.86, 2.5);
       g.fillStyle(0xe2e8f0, 1).fillTriangle(x + f * w * 0.36, y - h * 0.5, x + f * w * 0.52, y - h * 0.44, x + f * w * 0.38, y - h * 0.38).fillTriangle(x + f * w * 0.3, y - h * 0.5, x + f * w * 0.44, y - h * 0.3, x + f * w * 0.26, y - h * 0.4);
+      return;
+    }
+    case "panther": { // hombre-pantera: esbelto, inclinado hacia delante, orejas puntiagudas, ojos amarillos, garras y cola larga
+      g.fillStyle(shade(color, 0.6), 1).fillRect(x - w * 0.22, y - h * 0.34, w * 0.16, h * 0.34).fillRect(x + w * 0.06, y - h * 0.34, w * 0.16, h * 0.34);
+      g.fillStyle(color, 1).fillRoundedRect(x - w * 0.28 + f * w * 0.04, y - h * 0.7, w * 0.56, h * 0.4, 8);
+      g.fillCircle(x + f * w * 0.2, y - h * 0.8, h * 0.13);
+      g.fillTriangle(x + f * w * 0.1, y - h * 0.9, x + f * w * 0.2, y - h * 0.92, x + f * w * 0.12, y - h * 1.08).fillTriangle(x + f * w * 0.26, y - h * 0.9, x + f * w * 0.34, y - h * 0.9, x + f * w * 0.32, y - h * 1.06);
+      g.lineStyle(Math.max(3, w * 0.08), shade(color, 0.8), 1).lineBetween(x - f * w * 0.28, y - h * 0.4, x - f * w * 0.55, y - h * 0.25).lineBetween(x - f * w * 0.55, y - h * 0.25, x - f * w * 0.7, y - h * 0.5);
+      g.fillStyle(0xfde047, 1).fillCircle(x + f * w * 0.26, y - h * 0.82, 2.6);
+      g.fillStyle(0xe2e8f0, 1).fillTriangle(x + f * w * 0.3, y - h * 0.52, x + f * w * 0.5, y - h * 0.46, x + f * w * 0.32, y - h * 0.4).fillTriangle(x + f * w * 0.26, y - h * 0.5, x + f * w * 0.4, y - h * 0.32, x + f * w * 0.22, y - h * 0.4);
       return;
     }
     case "vampire": { // noble pálido con capa de cuello alto y colmillos

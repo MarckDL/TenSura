@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skillsById } from "../src/data/skills";
-import { analysisLabels, hitPopups } from "../src/arena/hud";
+import { analysisLabels, basicModeLabel, hitPopups } from "../src/arena/hud";
 import { applyPassives, toArenaSkill } from "../src/arena/skills";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import type { ArenaActor, ArenaInput, ArenaSkillSpec, ArenaState } from "../src/arena/types";
@@ -190,5 +190,14 @@ describe("hit feedback", () => {
   it("ignores events about actors that no longer exist and non-hit events", () => {
     const state = arena([caster(), target()]);
     expect(hitPopups(state, [ev({ targetId: "ghost" }), { type: "kill", actorId: "p", targetId: "e" } as never])).toEqual([]);
+  });
+});
+
+describe("chip del ataque básico", () => {
+  it("muestra el modo elegido y, en automático, el resultante", () => {
+    expect(basicModeLabel("melee", true)).toBe("J Cuerpo a cuerpo");
+    expect(basicModeLabel("magic", false)).toBe("J Mágico");
+    expect(basicModeLabel(undefined, true)).toBe("J Auto · mágico");
+    expect(basicModeLabel("auto", false)).toBe("J Auto · cuerpo a cuerpo");
   });
 });

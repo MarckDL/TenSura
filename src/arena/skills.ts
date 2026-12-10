@@ -7,6 +7,7 @@ import type { ArenaActor, ArenaPart, ArenaSkillSpec } from "./types";
 
 const TURN_MS = 1500; // equivalencia turno -> milisegundos para reutilizar los datos de habilidades
 const AREA_RADIUS = 140;
+const URIEL_REFLECT = 0.3; // la Barrera de los Votos devuelve el 30 % del daño recibido
 
 // Convierte una habilidad del catálogo en una acción en tiempo real (activas y de espíritu). Pasivas y de
 // análisis (Depredador se usa con la tecla de devorar) devuelven null.
@@ -76,7 +77,7 @@ const baseArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
     case "heal":
       return { ...base, kind: "heal", power: effect.percentMaxHp, ...(effect.allies ? { healAllies: true } : {}) };
     case "buffs":
-      return { ...base, kind: "buff", buffs: effect.buffs.map((buff) => ({ stat: buff.stat, multiplier: 1 + buff.percent })), buffAllies: effect.allies, durationMs: effect.durationTurns * TURN_MS };
+      return { ...base, kind: "buff", buffs: effect.buffs.map((buff) => ({ stat: buff.stat, multiplier: 1 + buff.percent })), buffAllies: effect.allies, durationMs: effect.durationTurns * TURN_MS, ...(def.id === "uriel" ? { reflect: URIEL_REFLECT } : {}) };
     case "stat-buff":
       return { ...base, kind: "buff", buffStat: effect.stat, buffMultiplier: 1 + effect.percent, durationMs: (effect.durationTurns ?? 3) * TURN_MS };
     case "summon":

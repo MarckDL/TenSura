@@ -1,4 +1,4 @@
-import { herbOffers, potionRecipesById, potionsById, potionsOfKind, type PotionKind } from "../data/potions";
+import { herbOffers, potionRecipesById, potionSellPrice, potionsById, potionsOfKind, type PotionKind } from "../data/potions";
 import { decimal } from "../utils/decimal";
 import { addInventoryItem, addMaterial, removeInventoryItem, removeMaterial } from "../utils/inventory";
 import { usePlayerStore } from "./usePlayerStore";
@@ -23,6 +23,13 @@ export const buyPotion = (potionId: string): boolean => {
   const potion = Object.hasOwn(potionsById, potionId) ? potionsById[potionId] : undefined;
   if (!potion || player().souls.lt(potion.price)) return false;
   patch({ souls: player().souls.minus(potion.price), inventory: addInventoryItem(player().inventory, potion.id) });
+  return true;
+};
+
+export const sellPotion = (potionId: string): boolean => {
+  const inventory = Object.hasOwn(potionsById, potionId) ? removeInventoryItem(player().inventory, potionId) : null;
+  if (!inventory) return false;
+  patch({ inventory, souls: player().souls.plus(potionSellPrice(potionsById[potionId])) });
   return true;
 };
 

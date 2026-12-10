@@ -52,7 +52,7 @@ export function ArenaCanvas({ stageId, onFinish }: ArenaCanvasProps) {
       height: VIEW_H,
       backgroundColor: "#0f172a",
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-      scene: new ArenaScene(runner, stage.name),
+      scene: new ArenaScene(runner, stage.name, usePlayerStore.getState().player.basicAttackMode),
     });
     return () => game.destroy(true);
   }, [stageId]);

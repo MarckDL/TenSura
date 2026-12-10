@@ -1,15 +1,18 @@
 import type { CombatElement } from "../types/game";
+import { potionsById } from "../data/potions";
 import { ATTACK_MS } from "./constants";
 import type { ArenaEvent, ArenaState } from "./types";
 
 // Efectos visuales de habilidades. Esta parte es pura (datos); ArenaScene los dibuja con el tiempo de la escena.
-export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
+export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex" | "bubbles"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
 
 const COLORS: Record<string, number> = { fire: 0xf97316, dark: 0x8b5cf6, magic: 0x60a5fa, physical: 0xe2e8f0, ice: 0x67e8f9, lightning: 0xfde047, holy: 0xfef08a };
 export const elementColor = (element: CombatElement | string | undefined): number => COLORS[element ?? "physical"] ?? 0xa78bfa;
 export const HEAL_COLOR = 0x4ade80;
 export const BUFF_COLOR = 0xfbbf24;
 export const SUMMON_COLOR = 0x22d3ee;
+export const POTION_HP_COLOR = 0x4ade80;
+export const POTION_MP_COLOR = 0x38bdf8;
 
 export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => {
   const out: Vfx[] = [];
@@ -20,7 +23,11 @@ export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => 
       continue;
     }
     const actor = state.actors.find((candidate) => candidate.id === event.actorId);
-    if (event.type === "cast" && actor) {
+    if (event.type === "potion" && actor) {
+      // Poción: aura y burbujas que suben (verdes si es de vida, azules si es de maná).
+      const color = potionsById[event.skillId ?? ""]?.kind === "mp" ? POTION_MP_COLOR : POTION_HP_COLOR;
+      out.push({ kind: "aura", x: actor.x, y: actor.y - 30, color, radius: 40, durationMs: 700 }, { kind: "bubbles", x: actor.x, y: actor.y, color, radius: 36, durationMs: 900 });
+    } else if (event.type === "cast" && actor) {
       const spec = actor.skills.find((skill) => skill.id === event.skillId);
       if (!spec) continue;
       const y = actor.y - 30;

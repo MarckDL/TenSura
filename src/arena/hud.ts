@@ -1,5 +1,6 @@
 import { enemiesById } from "../data/enemies";
 import { skillsById } from "../data/skills";
+import type { BasicAttackMode } from "../types/game";
 import type { ArenaActor, ArenaEvent, ArenaState } from "./types";
 
 const alive = (actor: ArenaActor) => actor.hp > 0 && actor.state !== "dead";
@@ -27,6 +28,10 @@ export const analysisLabels = (state: ArenaState): { x: number; y: number; text:
   }
   return placed;
 };
+
+// Chip del ataque básico (tecla J): el modo elegido y, en automático, el que resulta de tus estadísticas.
+export const basicModeLabel = (mode: BasicAttackMode | undefined, magicBasic: boolean): string =>
+  `J ${mode === "melee" ? "Cuerpo a cuerpo" : mode === "magic" ? "Mágico" : `Auto · ${magicBasic ? "mágico" : "cuerpo a cuerpo"}`}`;
 
 export const skillName = (id: string): string => skillsById[id]?.name ?? id;
 

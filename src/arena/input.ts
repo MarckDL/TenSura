@@ -14,5 +14,6 @@ export const readKeyboard = (down: (name: string) => boolean): ArenaInput => {
     devour: down("L"),
     potionHp: down("Q"),
     potionMp: down("E"),
+    potionCure: down("R"),
   };
 };

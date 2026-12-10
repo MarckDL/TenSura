@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActor, createArena } from "../src/arena/sim";
 import { toArenaSkill } from "../src/arena/skills";
-import { elementColor, vfxForEvents } from "../src/arena/vfx";
+import { POTION_HP_COLOR, POTION_MP_COLOR, elementColor, vfxForEvents } from "../src/arena/vfx";
 import { arenaEnemyDefs } from "../src/data/arenaEnemies";
 import { skillsById } from "../src/data/skills";
 
@@ -36,7 +36,7 @@ describe("every mob has its own silhouette", () => {
   it("humans, vampires, beastmen and dragonoids are humanoid silhouettes, not animals", () => {
     const kind = (id: string) => arenaEnemyDefs[id].shape.kind;
     expect(["lycan", "werewolf"]).toContain(kind("beastman-warrior"));
-    expect(["lycan", "werewolf"]).toContain(kind("phobio"));
+    expect(kind("phobio")).toBe("panther");
     expect(kind("forest-wolf")).toBe("wolf");
     expect(kind("luminus")).toBe("vampire");
     expect(kind("clayman-puppet")).toBe("puppet");
@@ -65,5 +65,19 @@ describe("basic attack slash", () => {
     expect(slashPoints(slashFor(0), 300, -1, 100, 300)[4].x).toBeLessThan(100);
     expect(slashPoints(slashFor(0), 300, 1, 100, 300)[4].x).toBeGreaterThan(100);
     expect(new Set(slashPoints(slashFor(0), 300, 1, 100, 300).map((p) => Math.round(p.y))).size).toBeGreaterThan(3); // no es una línea recta horizontal
+  });
+});
+
+describe("potion vfx", () => {
+  const drink = (potionId: string) => {
+    const actor = createActor({ id: "p", side: "player", defId: "hero", stats, x: 200 });
+    const state = { ...createArena({ width: 2000, floorY: 400, player: actor }), actors: [actor] };
+    return vfxForEvents(state, [{ type: "potion", actorId: "p", skillId: potionId }]);
+  };
+  it("life potions glow green and mana potions blue, with rising bubbles", () => {
+    expect(drink("potion-hp-low").map((v) => v.kind)).toEqual(["aura", "bubbles"]);
+    expect(drink("potion-hp-low")[1].color).toBe(POTION_HP_COLOR);
+    expect(drink("potion-mp")[1].color).toBe(POTION_MP_COLOR);
+    expect(POTION_HP_COLOR).not.toBe(POTION_MP_COLOR);
   });
 });

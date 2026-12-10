@@ -15,7 +15,7 @@ export class ArenaRunner {
   private accumulatorMs = 0;
   private finished = false;
   private devourHeld = false;
-  private potionHeld = { hp: false, mp: false };
+  private potionHeld = { hp: false, mp: false, cure: false };
   private absorbLeftMs: number | null = null;
 
   constructor(
@@ -54,8 +54,8 @@ export class ArenaRunner {
       this.emitDevoured(before, this.run.arena);
     }
     this.devourHeld = input.devour;
-    for (const kind of ["hp", "mp"] as const) {
-      const pressed = Boolean(kind === "hp" ? input.potionHp : input.potionMp);
+    for (const kind of ["hp", "mp", "cure"] as const) {
+      const pressed = Boolean(kind === "hp" ? input.potionHp : kind === "mp" ? input.potionMp : input.potionCure);
       if (pressed && !this.potionHeld[kind]) this.drink(kind);
       this.potionHeld[kind] = pressed;
     }

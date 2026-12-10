@@ -182,7 +182,7 @@ type StepContext = {
 };
 
 // Camino único de daño: golpes, proyectiles y áreas generan los mismos eventos de impacto y muerte.
-const dealDamage = (
+export const dealDamage = (
   attacker: ArenaActor,
   target: ArenaActor,
   power: number,
@@ -211,7 +211,8 @@ const dealDamage = (
     const heal = amount * perks.lifesteal * healScale(attacker.perks.level, effectiveEnemyLevel(target.defId, attacker.perks.level));
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.min(heal, attacker.maxHp * LIFESTEAL_CAP));
   }
-  if (target.perks.reflect && attacker !== target && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.floor(amount * target.perks.reflect));
+  const reflect = (target.perks.reflect ?? 0) + target.buffs.reduce((sum, buff) => sum + (buff.reflect ?? 0), 0);
+  if (reflect && attacker !== target && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.floor(amount * reflect));
   if (debuff && target.hp > 0) target.buffs.push({ stat: debuff.stat, multiplier: debuff.multiplier, remainingMs: debuff.durationMs });
   ctx.events.push({ type: "hit", actorId: attacker.id, targetId: target.id, amount, ...(combo === undefined ? {} : { combo }) });
 
@@ -323,6 +324,7 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
     const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
     for (const target of spec.buffAllies ? ctx.actors.filter((other) => sameCamp(other) && !isDead(other)) : [actor]) {
       for (const buff of list) target.buffs.push({ stat: buff.stat, multiplier: buff.multiplier, remainingMs: spec.durationMs ?? 5000 });
+      if (spec.reflect) target.buffs.push({ stat: "def", multiplier: 1, remainingMs: spec.durationMs ?? 5000, reflect: spec.reflect });
     }
   } else if (spec.kind === "summon") {
     const summon = summonDefs[spec.summonId ?? "clone"] ?? summonDefs.clone;

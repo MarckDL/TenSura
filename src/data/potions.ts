@@ -3,12 +3,12 @@
 export const HERB = "Hierba Hipokute";
 export const FRESH_HERB = "Hierba Hipokute Fresca";
 
-export type PotionKind = "hp" | "mp";
+export type PotionKind = "hp" | "mp" | "cure"; // cure: antídoto, quita los debilitamientos (estadísticas reducidas) del jugador
 export type PotionDefinition = {
   id: string;
   name: string;
   kind: PotionKind;
-  fraction: number; // fracción de la vida/maná máximos que recupera
+  fraction: number; // fracción de la vida/maná máximos que recupera (0 en el antídoto)
   description: string;
   price: number;
 };
@@ -20,8 +20,11 @@ export const potions: PotionDefinition[] = [
   { id: "potion-hp-low", name: "Poción de recuperación baja", kind: "hp", fraction: 0.25, description: "Recupera el 25 % de la vida máxima.", price: 40 },
   { id: "potion-hp-mid", name: "Poción de recuperación media", kind: "hp", fraction: 0.5, description: "Recupera el 50 % de la vida máxima.", price: 110 },
   { id: "potion-hp-high", name: "Poción de recuperación alta", kind: "hp", fraction: 0.8, description: "Recupera el 80 % de la vida máxima.", price: 260 },
+  { id: "potion-antidote", name: "Antídoto", kind: "cure", fraction: 0, description: "Quita los debilitamientos y el veneno que te reducen las estadísticas.", price: 60 },
   { id: "potion-mp", name: "Poción de maná", kind: "mp", fraction: 0.5, description: "Recupera el 50 % del maná máximo.", price: 70 },
 ];
+// Venta en la tienda: la mitad del precio de compra (siempre menor que comprar, sin bucle de Almas).
+export const potionSellPrice = (potion: PotionDefinition): number => Math.floor(potion.price * 0.5);
 export const potionsById = Object.fromEntries(potions.map((potion) => [potion.id, potion])) as Record<string, PotionDefinition>;
 
 export type PotionRecipe = { id: string; potionId: string; materials: Record<string, number>; souls: number };
@@ -29,6 +32,7 @@ export const potionRecipes: PotionRecipe[] = [
   { id: "brew-hp-low", potionId: "potion-hp-low", materials: { [HERB]: 2, "Gel de Slime": 1 }, souls: 5 },
   { id: "brew-hp-mid", potionId: "potion-hp-mid", materials: { [FRESH_HERB]: 2, "Gel de Slime": 2 }, souls: 20 },
   { id: "brew-hp-high", potionId: "potion-hp-high", materials: { [FRESH_HERB]: 4, "Polvo de Polilla": 2, "Gel de Slime": 3 }, souls: 60 },
+  { id: "brew-antidote", potionId: "potion-antidote", materials: { [HERB]: 1, "Veneno de Serpiente": 1 }, souls: 10 },
   { id: "brew-mp", potionId: "potion-mp", materials: { [HERB]: 2, "Polvo de Polilla": 1 }, souls: 15 },
 ];
 export const potionRecipesById = Object.fromEntries(potionRecipes.map((recipe) => [recipe.id, recipe])) as Record<string, PotionRecipe>;

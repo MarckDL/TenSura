@@ -10,6 +10,7 @@ export type ArenaInput = {
   devour: boolean;
   potionHp?: boolean; // Q
   potionMp?: boolean; // E
+  potionCure?: boolean; // R (antídoto)
 };
 
 export type ActorStats = { hp: number; mp: number; str: number; mag: number; def: number; spd: number };
@@ -42,6 +43,7 @@ export type ArenaSkillSpec = {
   extra?: ArenaPart[]; // partes adicionales de una habilidad híbrida
   debuff?: Debuff;
   buffs?: { stat: StatKey; multiplier: number }[]; // buff con varias estadísticas
+  reflect?: number; // buff: devuelve esta fracción del daño recibido al atacante mientras dure
   buffAllies?: boolean; // el buff alcanza también a los aliados de tu bando
   buffStat?: StatKey;
   buffMultiplier?: number;
@@ -52,7 +54,7 @@ export type ArenaSkillSpec = {
   summonId?: string; // summon: clave de summons.ts (por defecto "clone")
 };
 
-export type Buff = { stat: StatKey; multiplier: number; remainingMs: number };
+export type Buff = { stat: StatKey; multiplier: number; remainingMs: number; reflect?: number }; // reflect: fracción del daño recibido que se devuelve mientras dure (Uriel)
 
 export type ArenaActor = {
   id: string;

@@ -5,9 +5,9 @@ import { ArenaRunner, STEP_MS, type PotionHooks } from "../src/arena/runner";
 import { createActor } from "../src/arena/sim";
 import { createStageRun } from "../src/arena/stage";
 import type { ArenaInput } from "../src/arena/types";
-import { FRESH_HERB, HERB, POTION_COOLDOWN_MS, potionsById } from "../src/data/potions";
+import { FRESH_HERB, HERB, POTION_COOLDOWN_MS, potionSellPrice, potionsById, potions } from "../src/data/potions";
 import { stages } from "../src/data/stages";
-import { brewPotion, buyHerb, buyPotion, consumePotion, pickPotion, potionCount } from "../src/store/potionActions";
+import { brewPotion, buyHerb, buyPotion, consumePotion, pickPotion, potionCount, sellPotion } from "../src/store/potionActions";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import { decimal } from "../src/utils/decimal";
 import { parseSnapshot, serializePlayer } from "../src/utils/persistence";
@@ -140,5 +140,45 @@ describe("pociones: inventario, tienda y alquimia", () => {
     const raw = { ...serializePlayer(usePlayerStore.getState().player), inventory: { "potion-mp": 2, bogus: 3 } };
     const snapshot = parseSnapshot(JSON.stringify({ version: 2, savedAt: 1, player: raw, quiz: { status: "idle", currentQuestionIndex: 0, answers: {}, rerollsUsed: 0, currentResult: null }, stages: { clearedStageIds: [] }, city: { buildingLevels: {}, magicules: 0, lastCollectAt: 0 }, allies: { allies: [] } }));
     expect(snapshot?.player.inventory).toEqual({ "potion-mp": 2 });
+  });
+});
+
+describe("antídoto y venta de pociones", () => {
+  beforeEach(() => usePlayerStore.getState().resetPlayer());
+
+  it("el antídoto quita los debilitamientos, conserva los buffs y se rechaza si no hay ninguno", () => {
+    const run = arenaWith(1000);
+    const player = run.arena.actors.find((a) => a.id === "player")!;
+    expect(applyPotion(run.arena, "player", potionsById["potion-antidote"])).toBeNull();
+    player.buffs = [{ stat: "spd", multiplier: 0.5, remainingMs: 4000 }, { stat: "str", multiplier: 1.3, remainingMs: 4000 }];
+    const next = applyPotion(run.arena, "player", potionsById["potion-antidote"])!;
+    expect(next.actors.find((a) => a.id === "player")!.buffs).toEqual([{ stat: "str", multiplier: 1.3, remainingMs: 4000 }]);
+  });
+
+  it("R bebe el antídoto y se descuenta", () => {
+    expect(readKeyboard((n) => n === "R").potionCure).toBe(true);
+    const run = arenaWith(1000);
+    run.arena.actors.find((a) => a.id === "player")!.buffs = [{ stat: "def", multiplier: 0.6, remainingMs: 4000 }];
+    const stock = hooks({ "potion-antidote": 1 });
+    const runner = new ArenaRunner(run, () => undefined, undefined, undefined, stock);
+    runner.tick(STEP_MS, { ...none, potionCure: true });
+    expect(stock.stock["potion-antidote"]).toBe(0);
+    expect(playerOf(runner).buffs.filter((b) => b.multiplier < 1)).toEqual([]);
+  });
+
+  it("vender paga el 50 % del precio de compra y falla sin existencias", () => {
+    expect(sellPotion("potion-hp-low")).toBe(false);
+    usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(0), inventory: { "potion-hp-high": 1 } } }));
+    expect(sellPotion("potion-hp-high")).toBe(true);
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(130);
+    expect(usePlayerStore.getState().player.inventory["potion-hp-high"]).toBeUndefined();
+    expect(sellPotion("__proto__")).toBe(false);
+    for (const potion of potions) expect(potionSellPrice(potion)).toBeLessThan(potion.price);
+  });
+
+  it("se prepara el antídoto con hierba y veneno de serpiente", () => {
+    usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(50), materials: { [HERB]: decimal(1), "Veneno de Serpiente": decimal(1) } } }));
+    expect(brewPotion("brew-antidote")).toBe(true);
+    expect(usePlayerStore.getState().player.inventory["potion-antidote"]).toBe(1);
   });
 });
