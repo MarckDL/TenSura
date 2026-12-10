@@ -5,7 +5,7 @@ import { canDevour } from "./outcome";
 import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { summonShapeByDefId } from "./summons";
-import { elementColor, vfxForEvents, type Vfx } from "./vfx";
+import { elementColor, slashFor, slashPoints, vfxForEvents, type Vfx } from "./vfx";
 import { allyShape, playerShape } from "./actorShapes";
 import { drawShape, type ShapeKind } from "./shapes";
 import type { ArenaActor } from "./types";
@@ -126,7 +126,13 @@ export class ArenaScene extends Phaser.Scene {
     // Aviso de embestida: el enemigo parpadea en rojo mientras se prepara.
     if (def?.charge && (actor.cooldownsMs["charge-run"] ?? 0) > def.charge.runMs) g.fillStyle(0xef4444, 0.5).fillRect(actor.x - shape.w / 2, actor.y - shape.h, shape.w, shape.h);
     if (actor.state === "attack") {
-      g.lineStyle(4, 0xfef08a, 1).lineBetween(actor.x, actor.y - shape.h / 2, actor.x + actor.facing * 70, actor.y - shape.h / 2);
+      const slash = slashFor(actor.comboStep);
+      const points = slashPoints(slash, actor.stateMs, actor.facing, actor.x, actor.y - shape.h / 2);
+      for (let i = 1; i < points.length; i++) {
+        const t = i / points.length; // cola tenue, punta intensa
+        g.lineStyle(slash.width * t + 1, slash.color, 0.25 + 0.75 * t).lineBetween(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y);
+      }
+      if (actor.comboStep === 2) g.fillStyle(slash.color, 0.35).fillEllipse(actor.x + actor.facing * 50, actor.y - 4, 90, 10);
     }
     const ratio = Math.max(0, actor.hp / actor.maxHp);
     g.fillStyle(0x0f172a, 1).fillRect(actor.x - 24, actor.y - shape.h - 14, 48, 6);

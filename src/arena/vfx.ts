@@ -1,4 +1,5 @@
 import type { CombatElement } from "../types/game";
+import { ATTACK_MS } from "./constants";
 import type { ArenaEvent, ArenaState } from "./types";
 
 // Efectos visuales de habilidades. Esta parte es pura (datos); ArenaScene los dibuja con el tiempo de la escena.
@@ -25,10 +26,28 @@ export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => 
         if (spec.healAllies) out.push({ kind: "ring", x: actor.x, y, color: HEAL_COLOR, radius: spec.healRangePx ?? 300, durationMs: 500 });
       } else if (spec.kind === "buff") out.push({ kind: "aura", x: actor.x, y, color: BUFF_COLOR, radius: 44, durationMs: 600 });
       else if (spec.kind === "summon") out.push({ kind: "ring", x: actor.x - actor.facing * 40, y, color: SUMMON_COLOR, radius: 60, durationMs: 500 });
-    } else if (event.type === "hit" && event.targetId && event.combo === 2) {
+    } else if (event.type === "hit" && event.targetId && event.combo !== undefined) {
       const target = state.actors.find((candidate) => candidate.id === event.targetId);
-      if (target && target.side === "enemy") out.push({ kind: "burst", x: target.x, y: target.y - 36, color: 0xfb923c, radius: 30, durationMs: 200 });
+      if (target) out.push({ kind: "burst", x: target.x, y: target.y - 36, color: event.combo === 2 ? 0xfb923c : 0xffffff, radius: event.combo === 2 ? 30 : 16, durationMs: event.combo === 2 ? 200 : 140 });
     }
   }
   return out;
+};
+
+// Ataque básico: un tajo curvo que cambia con el paso del combo (arriba-abajo, abajo-arriba y un barrido grande).
+export type Slash = { fromDeg: number; toDeg: number; radius: number; width: number; color: number };
+const SLASHES: Slash[] = [
+  { fromDeg: -70, toDeg: 40, radius: 62, width: 7, color: 0xfef08a },
+  { fromDeg: 50, toDeg: -60, radius: 62, width: 7, color: 0xe2e8f0 },
+  { fromDeg: -110, toDeg: 70, radius: 80, width: 11, color: 0xfb923c },
+];
+export const slashFor = (comboStep: number): Slash => SLASHES[Math.min(2, Math.max(0, comboStep))];
+// Puntos de la estela hasta `stateMs` (0..ATTACK_MS): el arco se dibuja de la cola a la punta; `facing` lo espeja.
+export const slashPoints = (slash: Slash, stateMs: number, facing: 1 | -1, cx: number, cy: number): { x: number; y: number }[] => {
+  const progress = Math.min(1, Math.max(0, (stateMs / ATTACK_MS) * 1.6));
+  const steps = 8;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = ((slash.fromDeg + (slash.toDeg - slash.fromDeg) * progress * (i / steps)) * Math.PI) / 180;
+    return { x: cx + facing * Math.cos(angle) * slash.radius, y: cy + Math.sin(angle) * slash.radius };
+  });
 };
