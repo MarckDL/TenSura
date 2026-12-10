@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { evolvedRaces } from "../src/data/evolvedRaces";
 import { evolutions, evolutionsById } from "../src/data/evolutions";
@@ -101,7 +102,7 @@ describe("evolucion de razas", () => {
   it("consume costes, cambia raza y conserva build, equipo y habilidades", () => {
     unlockRoute();
     usePlayerStore.getState().applyQuizResult({ raceId: "slime", skillIds: ["predator", "great-sage"] });
-    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: 14025, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: xpToReach(8) + 25, materials: [], skillIds: [] });
     for (let index = 0; index < 5; index += 1) {
       usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Gel de Slime"] });
     }
@@ -133,7 +134,7 @@ describe("evolucion de razas", () => {
 
   it("no permite aplicar dos veces la misma evolucion", () => {
     unlockRoute();
-    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: 14000, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 500, experience: xpToReach(8), materials: [], skillIds: [] });
     for (let index = 0; index < 5; index += 1) {
       usePlayerStore.getState().grantCombatRewards({ ...emptyRewards, materials: ["Gel de Slime"] });
     }

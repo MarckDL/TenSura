@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { racesById } from "../src/data/races";
 import { usePlayerStore } from "../src/store/usePlayerStore";
@@ -7,9 +8,9 @@ import { applyExperience, experienceToNextLevel, statsForLevel } from "../src/ut
 describe("player progression", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
-  it("uses quadratic experience thresholds and preserves the remainder", () => {
-    expect(experienceToNextLevel(1).toNumber()).toBe(100);
-    expect(experienceToNextLevel(3).toNumber()).toBe(900);
+  it("uses a power-curve experience thresholds and preserves the remainder", () => {
+    expect(experienceToNextLevel(1).toNumber()).toBe(80);
+    expect(experienceToNextLevel(3).toNumber()).toBe(416);
 
     const player = usePlayerStore.getState().player;
     const result = applyExperience(player, experienceToNextLevel(1).plus(25));
@@ -20,7 +21,7 @@ describe("player progression", () => {
 
   it("processes several level-ups from a single reward", () => {
     const player = usePlayerStore.getState().player;
-    const result = applyExperience(player, 14000);
+    const result = applyExperience(player, xpToReach(8));
     expect(result.player.level).toBe(8);
     expect(result.player.experience.toNumber()).toBe(0);
     expect(result.levelUps).toBe(7);

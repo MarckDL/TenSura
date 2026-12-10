@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildPlayerActor } from "../src/arena/fromPlayer";
 import { createStageRun, stepStage } from "../src/arena/stage";
@@ -35,18 +36,18 @@ describe("demo balance (bot playthrough)", () => {
   });
 
   it("the forest is clearable at level 3", () => {
-    expect(playStage("jura-forest", 700)).toEqual({ status: "won", level: 3 });
+    expect(playStage("jura-forest", xpToReach(3))).toEqual({ status: "won", level: 3 });
   });
 
   it("the leader wolf needs more than a plain bot: it loses at levels 3, 6 and even 8 (the competent bot in balanceBot.test.ts wins at 8)", () => {
-    expect(playStage("jura-wolf-lair", 700)).toEqual({ status: "lost", level: 3 });
+    expect(playStage("jura-wolf-lair", xpToReach(3))).toEqual({ status: "lost", level: 3 });
     // El bot simple no esquiva ni usa habilidades: ya no gana al jefe (el balance de jefes se mide con el bot competente).
-    expect(playStage("jura-wolf-lair", 9000)).toEqual({ status: "lost", level: 6 });
-    expect(playStage("jura-wolf-lair", 14000)).toEqual({ status: "lost", level: 8 });
+    expect(playStage("jura-wolf-lair", xpToReach(6))).toEqual({ status: "lost", level: 6 });
+    expect(playStage("jura-wolf-lair", xpToReach(8))).toEqual({ status: "lost", level: 8 });
   });
 
   it("the giant black spider (level 4) is too strong for level 3 but beatable by the bot at level 6", () => {
-    expect(playStage("jura-spider-boss", 700)).toEqual({ status: "lost", level: 3 });
-    expect(playStage("jura-spider-boss", 9000)).toEqual({ status: "won", level: 6 });
+    expect(playStage("jura-spider-boss", xpToReach(3))).toEqual({ status: "lost", level: 3 });
+    expect(playStage("jura-spider-boss", xpToReach(6))).toEqual({ status: "won", level: 6 });
   });
 });

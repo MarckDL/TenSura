@@ -29,7 +29,7 @@ describe("Sprint 9 persistencia y progreso offline", () => {
 
   it("guarda y reconstruye Decimals, progresión, equipo, materiales y habilidades", () => {
     usePlayerStore.getState().applyQuizResult({ raceId: "slime", skillIds: ["predator", "great-sage"] });
-    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: 100, materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: 80, materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
     usePlayerStore.getState().equipItem("slime-gel-charm");
     useGameStore.getState().recordVictory("common-slime", emptyRewards);
     usePersistenceStore.getState().saveNow();
