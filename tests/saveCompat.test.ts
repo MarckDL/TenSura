@@ -81,6 +81,13 @@ describe("compatibilidad de guardados antiguos", () => {
     for (const id of ["walpurgis-clayman", "crusade-hinata", "carrillon-plains"]) expect(cleared).not.toContain(id);
   });
 
+  it("un guardado que superó etapas posteriores marca las etapas nuevas de los capítulos 3, 5, 8 y 17", () => {
+    const cleared = impliedClearedStages(["jura-wolf-lair", "jura-orc-scouts", "blumund-children"]);
+    for (const id of ["jura-wolf-tracks", "jura-wolf-night", "jura-ogre-shrine", "jura-orc-ambush", "blumund-guild", "blumund-kabal"]) expect(cleared, id).toContain(id);
+    expect(impliedClearedStages(["milim-destroyer"])).not.toContain("worldtree-archers");
+    expect(impliedClearedStages(["ivarage-awakening"])).toEqual(stageIds);
+  });
+
   it("un guardado nuevo (con etapas nuevas) sigue la cadena actual", () => {
     expect(impliedClearedStages(["festival-prep"])).toEqual(stageIds.slice(0, stageIds.indexOf("festival-prep") + 1));
   });

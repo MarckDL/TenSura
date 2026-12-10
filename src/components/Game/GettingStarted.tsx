@@ -22,7 +22,7 @@ export function GettingStarted() {
       <h3 className="font-semibold text-amber-100">Primeros pasos</h3>
       <ul className="mt-2 space-y-1 text-sm">
         {steps.map((step) => (
-          <li key={step.text} className={step.done ? "text-slate-500 line-through" : "text-slate-200"}>
+          <li key={step.text} className={step.done ? "text-slate-400 line-through" : "text-slate-200"}>
             <span aria-hidden="true">{step.done ? "✓ " : "○ "}</span>{step.text}
           </li>
         ))}

@@ -36,7 +36,7 @@ export function PersistencePanel() {
         <div>
           <h3 className="font-semibold text-white">Guardado</h3>
           <p className="mt-1 text-sm text-slate-300">Guardado automático activo · Último guardado: {formatDate(lastSavedAt)}</p>
-          <p className="mt-1 text-xs text-slate-500">El combate en curso no se guarda.</p>
+          <p className="mt-1 text-xs text-slate-400">El combate en curso no se guarda.</p>
           {message && <p className={`mt-1 text-xs ${status === "error" ? "text-rose-300" : "text-emerald-300"}`}>{message}</p>}
         </div>
         <div className="flex flex-wrap gap-2">

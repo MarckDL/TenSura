@@ -95,7 +95,7 @@ export function InventoryPanel() {
             <p className="text-xs text-slate-400">{slotLabels[selectedItem.slot]} · {rankLabel[rankOf(selectedItem)]} · Nivel {selectedItem.requiredLevel}</p>
             <p className="mt-2 text-sm text-slate-300">{selectedItem.description}</p>
             <p className="mt-2 text-xs text-emerald-200">{lines.map((line) => `${line.label} +${formatDecimal(line.value)}`).join(" · ") || "Sin bonos"}</p>
-            <p className="mt-1 text-xs text-slate-500">{selectedItem.sourceEnemyId ? `Botín de ${enemiesById[selectedItem.sourceEnemyId]?.name ?? selectedItem.sourceEnemyId}` : selectedItem.sourceRecipeId ? "Fabricado en la Forja" : "Tienda"}</p>
+            <p className="mt-1 text-xs text-slate-400">{selectedItem.sourceEnemyId ? `Botín de ${enemiesById[selectedItem.sourceEnemyId]?.name ?? selectedItem.sourceEnemyId}` : selectedItem.sourceRecipeId ? "Fabricado en la Forja" : "Tienda"}</p>
             {!equipped && <div className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-300">Frente a lo equipado</p><DiffChips lines={compareWithEquipped(player, selectedItem)} /></div>}
             {equipped
               ? <button type="button" onClick={() => unequipItem(selectedItem.slot)} className="mt-3 w-full rounded-lg bg-cyan-300 px-3 py-1.5 text-sm font-bold text-slate-950">Retirar</button>

@@ -19,10 +19,14 @@ export const variants: Variant[] = [
   { id: "black-serpent", name: "Serpiente Negra Ancestral", from: "black-snake", level: 4, item: "shuna-spider-kimono", color: "#1e1b4b", arena: { hpScale: 2 } }, // cueva, v1 [A]
   { id: "horn-rabbit-alpha", name: "Conejo Cornudo Alfa", from: "horn-rabbit", level: 4, color: "#a16207", arena: { hpScale: 1.9 } },
   { id: "direwolf-alpha", name: "Lobo Colmillo Alfa", from: "forest-wolf", level: 6, color: "#475569", arena: { hpScale: 2.2 } },
+  { id: "wolf-stalker", name: "Lobo Acechador", from: "forest-wolf", level: 6, shapeKind: "panther", color: "#334155", arena: { hpScale: 1.8 } }, // asedio de los Colmillos, v1 [A]
+  { id: "wolf-howler", name: "Lobo Aullador", from: "forest-wolf", level: 7, shapeKind: "lycan", color: "#6366f1", arena: { hpScale: 2, castRangePx: 320, skills: [{ ...enemySkills["enemy-roar"], id: "howler-roar", power: 8 }] } },
   { id: "dwargon-ruffian", name: "Pendenciero de Dwargon", from: "hobgoblin", level: 6, item: "kaijin-magisteel-katana", color: "#78716c", shapeKind: "knight", arena: { hpScale: 1.5 } }, // riña en el bar [N]
   { id: "flame-wisp", name: "Llama de Ifrit", from: "hell-moth", level: 11, element: "fire", color: "#f97316" },
   { id: "ogre-brute", name: "Ogro Bruto", from: "ogre", level: 10, item: "kurobe-black-lightning", color: "#9a3412" },
   { id: "orc-berserker", name: "Orco Frenético", from: "orc-officer", level: 11, color: "#7f1d1d" },
+  { id: "ogre-shaman", name: "Chamán Ogro", from: "ogre", level: 11, shapeKind: "mage", color: "#b45309", arena: { hpScale: 2, charge: undefined, kite: { minPx: 170 }, kiteMaxMs: 2500, castRangePx: 380, skills: [shot("ogre-fireball", 11, 0.08, "fire", 3000)] } }, // ogros, v2 [A]
+  { id: "orc-archer", name: "Arquero Orco", from: "orc-soldier", level: 11, shapeKind: "archer", color: "#4d7c0f", arena: { hpScale: 1.6, combo: false, kite: { minPx: 170 }, kiteMaxMs: 2500, castRangePx: 460, skills: [shot("orc-arrow", 11, 0.06, "physical", 2400)] } },
   { id: "dwarf-royal-guard", name: "Guardia Real Enano", from: "falmuth-knight", level: 18, color: "#d97706" },
   { id: "gazel", name: "Gazel Dwargo, Rey Héroe", from: "geld", level: 19, boss: true, shapeKind: "knight", color: "#eab308", arena: { hpScale: 3 } }, // prueba a Rimuru: sobrevivir [N]
   { id: "tear-clown", name: "Tear, la Bufona", from: "carrion-hawk", level: 22, shapeKind: "mage", color: "#a21caf", item: "tear-scythe", arena: { hpScale: 1.6 } },
@@ -31,6 +35,9 @@ export const variants: Variant[] = [
   { id: "charybdis", name: "Caribdis", from: "phobio", level: 24, boss: true, shapeKind: "snake", color: "#164e63", arena: { hpScale: 3.2 } }, // Milim la destruye [N]
   { id: "child-kenya", name: "Kenya, niño invocado", from: "falmuth-soldier", level: 23, color: "#f59e0b" },
   { id: "child-alice", name: "Alice, niña invocada", from: "falmuth-mage", level: 24, color: "#ec4899" },
+  { id: "guild-brawler", name: "Matón del Gremio", from: "falmuth-soldier", level: 21, shapeKind: "fighter", color: "#b45309" }, // Blumund, v4 [A]
+  { id: "guild-ranger", name: "Ranger del Gremio", from: "falmuth-archer", level: 21, color: "#15803d" },
+  { id: "kabal", name: "Kabal, líder de aventureros", from: "falmuth-knight", level: 22, shapeKind: "knight", color: "#0f766e", arena: { hpScale: 2.4, castRangePx: 300, skills: [enemySkills["enemy-war-cry"]] } },
   { id: "ramiris-warden", name: "Espíritu Guardián de Ramiris", from: "falmuth-mage", level: 24, shapeKind: "icespirit", color: "#a78bfa", arena: { hpScale: 2.4 } },
   { id: "hinata-ambush", name: "Hinata, la emboscada", from: "hinata", level: 28, boss: true, item: "moonlight-rapier", arena: { skills: [lite] } }, // escapar [N]
   { id: "dragon-faithful", name: "Fiel del Dragón", from: "falmuth-soldier", level: 31, color: "#b91c1c" }, // Eurazania [A]
@@ -51,6 +58,8 @@ export const variants: Variant[] = [
   { id: "velgrynd", name: "Velgrynd, Dragona de Fuego", from: "velzard", level: 54, boss: true, color: "#ef4444", element: "fire", arena: { skills: [shot("dragon-buster", 54, 0.4, "fire", 5500)] } },
   { id: "seraph-soldier", name: "Serafín Soldado", from: "dragonoid-soldier", level: 56, shapeKind: "knight", color: "#fef3c7" },
   { id: "seraph-captain", name: "Capitán Serafín", from: "dragonoid-soldier", level: 57, shapeKind: "knight", color: "#fde68a", arena: { hpScale: 2 } },
+  { id: "seraph-archer", name: "Arquero Serafín", from: "dragonoid-soldier", level: 57, shapeKind: "archer", color: "#fef9c3", arena: { kite: { minPx: 200 }, kiteMaxMs: 2500, castRangePx: 520, skills: [shot("seraph-light", 57, 0.05, "magic", 2600)] } },
+  { id: "chaos-spawn", name: "Vástago del Caos", from: "crimson-servant", level: 58, shapeKind: "wyvern", color: "#6d28d9", arena: { castRangePx: 280, skills: [{ ...enemySkills["enemy-gravity-crush"], id: "chaos-crush", power: 40 }] } },
   { id: "ivarage", name: "Ivarage, el Dios Maligno", from: "guy-crimson", level: 60, boss: true, color: "#581c87", arena: { skills: [shot("crimson-annihilation", 60, 0.45, "dark", 5000)] } },
 ];
 

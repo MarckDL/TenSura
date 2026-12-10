@@ -27,7 +27,7 @@ function BuildingCard({ building, open, onOpen }: { building: BuildingDef; open:
   return (
     <article className={`px-5 py-4 md:border-l md:first:border-l-0 ${open ? "bg-emerald-400/5" : ""} border-slate-800`}>
       <h3 className="text-xs text-slate-400">{building.name}</h3>
-      <p className="text-3xl font-semibold tracking-tight text-white" aria-label={`Nivel ${level} de ${building.maxLevel}`}>{level}<span className="text-sm font-normal text-slate-500"> / {building.maxLevel}</span></p>
+      <p className="text-3xl font-semibold tracking-tight text-white" aria-label={`Nivel ${level} de ${building.maxLevel}`}>{level}<span className="text-sm font-normal text-slate-400"> / {building.maxLevel}</span></p>
       <div className="my-2 flex gap-1" aria-hidden="true">
         {Array.from({ length: building.maxLevel }, (_, index) => <i key={index} className={`h-1 w-6 rounded-full ${index < level ? "bg-emerald-300" : "bg-slate-800"}`} />)}
       </div>

@@ -19,7 +19,7 @@ export function StatCard({ label, value, automaticValue, allocated, canAllocate,
         {onAllocate && <button type="button" onClick={onAllocate} disabled={!canAllocate} aria-label={`Asignar punto a ${label}`} className="rounded-lg bg-emerald-400 px-3 py-1 text-lg font-black text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-30">+</button>}
       </div>
       {help && <p className="mt-2 text-xs text-slate-300">{help}</p>}
-      {automaticValue !== undefined && <p className="mt-2 text-xs text-slate-500">Racial: {automaticValue} · Manual: +{allocated ?? 0}</p>}
+      {automaticValue !== undefined && <p className="mt-2 text-xs text-slate-400">Racial: {automaticValue} · Manual: +{allocated ?? 0}</p>}
     </div>
   );
 }

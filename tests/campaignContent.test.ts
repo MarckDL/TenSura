@@ -49,7 +49,7 @@ describe("chronological campaign (docs/18-Cronologia-oficial.md)", () => {
   });
 
   it("survive/escape objectives mark exactly the near-impossible or non-kill events, with a reachable goal", () => {
-    expect(survivalOrEscape("survive")).toEqual(["jura-veldora-seal", "jura-goblin-rescue", "shizu-flames", "jura-treyni-grove", "gazel-trial", "charybdis-maw", "falmuth-barrier", "falmuth-razed",
+    expect(survivalOrEscape("survive")).toEqual(["jura-veldora-seal", "jura-goblin-rescue", "jura-wolf-night", "shizu-flames", "jura-treyni-grove", "gazel-trial", "charybdis-maw", "falmuth-barrier", "falmuth-razed",
       "walpurgis-milim", "crusade-hinata", "luminus-queen", "festival-sabotage", "labyrinth-opening", "labyrinth-veldora", "ruminas-concert", "ivarage-awakening"]);
     expect(survivalOrEscape("escape")).toEqual(["jura-dwargon-road", "falmuth-ambush", "velgrynd-clash", "guy-crimson", "milim-destroyer"]);
     for (const stage of stages) if (stage.objective?.type === "escape") expect(stage.objective.exitX).toBeLessThan(stage.width);
@@ -64,6 +64,20 @@ describe("chronological campaign (docs/18-Cronologia-oficial.md)", () => {
     const defs = stages.flatMap((stage) => stage.waves.map((wave) => arenaEnemyDefs[wave.enemyId]));
     expect(defs.some((def) => def.kite && def.skills?.length)).toBe(true);
     for (const key of ["evade", "retreat", "windup", "combo", "pattern", "charge"] as const) expect(defs.some((def) => def[key]), key).toBe(true);
+  });
+});
+
+describe("capítulos ampliados (3, 5, 8 y 17)", () => {
+  it("tienen 6-8 etapas y usan enemigos propios con forma y habilidad propias", () => {
+    const count = (chapter: number) => stages.filter((stage) => stage.chapter === chapter).length;
+    for (const chapter of [3, 5, 8, 17]) { expect(count(chapter), `cap ${chapter}`).toBeGreaterThanOrEqual(6); expect(count(chapter)).toBeLessThanOrEqual(8); }
+    for (const id of ["wolf-stalker", "wolf-howler", "ogre-shaman", "orc-archer", "guild-brawler", "guild-ranger", "kabal", "seraph-archer", "chaos-spawn"]) {
+      expect(stages.some((stage) => stage.waves.some((wave) => wave.enemyId === id)), id).toBe(true);
+      expect(enemiesById[id].rewards.experience, id).toBeGreaterThan(0);
+    }
+    expect(arenaEnemyDefs["wolf-howler"].skills?.[0].id).toBe("howler-roar");
+    expect(arenaEnemyDefs["orc-archer"].kite).toBeDefined();
+    expect(arenaEnemyDefs["chaos-spawn"].shape.kind).toBe("wyvern");
   });
 });
 

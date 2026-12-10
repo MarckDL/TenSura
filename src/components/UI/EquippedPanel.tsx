@@ -70,8 +70,8 @@ export function EquippedPanel({ compact = false }: { compact?: boolean }) {
             const upgrade = item ? player.itemLevels?.[item.id] ?? 0 : 0;
             return <li key={slot} className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2">
               <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-wide text-slate-500">{slotLabels[slot]}</p>
-                <p className={`truncate text-sm font-semibold ${item ? "text-white" : "text-slate-500"}`}>{item ? `${item.name}${upgrade > 0 ? ` +${upgrade}` : ""}` : "Vacío"}</p>
+                <p className="text-[10px] uppercase tracking-wide text-slate-400">{slotLabels[slot]}</p>
+                <p className={`truncate text-sm font-semibold ${item ? "text-white" : "text-slate-400"}`}>{item ? `${item.name}${upgrade > 0 ? ` +${upgrade}` : ""}` : "Vacío"}</p>
                 {item && <p className="text-xs text-emerald-200">{lines.map((line) => `${line.label} +${formatDecimal(line.value)}`).join(" · ") || "Sin bonos"}</p>}
               </div>
               {item && <button type="button" aria-label={`Retirar ${item.name}`} onClick={() => unequip(slot)} className="shrink-0 rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800">Retirar</button>}

@@ -197,14 +197,14 @@ export function CombatScreen() {
             <h3 className="text-lg font-bold text-white">{picked.name}</h3>
             <p className="text-xs text-slate-400">{locked ? "Bloqueada" : cleared ? "Completada · repetible" : "Disponible"}</p>
             <dl className="mt-3 space-y-2 text-sm">
-              <div><dt className="text-xs uppercase text-slate-500">Nivel recomendado</dt><dd className="text-slate-100">{stageLevel(picked)}</dd></div>
-              <div><dt className="text-xs uppercase text-slate-500">Objetivo</dt><dd className="text-slate-100">{objectiveText(picked)}</dd></div>
-              <div><dt className="text-xs uppercase text-slate-500">Enemigos</dt><dd className="text-slate-200">{stageEnemies(picked).map((enemy) => `${enemy.name}${enemy.count > 1 ? ` ×${enemy.count}` : ""}${enemy.boss ? " (jefe)" : ""}`).join(", ")}</dd></div>
-              <div><dt className="text-xs uppercase text-slate-500">Botín</dt><dd className="text-emerald-200">{stageDrops(picked) || "—"}</dd></div>
-              <div><dt className="text-xs uppercase text-slate-500">Requisito</dt><dd className={locked ? "text-rose-300" : "text-slate-200"}>{picked.requiresStageId ? `Completar «${stageName(picked.requiresStageId)}»${locked ? "" : " ✓"}` : "Ninguno"}</dd></div>
+              <div><dt className="text-xs uppercase text-slate-400">Nivel recomendado</dt><dd className="text-slate-100">{stageLevel(picked)}</dd></div>
+              <div><dt className="text-xs uppercase text-slate-400">Objetivo</dt><dd className="text-slate-100">{objectiveText(picked)}</dd></div>
+              <div><dt className="text-xs uppercase text-slate-400">Enemigos</dt><dd className="text-slate-200">{stageEnemies(picked).map((enemy) => `${enemy.name}${enemy.count > 1 ? ` ×${enemy.count}` : ""}${enemy.boss ? " (jefe)" : ""}`).join(", ")}</dd></div>
+              <div><dt className="text-xs uppercase text-slate-400">Botín</dt><dd className="text-emerald-200">{stageDrops(picked) || "—"}</dd></div>
+              <div><dt className="text-xs uppercase text-slate-400">Requisito</dt><dd className={locked ? "text-rose-300" : "text-slate-200"}>{picked.requiresStageId ? `Completar «${stageName(picked.requiresStageId)}»${locked ? "" : " ✓"}` : "Ninguno"}</dd></div>
             </dl>
             <button type="button" disabled={locked} onClick={() => start(picked.id)} className="mt-4 w-full rounded-lg bg-emerald-400 px-3 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">Entrar</button>
-            <p className="mt-2 text-[11px] text-slate-500">Las recompensas solo se ganan al ganar la etapa.</p>
+            <p className="mt-2 text-[11px] text-slate-400">Las recompensas solo se ganan al ganar la etapa.</p>
           </aside>
         </div>
       </Tabs>

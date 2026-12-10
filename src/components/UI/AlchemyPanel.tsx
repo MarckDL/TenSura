@@ -40,7 +40,7 @@ export function AlchemyPanel() {
           </div>;
         })}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Las hierbas ({HERB}, {FRESH_HERB}) también sueltan en el Bosque de Jura y el pantano.</p>
+      <p className="mt-2 text-xs text-slate-400">Las hierbas ({HERB}, {FRESH_HERB}) también sueltan en el Bosque de Jura y el pantano.</p>
     </section>
   );
 }

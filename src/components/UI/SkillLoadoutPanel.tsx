@@ -39,7 +39,7 @@ export function SkillLoadoutPanel() {
           return (
             <li key={slot} className="rounded-lg border border-violet-300/30 bg-slate-950/60 p-2 text-sm">
               <span className="mr-2 rounded bg-violet-300 px-1.5 text-xs font-bold text-slate-950">{slot + 1}</span>
-              <span className={name ? "font-semibold text-white" : "text-slate-500"}>{name ?? "Vacío"}</span>
+              <span className={name ? "font-semibold text-white" : "text-slate-400"}>{name ?? "Vacío"}</span>
               {name && (
                 <span className="mt-1 flex gap-1">
                   {slot > 0 && <button type="button" onClick={() => moveActive(slot, slot - 1)} aria-label={`Mover ${name} a la tecla ${slot}`} className="rounded bg-slate-700 px-2 text-xs hover:bg-slate-600">◀</button>}
@@ -55,7 +55,7 @@ export function SkillLoadoutPanel() {
         <div>
           <p className="text-xs text-slate-400">Pasivas <b className="text-slate-200">{passives.length}/{MAX_PASSIVE_SKILLS}</b></p>
           <ul aria-label="Pasivas equipadas" className="mt-1 space-y-1">
-            {passives.length === 0 && <li className="text-xs text-slate-500">Ninguna equipada</li>}
+            {passives.length === 0 && <li className="text-xs text-slate-400">Ninguna equipada</li>}
             {passives.map((id) => <li key={id} className={chip}><span className="text-white">{nameOf(id)}</span>
               <button type="button" aria-label={`Quitar ${skillsById[id]?.name ?? id}`} onClick={() => setPassive(passives.filter((other) => other !== id))} className="rounded bg-slate-700 px-1.5 hover:bg-slate-600">×</button></li>)}
           </ul>
@@ -63,7 +63,7 @@ export function SkillLoadoutPanel() {
         <div>
           <p className="text-xs text-slate-400">Espíritu <b className="text-slate-200">{spiritId ? "1/1" : "0/1"}</b></p>
           <ul aria-label="Espíritu equipado" className="mt-1 space-y-1">
-            {!spiritId && <li className="text-xs text-slate-500">Ninguno equipado</li>}
+            {!spiritId && <li className="text-xs text-slate-400">Ninguno equipado</li>}
             {spiritId && <li className={chip}><span className="text-white">{nameOf(spiritId)}</span>
               <button type="button" aria-label={`Quitar ${skillsById[spiritId]?.name ?? spiritId}`} onClick={() => setSpirit(null)} className="rounded bg-slate-700 px-1.5 hover:bg-slate-600">×</button></li>}
           </ul>

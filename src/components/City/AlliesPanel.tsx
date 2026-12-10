@@ -70,10 +70,10 @@ function AllyDetail({ member, powerBonus, report, onDismissed }: { member: AllyI
         </div>
       </div>
       <section className="mt-3" aria-label={`Habilidades de ${member.name}`}>
-        <h4 className="text-xs font-semibold uppercase text-slate-500">Habilidades (en combate, hasta 4)</h4>
+        <h4 className="text-xs font-semibold uppercase text-slate-400">Habilidades (en combate, hasta 4)</h4>
         <ul className="mt-1 space-y-0.5 text-xs">
-          {known.map((skill) => <li key={skill.spec.id} className="text-slate-200">{skill.label} <span className="text-slate-500">· {skill.spec.kind === "heal" ? "cura" : skill.spec.kind === "buff" ? "potencia" : "ataque"} · {Math.round(skill.spec.cooldownMs / 100) / 10} s</span></li>)}
-          {upcoming.map((skill) => <li key={skill.spec.id} className="text-slate-500">Nv {skill.level}: {skill.label}</li>)}
+          {known.map((skill) => <li key={skill.spec.id} className="text-slate-200">{skill.label} <span className="text-slate-400">· {skill.spec.kind === "heal" ? "cura" : skill.spec.kind === "buff" ? "potencia" : "ataque"} · {Math.round(skill.spec.cooldownMs / 100) / 10} s</span></li>)}
+          {upcoming.map((skill) => <li key={skill.spec.id} className="text-slate-400">Nv {skill.level}: {skill.label}</li>)}
         </ul>
       </section>
       {evolution?.target && (
