@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "desktop:icons": "node desktop/make-icons.mjs",
     "desktop:dev": "node desktop/dev.mjs",
-    "desktop:build": "tsc -b && vite build --mode desktop && electron-builder --linux",
+    "desktop:build": "tsc -b && vite build --mode desktop && electron-builder --linux AppImage",
     "desktop:build:win": "tsc -b && vite build --mode desktop && electron-builder --win"
   },
   "dependencies": {
