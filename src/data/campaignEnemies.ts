@@ -3,6 +3,7 @@ import type { ArenaEnemyDef } from "./arenaEnemies";
 import { shot, weaken } from "./endgameEnemies";
 import { enemySkills } from "./enemySkills";
 import { relevel } from "./lateEnemies";
+import { XP_DIFFICULTY } from "../utils/progression";
 
 // Variantes de campaña: enemigos propios de cada etapa, con stats interpolados desde una especie base (relevel) y su propia
 // apariencia/habilidades. [N] = el evento es canon (novela), el enemigo concreto es aproximación propia [A].
@@ -45,7 +46,7 @@ export const variants: Variant[] = [
   { id: "yamza", name: "Yamza, caudillo de los Fieles", from: "falmuth-knight", level: 33, item: "guren-katana", color: "#991b1b", arena: { hpScale: 2.2, skills: [shot("yamza-bolt", 33, 0.1, "dark", 3000)] } },
   { id: "adalmann", name: "Adalmann, el Sabio Caído", from: "clayman", level: 33, boss: true, color: "#6b7280" },
   { id: "milim-walpurgis", name: "Milim, controlada", from: "milim", level: 34, boss: true, arena: { hpScale: 12, skills: [shot("dragon-buster", 34, 0.4, "fire", 5500)] } },
-  { id: "roy-substitute", name: "Roy Valentine, falso Luminus", from: "roy-valentine", level: 35, boss: true, arena: { hpScale: 0.5, skills: [shot("blood-lance", 35, 0.01, "dark", 3200, weaken(0.8))] } },
+  { id: "roy-substitute", name: "Roy Valentine, falso Luminus", from: "roy-valentine", level: 35, boss: true, arena: { hpScale: 0.36, skills: [shot("blood-lance", 35, 0.01, "dark", 3200, weaken(0.8))] } },
   { id: "church-inquisitor", name: "Inquisidor de la Iglesia", from: "church-paladin", level: 36, item: "curse-sword", color: "#fde047", arena: { hpScale: 1.4 } },
   { id: "edward-sage", name: "Edward, Gran Sabio", from: "church-exorcist", level: 37, item: "dragon-buster", color: "#c4b5fd", arena: { hpScale: 1.8 } },
   { id: "gobta-champion", name: "Gobta, Campeón del Torneo", from: "carrillon-guard", level: 40, item: "gobta-kodachi", shapeKind: "goblin", color: "#65a30d" }, // vence a Masayuki [N]
@@ -71,7 +72,8 @@ export const buildCampaignEnemies = (all: EnemyDefinition[]): EnemyDefinition[] 
     kind: v.boss ? "boss" : base.kind === "boss" ? "common" : base.kind, canFlee: !v.boss, nextEnemyId: undefined, stealableSkillIds: undefined, stealableSkills: undefined, storyOrder: undefined,
     ...(v.element ? { basicAttackElement: v.element } : {}),
   });
-  const xp = v.boss ? (level > 30 ? 21 : 30) * level * level : out.rewards.experience;
+  // Nivel alto: la XP normal sube con la dificultad de subir de nivel para mantener el ritmo por etapa.
+  const xp = v.boss ? (level > 30 ? 21 : 30) * level * level : level > 30 ? Math.round((out.rewards.experience * XP_DIFFICULTY) / 10) * 10 : out.rewards.experience;
   out.rewards = { ...out.rewards, experience: xp, skillIds: [], itemIds: [v.item ?? base.rewards.itemIds?.[0] ?? "slime-gel-charm"], evolutionUnlockId: undefined };
   return out;
 });

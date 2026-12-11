@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { racesById } from "../src/data/races";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import type { StatKey } from "../src/types/game";
-import { applyExperience, experienceToNextLevel, statsForLevel } from "../src/utils/progression";
+import { applyExperience, experienceToNextLevel, statsForLevel, XP_DIFFICULTY } from "../src/utils/progression";
 
 describe("player progression", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
   it("uses a power-curve experience thresholds and preserves the remainder", () => {
-    expect(experienceToNextLevel(1).toNumber()).toBe(100);
-    expect(experienceToNextLevel(3).toNumber()).toBe(900);
+    expect(experienceToNextLevel(1).toNumber()).toBe(XP_DIFFICULTY * 100);
+    expect(experienceToNextLevel(3).toNumber()).toBe(XP_DIFFICULTY * 900);
 
     const player = usePlayerStore.getState().player;
     const result = applyExperience(player, experienceToNextLevel(1).plus(25));
@@ -31,7 +31,7 @@ describe("player progression", () => {
   it("applies the selected racial profile and recalculates EP after leveling", () => {
     const initial = usePlayerStore.getState().player;
     const baseHp = initial.stats.hp;
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceToNextLevel(1).toNumber(), materials: [], skillIds: [] });
     const leveled = usePlayerStore.getState().player;
 
     expect(leveled.level).toBe(2);
@@ -42,9 +42,9 @@ describe("player progression", () => {
   });
 
   it("adds two points per level and preserves unspent points across later levels", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceToNextLevel(1).toNumber(), materials: [], skillIds: [] });
     usePlayerStore.getState().allocateAttribute("hp");
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 400, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceToNextLevel(2).toNumber(), materials: [], skillIds: [] });
 
     const player = usePlayerStore.getState().player;
     expect(player.level).toBe(3);
@@ -65,7 +65,7 @@ describe("player progression", () => {
 
     for (const { stat, ep } of cases) {
       usePlayerStore.getState().resetPlayer();
-      usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+      usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceToNextLevel(1).toNumber(), materials: [], skillIds: [] });
       const before = usePlayerStore.getState().player;
 
       usePlayerStore.getState().allocateAttribute(stat);
@@ -78,7 +78,7 @@ describe("player progression", () => {
   });
 
   it("rejects invalid or unaffordable allocations", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceToNextLevel(1).toNumber(), materials: [], skillIds: [] });
 
     usePlayerStore.getState().allocateAttribute("hp", 3);
     usePlayerStore.getState().allocateAttribute("hp", 0);

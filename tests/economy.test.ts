@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { materialSellValues } from "../src/data/materialEconomy";
 import { recipes, recipesById } from "../src/data/recipes";
@@ -62,7 +63,7 @@ describe("Sprint 10 crafting y economia", () => {
   });
 
   it("compra equipo con Almas y bloquea nivel o fondos insuficientes", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 150, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 150, experience: xpToReach(2), materials: [], skillIds: [] });
     usePlayerStore.getState().buyShopItem("cloth-armor");
     expect(usePlayerStore.getState().player.inventory["shop-cloth-armor"]).toBe(1);
     expect(usePlayerStore.getState().player.souls.toString()).toBe("0");
@@ -104,7 +105,7 @@ describe("Sprint 10 crafting y economia", () => {
 
   it("persiste objetos fabricados y comprados mediante Sprint 9", () => {
     useGameStore.getState().recordVictory("common-slime", emptyRewards);
-    usePlayerStore.getState().grantCombatRewards(rewardMaterials(["Gel de Slime", "Gel de Slime", "Gel de Slime", "Cuerno de Conejo"], 170, 100));
+    usePlayerStore.getState().grantCombatRewards(rewardMaterials(["Gel de Slime", "Gel de Slime", "Gel de Slime", "Cuerno de Conejo"], 170, xpToReach(2)));
     usePlayerStore.getState().craft("gel-sigil");
     usePlayerStore.getState().buyShopItem("cloth-armor");
     usePersistenceStore.getState().saveNow();

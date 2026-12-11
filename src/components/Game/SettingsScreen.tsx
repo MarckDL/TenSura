@@ -23,6 +23,11 @@ export function SettingsScreen() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={!showHelp} onChange={(event) => setShowHelp(!event.target.checked)} /> Ocultar la ayuda de teclas al empezar</label>
         </div>
       </section>
+      <section className="rounded-xl border border-slate-700 p-4" aria-label="Demos">
+        <h3 className="font-semibold text-white">Demos de batalla (experimental)</h3>
+        <p className="mt-1 text-sm text-slate-400">Prototipos aparte del juego: batalla 2.5D con carriles y batalla 3D estilo Epic Conquest.</p>
+        <a href="#demos" className="mt-3 inline-block rounded-lg border border-sky-400/50 px-3 py-1.5 text-sm text-sky-200 hover:bg-sky-400/10">Abrir demos 2.5D y 3D</a>
+      </section>
       <section className="rounded-xl border border-rose-400/20 p-4">
         <h3 className="font-semibold text-white">Reiniciar personaje</h3>
         <p className="mt-1 text-sm text-slate-400">Devuelve solo el personaje (nivel, estadísticas, equipo, materiales y habilidades) al inicio, sin pasar por el quiz. La ciudad, los aliados y las etapas se conservan.</p>

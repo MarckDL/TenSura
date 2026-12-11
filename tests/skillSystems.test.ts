@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { practiceRequiredProgress } from "../src/data/skillProgression";
 import { skillsById } from "../src/data/skills";
@@ -45,7 +46,7 @@ describe("Sprint 12 ecosistema de habilidades", () => {
 
   it("evoluciona Predator a Gluttony y conserva el loadout", () => {
     useGameStore.getState().recordVictory("geld", { souls: 0, experience: 0, materials: [], skillIds: [], evolutionUnlockId: "base-evolution-route" });
-    usePlayerStore.getState().grantCombatRewards({ souls: 1000, experience: 14000, materials: ["Gel de Slime", "Gel de Slime", "Gel de Slime", "Gel de Slime", "Gel de Slime", "Núcleo Ígneo"], skillIds: ["predator"] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 1000, experience: xpToReach(8), materials: ["Gel de Slime", "Gel de Slime", "Gel de Slime", "Gel de Slime", "Gel de Slime", "Núcleo Ígneo"], skillIds: ["predator"] });
     usePlayerStore.getState().setActiveSkillLoadout(["predator"]);
     usePlayerStore.getState().evolveSkill("evolve-predator-gluttony");
 

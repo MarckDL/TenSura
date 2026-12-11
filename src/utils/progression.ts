@@ -5,7 +5,9 @@ import type { AttributeBonuses, PlayerState, StatInput, StatKey, Stats } from ".
 import { decimal } from "./decimal";
 import { createStats } from "./stats";
 
-export const experienceToNextLevel = (level: number): Decimal => decimal(100 * level ** 2);
+// Ajuste de dificultad pedido tras pruebas: subir de nivel cuesta un 30 % más.
+export const XP_DIFFICULTY = 1.3;
+export const experienceToNextLevel = (level: number): Decimal => decimal(XP_DIFFICULTY * 100 * level ** 2);
 
 export const createAttributeBonuses = (): AttributeBonuses => ({
   hp: 0,

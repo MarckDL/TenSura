@@ -197,7 +197,7 @@ export const dealDamage = (
   const perks = attacker.perks;
   const bonus = 1 + (perks.damage ?? 0) + (perks.lowHp ?? 0) * (1 - attacker.hp / attacker.maxHp)
     + (target.hp / target.maxHp < EXECUTE_THRESHOLD ? perks.execute ?? 0 : 0);
-  const total = multiplier * bonus;
+  const total = multiplier * bonus * (attacker.side === "enemy" && target.side === "player" ? ENEMY_DAMAGE_MULT : 1);
   const base = total === 1 ? raw : Math.max(1, Math.floor(raw * total));
   const floored = attacker.side === "enemy" && target.side === "player" ? Math.max(base, Math.floor(enemyDamageFloor(attacker, target, element))) : base;
   const amount = capFraction === undefined ? floored : Math.max(1, Math.min(floored, Math.floor(target.maxHp * capFraction)));
@@ -257,6 +257,8 @@ const scaleStats = (stats: ActorStats, factor: number): ActorStats => ({
 
 // El poder de una habilidad del jugador/aliados se SUMABA a 2×stat y quedaba irrelevante con stats altos (definitivas ≈ un golpe normal).
 // Ahora escala con el stat del elemento: poder × (1 + stat × SKILL_STAT_SCALE). [A]
+// Ajuste de dificultad pedido tras pruebas: los enemigos golpean un 20 % más fuerte al jugador.
+export const ENEMY_DAMAGE_MULT = 1.2;
 export const SKILL_STAT_SCALE = 0.04;
 export const skillPower = (actor: ArenaActor, power: number, element: CombatElement): number => {
   if (actor.side !== "player" || power <= 0) return power;

@@ -1,3 +1,4 @@
+import { ENEMY_DAMAGE_MULT } from "../src/arena/sim";
 import { describe, expect, it } from "vitest";
 import { skillsById } from "../src/data/skills";
 import { analysisLabels, basicModeLabel, hitPopups } from "../src/arena/hud";
@@ -90,8 +91,9 @@ describe("real-time skills", () => {
       state = run(state, 20);
       return 100 - find(state, "p").hp;
     };
-    expect(damageTaken([])).toBe(75);
-    expect(damageTaken(["fire-resistance"])).toBe(Math.floor(75 * 0.7));
+    const base = Math.floor(75 * ENEMY_DAMAGE_MULT); // el daño enemigo al jugador lleva el multiplicador de dificultad
+    expect(damageTaken([])).toBe(base);
+    expect(damageTaken(["fire-resistance"])).toBe(Math.floor(75 * ENEMY_DAMAGE_MULT * 0.7));
   });
 });
 

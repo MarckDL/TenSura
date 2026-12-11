@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useCombatStore } from "../src/store/useCombatStore";
 import { useGameStore } from "../src/store/useGameStore";
@@ -13,7 +14,7 @@ describe("combat store and story progression", () => {
   const unlockLeaderAtLevel = (level: number) => {
     usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 0, materials: [], skillIds: [] });
     if (level > 1) {
-      const experienceByLevel: Record<number, number> = { 8: 14000, 12: 50600 };
+      const experienceByLevel: Record<number, number> = { 8: xpToReach(8), 12: xpToReach(12) };
       usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: experienceByLevel[level] ?? 0, materials: [], skillIds: [] });
     }
     useGameStore.getState().recordVictory("orc-soldier", { souls: 0, experience: 0, materials: [], skillIds: [] });
@@ -41,7 +42,7 @@ describe("combat store and story progression", () => {
 
   it("summons Ifrit clones and applies their defense bonus state", () => {
     unlockLeaderAtLevel(12);
-    useGameStore.getState().recordVictory("leader-wolf", { souls: 100, experience: 100, materials: [], skillIds: [] });
+    useGameStore.getState().recordVictory("leader-wolf", { souls: 100, experience: xpToReach(2), materials: [], skillIds: [] });
     usePlayerStore.getState().updateStats({ spd: 100, str: 30 });
     useCombatStore.getState().startBattle("ifrit");
     useCombatStore.getState().performAction("attack");

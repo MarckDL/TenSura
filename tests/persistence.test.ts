@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { ALLY_MAX_LEVEL } from "../src/data/allyGrowth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enemiesById } from "../src/data/enemies";
@@ -30,7 +31,7 @@ describe("Sprint 9 persistencia y progreso offline", () => {
 
   it("guarda y reconstruye Decimals, progresión, equipo, materiales y habilidades", () => {
     usePlayerStore.getState().applyQuizResult({ raceId: "slime", skillIds: ["predator", "great-sage"] });
-    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: 100, materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: xpToReach(2), materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
     usePlayerStore.getState().equipItem("slime-gel-charm");
     useGameStore.getState().recordVictory("common-slime", emptyRewards);
     usePersistenceStore.getState().saveNow();
@@ -165,7 +166,7 @@ describe("guardado versión 2: etapas, ciudad y aliados", () => {
   beforeEach(resetAll);
 
   const seed = () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: 100, materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 25, experience: xpToReach(2), materials: ["Gel de Slime"], skillIds: [], itemIds: ["slime-gel-charm"] });
     useGameStore.getState().recordVictory("common-slime", emptyRewards);
     useGameStore.getState().recordStageClear("jura-cave");
     useCityStore.setState({ buildingLevels: { "council-hall": 2 }, magicules: 321, lastCollectAt: 1234 });

@@ -1,3 +1,4 @@
+import { xpToReach } from "./helpers/xp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 
@@ -42,7 +43,7 @@ describe("usePlayerStore", () => {
   });
 
   it("reinicia los puntos y bonos manuales junto con el jugador", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: xpToReach(2), materials: [], skillIds: [] });
     usePlayerStore.getState().allocateAttribute("mag");
     usePlayerStore.getState().resetPlayer();
 
@@ -81,7 +82,7 @@ describe("usePlayerStore", () => {
   });
 
   it("reemplaza un objeto del mismo slot sin perder ninguno", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: xpToReach(2), materials: [], skillIds: [] });
     usePlayerStore.getState().addItem("slime-gel-charm");
     usePlayerStore.getState().addItem("horned-rabbit-boots");
     usePlayerStore.getState().equipItem("slime-gel-charm");
@@ -108,7 +109,7 @@ describe("usePlayerStore", () => {
   });
 
   it("combina bonos de atributos y equipamiento al recalcular", () => {
-    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: 100, materials: [], skillIds: [] });
+    usePlayerStore.getState().grantCombatRewards({ souls: 0, experience: xpToReach(2), materials: [], skillIds: [] });
     usePlayerStore.getState().allocateAttribute("hp");
     usePlayerStore.getState().addItem("slime-gel-charm");
     usePlayerStore.getState().equipItem("slime-gel-charm");

@@ -3,7 +3,7 @@ import { arenaEnemyDefs } from "../src/data/arenaEnemies";
 import { enemiesById } from "../src/data/enemies";
 import { materialSellValues } from "../src/data/materialEconomy";
 import { stages } from "../src/data/stages";
-import { experienceToNextLevel } from "../src/utils/progression";
+import { experienceToNextLevel, XP_DIFFICULTY } from "../src/utils/progression";
 import { xpToReach } from "./helpers/xp";
 
 const recOf = (stage: (typeof stages)[number]) => Math.max(...stage.waves.map((wave) => enemiesById[wave.enemyId].recommendedLevel));
@@ -115,10 +115,11 @@ describe("elites", () => {
   });
 });
 
-describe("experience pacing (100·n² per level)", () => {
-  it("the curve is 100·n² and a level costs more than the previous one", () => {
-    expect(experienceToNextLevel(10).toNumber()).toBe(10_000);
-    expect(xpToReach(5)).toBe(100 + 400 + 900 + 1600);
+describe("experience pacing (100·n²·XP_DIFFICULTY per level)", () => {
+  it("the curve is XP_DIFFICULTY·100·n² and a level costs more than the previous one", () => {
+    expect(experienceToNextLevel(10).toNumber()).toBe(XP_DIFFICULTY * 100 * 10 ** 2);
+    expect(xpToReach(5)).toBe(XP_DIFFICULTY * (100 + 400 + 900 + 1600));
+    expect(experienceToNextLevel(6).gt(experienceToNextLevel(5))).toBe(true);
   });
 
   it("one clear of a stage gives a real slice (15 %-120 %) of the level its enemies recommend, so levelling takes several runs", () => {
