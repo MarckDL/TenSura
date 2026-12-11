@@ -10,6 +10,7 @@ import { skills, skillsById, quizEligibleUniqueSkills } from "../src/data/skills
 import { namedSynergies } from "../src/data/synergies";
 import { stages } from "../src/data/stages";
 import { evolutionPowerGainPercent } from "../src/utils/evolutionPower";
+import { evolutionsById } from "../src/data/evolutions";
 
 const stats = { hp: 1000, mp: 500, str: 40, mag: 40, def: 5, spd: 40 };
 const dropped = new Set(enemies.flatMap((enemy) => enemy.rewards.materials));
@@ -99,5 +100,18 @@ describe("habilidades de enemigos poderosos", () => {
       if (spec.kind === "area" || spec.kind === "projectile") expect(spec.power).toBeGreaterThan(0);
       if (spec.kind === "area") expect(spec.rangePx).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("requisitos de las evoluciones finales (feedback: con 6 núcleos de Orc Lord se llegaba a Slime Divino)", () => {
+  it("el Verdadero Rey Demonio y el Slime Divino piden jefes y materiales de capítulos tardíos y mucho nivel/almas", () => {
+    const tdl = evolutionsById["demon-slime-to-true-demon-lord"];
+    const divine = evolutionsById["true-demon-lord-to-divine-slime"];
+    expect(tdl.requiredLevel).toBeGreaterThanOrEqual(40);
+    expect(divine.requiredLevel).toBeGreaterThanOrEqual(58);
+    expect(divine.soulCost.toNumber()).toBeGreaterThan(tdl.soulCost.toNumber() * 10);
+    expect(tdl.requiredStageIds).toEqual(expect.arrayContaining(["walpurgis-clayman", "labyrinth-zegion"]));
+    expect(divine.requiredStageIds).toEqual(expect.arrayContaining(["milim-destroyer", "guy-crimson", "velzard-lair"]));
+    expect(Object.keys(divine.materialCosts).length).toBeGreaterThanOrEqual(6);
   });
 });
