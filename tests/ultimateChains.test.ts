@@ -63,6 +63,9 @@ describe("Verdadero Rey Demonio, otra liga", () => {
     expect(evolutionPowerGainPercent("demon-slime", "true-demon-lord")).toBeGreaterThan(evolutionPowerGainPercent("slime", "demon-slime"));
     expect(evolutionPowerGainPercent("demon-slime", "true-demon-lord")).toBeGreaterThan(450);
     expect(allRacesById["divine-slime"].baseStats.str.gt(tdl.baseStats.str.mul(2.4))).toBe(true);
+    // la evolución final debe ser un salto mayor que el del Verdadero Rey Demonio (feedback: +186 % era poco)
+    expect(evolutionPowerGainPercent("true-demon-lord", "divine-slime")).toBeGreaterThan(evolutionPowerGainPercent("demon-slime", "true-demon-lord"));
+    expect(evolutionPowerGainPercent("true-demon-lord", "divine-slime")).toBeGreaterThan(700);
   });
   it("otorga Regeneración Infinita, inmunidades y las cuatro definitivas (y las hereda Slime Divino)", () => {
     for (const id of ["infinite-regeneration", "extreme-immunity", "raphael", "beelzebuth", "veldora-storm", "uriel"]) {
