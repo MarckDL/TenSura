@@ -1,0 +1,26 @@
+/* Estilos de la pantalla Habilidades: acento por categoría (--cat) y brillo por tipo (--sk). */
+.sk-panel {
+  position: relative;
+  border-radius: 0.875rem;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: radial-gradient(90% 120% at 0% 0%, rgba(124, 58, 237, 0.16), transparent 60%), radial-gradient(80% 120% at 100% 100%, rgba(34, 211, 238, 0.1), transparent 60%), rgba(2, 6, 23, 0.7);
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+.sk-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--cat, #64748b) 45%, transparent);
+  background: radial-gradient(70% 130% at 100% 0%, color-mix(in srgb, var(--sk, #64748b) 24%, transparent), transparent 70%), rgba(2, 6, 23, 0.72);
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.sk-card:hover, .sk-card:focus-within { border-color: color-mix(in srgb, var(--cat, #64748b) 80%, white 10%); box-shadow: 0 0 18px color-mix(in srgb, var(--sk, #64748b) 30%, transparent); }
+.sk-card[data-selected="true"] { box-shadow: 0 0 0 1px var(--cat), 0 0 20px color-mix(in srgb, var(--sk, #64748b) 35%, transparent); }
+.sk-card[data-tier="ultimate"] { border-color: rgba(251, 191, 36, 0.75); box-shadow: 0 0 14px rgba(251, 191, 36, 0.2); }
+.sk-slot-empty { border-style: dashed; border-color: rgba(148, 163, 184, 0.35); background: rgba(2, 6, 23, 0.4); }
+.sk-claim { animation: sk-pulse 2.4s ease-in-out infinite; }
+@keyframes sk-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(252, 211, 77, 0.5); } 50% { box-shadow: 0 0 14px 2px rgba(252, 211, 77, 0.45); } }
+.sk-badge { transition: transform 0.2s; }
+.sk-card:hover .sk-badge { transform: scale(1.06); }
+.sk-rule { height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #a78bfa 25%, #22d3ee 60%, transparent); box-shadow: 0 0 10px rgba(167, 139, 250, 0.6); }
+@media (prefers-reduced-motion: reduce) { .sk-claim { animation: none; } .sk-badge, .sk-card { transition: none; } .sk-card:hover .sk-badge { transform: none; } }

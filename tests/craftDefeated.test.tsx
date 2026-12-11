@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CraftingPanel } from "../src/components/UI/CraftingPanel";
 import { SkillLabPanel } from "../src/components/UI/SkillLabPanel";
@@ -20,13 +20,13 @@ describe("receta: jefe derrotado en la arena", () => {
     useGameStore.setState({ killCounts: { "leader-wolf": 2 } });
     render(<CraftingPanel />);
     expect(screen.queryByText("Derrota a Líder Lobo")).toBeNull();
-    usePlayerStore.getState().craft("wolf-bow");
+    act(() => usePlayerStore.getState().craft("wolf-bow"));
     expect(usePlayerStore.getState().player.inventory["crafted-wolf-bow"]).toBe(1);
   });
   it("sin victorias sigue pidiendo derrotarlo", () => {
     setup();
     render(<CraftingPanel />);
-    usePlayerStore.getState().craft("wolf-bow");
+    act(() => usePlayerStore.getState().craft("wolf-bow"));
     expect(usePlayerStore.getState().player.inventory["crafted-wolf-bow"]).toBeUndefined();
   });
 });
@@ -36,19 +36,21 @@ describe("laboratorio: Depredador → Gluttony", () => {
   it("muestra la ruta bloqueada en rojo y el botón coincide con evolveSkill", () => {
     ready();
     render(<SkillLabPanel />);
+    fireEvent.click(screen.getByRole("tab", { name: "Evoluciones lineales" }));
     const route = screen.getAllByText(/Ruta de evolución desbloqueada/)[0];
     expect(route.className).toContain("rose");
-    const button = screen.getAllByRole("button", { name: "Evolucionar" })[0];
+    const button = screen.getAllByRole("button", { name: /^Evolucionar/ })[0];
     expect(button).toBeDisabled();
-    usePlayerStore.getState().evolveSkill("evolve-predator-gluttony");
+    act(() => usePlayerStore.getState().evolveSkill("evolve-predator-gluttony"));
     expect(usePlayerStore.getState().player.skillIds).not.toContain("gluttony");
   });
   it("con la ruta desbloqueada todo verde, habilitado y evoluciona", () => {
     ready();
     useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"] });
     render(<SkillLabPanel />);
-    expect(screen.getAllByRole("button", { name: "Evolucionar" })[0]).toBeEnabled();
-    usePlayerStore.getState().evolveSkill("evolve-predator-gluttony");
+    fireEvent.click(screen.getByRole("tab", { name: "Evoluciones lineales" }));
+    expect(screen.getAllByRole("button", { name: /^Evolucionar/ })[0]).toBeEnabled();
+    act(() => usePlayerStore.getState().evolveSkill("evolve-predator-gluttony"));
     expect(usePlayerStore.getState().player.skillIds).toContain("gluttony");
   });
 });

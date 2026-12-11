@@ -20,7 +20,7 @@ vi.mock("../src/components/Arena/ArenaCanvas", () => ({
 
 const enter = (name: RegExp) => {
   fireEvent.click(screen.getByRole("button", { name }));
-  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+  fireEvent.click(screen.getByRole("button", { name: /Entrar al combate/i }));
 };
 
 beforeEach(() => {

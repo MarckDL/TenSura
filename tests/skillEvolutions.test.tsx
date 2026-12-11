@@ -109,6 +109,7 @@ describe("UI de habilidades", () => {
 
   it("el laboratorio muestra requisito de jefe y el rango que se pierde", () => {
     render(<SkillLabPanel />);
+    fireEvent.click(screen.getByRole("tab", { name: "Evoluciones lineales" }));
     expect(screen.getAllByText(/Orc Lord/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/se pierde/i).length).toBeGreaterThan(0);
   });

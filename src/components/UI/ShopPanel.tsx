@@ -7,7 +7,9 @@ import { shopOffers } from "../../data/shopOffers";
 import { useCityStore } from "../../store/useCityStore";
 import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
-import { formatDecimal } from "../../utils/decimal";
+import { ItemIcon } from "../icons/ItemIcons";
+import { CoinsIcon } from "../icons/NavIcons";
+import { Banner, Chip, ChipList, fmt, goldButton, slotLabel } from "./PanelParts";
 
 export function ShopPanel() {
   const player = usePlayerStore((state) => state.player);
@@ -17,26 +19,30 @@ export function ShopPanel() {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <section className="mt-3 rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4">
-      <h3 className="font-semibold text-yellow-100">Tienda de equipo</h3>
-      <p className="mt-1 text-xs text-slate-400">Equipo fijo con stock ilimitado. Las compras utilizan Almas.</p>
-      {message && <p className="mt-2 text-xs text-yellow-100">{message}</p>}
-      <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <section className="space-y-3" aria-label="Tienda de equipo">
+      <Banner icon={<CoinsIcon size={18} />} tone="border-yellow-400/30 bg-yellow-400/5 text-slate-200">Tienda de equipo: stock ilimitado de equipo fijo. Las compras utilizan Almas.</Banner>
+      {message && <p role="status" className="text-xs text-yellow-100">{message}</p>}
+      <div className="grid gap-3 md:grid-cols-2">
         {shopOffers.map((offer) => {
           const item = itemsById[offer.itemId];
+          const rank = rankOf(item);
           const levelReady = player.level >= offer.requiredLevel;
           const enemyReady = !offer.requiredEnemyId || hasDefeated(game, offer.requiredEnemyId);
           const forgeReady = forgeLevel >= offerForgeLevel(offer.id);
-          const available = forgeReady && levelReady && enemyReady && player.souls.gte(offer.price);
-          const reason = !forgeReady ? `Requiere Forja nivel ${offerForgeLevel(offer.id)}` : !levelReady ? `Requiere nivel ${offer.requiredLevel}` : !enemyReady ? `Derrota a ${enemiesById[offer.requiredEnemyId ?? ""]?.name ?? offer.requiredEnemyId}` : !player.souls.gte(offer.price) ? "Faltan Almas" : "Disponible";
-          return <div key={offer.id} className={`rounded-lg border bg-slate-950/60 p-3 ${rankBorder[rankOf(item)]}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div><p className="font-semibold text-white">{item.name}</p><p className="mt-1 text-xs text-slate-400">{item.slot} · <span className={rankText[rankOf(item)]}>{rankLabel[rankOf(item)]}</span> · Posees {player.inventory[item.id] ?? 0}</p></div>
-              <button type="button" disabled={!available} onClick={() => { buyShopItem(offer.id); setMessage(`${item.name} comprado.`); }} className="rounded-lg bg-yellow-300 px-2 py-1.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Comprar</button>
+          const soulsReady = player.souls.gte(offer.price);
+          const available = forgeReady && levelReady && enemyReady && soulsReady;
+          const reason = !forgeReady ? `Requiere Forja Nv. ${offerForgeLevel(offer.id)}` : !levelReady ? `Requiere Nivel ${offer.requiredLevel}` : !enemyReady ? `Derrota a ${enemiesById[offer.requiredEnemyId ?? ""]?.name ?? offer.requiredEnemyId}` : !soulsReady ? "Faltan Almas" : "";
+          return <div key={offer.id} className={`flex flex-col rounded-lg border p-3 ${rankBorder[rank]} ${available ? "bg-emerald-950/40" : "bg-slate-950/60"}`}>
+            <div className="flex items-start gap-3">
+              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-md border bg-slate-900 ${rankBorder[rank]} ${rankText[rank]}`}><ItemIcon name={item.name} slot={item.slot} size={34} /></span>
+              <div className="min-w-0"><p className={`font-semibold ${rankText[rank]}`}>{item.name}</p><p className="text-xs text-slate-300">{slotLabel[item.slot]} · {rankLabel[rank]} · Posees {player.inventory[item.id] ?? 0}</p></div>
             </div>
-            <p className="mt-2 text-xs text-emerald-200">{Object.entries(item.statBonuses).map(([stat, value]) => `${stat.toUpperCase()} +${formatDecimal(value)}`).join(" · ")} · EP +{formatDecimal(item.epBonus)}</p>
-            <p className="mt-1 text-xs text-violet-200">Precio: {formatDecimal(offer.price)} Almas</p>
-            <p className={`mt-1 text-xs ${available ? "text-emerald-300" : "text-rose-300"}`}>{reason}</p>
+            <p className="mt-2 text-xs text-emerald-200">{Object.entries(item.statBonuses).map(([stat, value]) => `${stat.toUpperCase()} +${fmt(value)}`).join(" · ")} · EP +{fmt(item.epBonus)}</p>
+            <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+              <ChipList label={`Precio de ${item.name}`}><Chip ok={soulsReady}>{`${fmt(offer.price)} Almas`}</Chip></ChipList>
+              <button type="button" disabled={!available} aria-label={`Comprar ${item.name}`} onClick={() => { buyShopItem(offer.id); setMessage(`${item.name} comprado.`); }} className={`${goldButton} shrink-0`}>Comprar</button>
+            </div>
+            {reason && <p className="mt-2 text-xs text-rose-300">{reason}</p>}
           </div>;
         })}
       </div>

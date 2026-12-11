@@ -33,8 +33,8 @@ function Candidate({ enemyId }: { enemyId: string }) {
       }}>
         <p className="text-xs text-slate-200"><span className="font-semibold text-white">{enemy?.name ?? enemyId}{enemyId.endsWith("-elite") ? " (élite)" : ""}</span> → {def.name} · {recruitCost(enemyId)} almas · {Math.round(recruitChance(enemyId, level) * 100)} % de éxito</p>
         <div className="mt-1 flex flex-wrap gap-2">
-          <input value={name} maxLength={MAX_ALLY_NAME} disabled={done} onChange={(event) => setName(event.target.value)} placeholder="Nombre" aria-label={`Nombre para ${enemy?.name ?? enemyId}`} className="min-w-0 flex-1 rounded-lg bg-slate-800 px-2 py-1 text-sm text-white disabled:opacity-50" />
-          <button type="submit" disabled={done} className="rounded-lg bg-emerald-300 px-3 py-1 text-sm font-semibold text-slate-950 disabled:opacity-40">Nombrar y reclutar</button>
+          <input value={name} maxLength={MAX_ALLY_NAME} disabled={done} onChange={(event) => setName(event.target.value)} placeholder="Nombre" aria-label={`Nombre para ${enemy?.name ?? enemyId}`} className="min-w-0 flex-1" />
+          <button type="submit" disabled={done} className="min-h-10 rounded-lg bg-emerald-300 px-4 py-1 text-sm font-semibold text-slate-950 hover:bg-emerald-200 disabled:opacity-40">Nombrar y reclutar</button>
         </div>
         {message && <p role="status" className={`mt-1 text-xs ${message.ok ? "text-emerald-300" : "text-rose-300"}`}>{message.text}</p>}
       </form>

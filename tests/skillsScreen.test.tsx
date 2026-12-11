@@ -15,9 +15,10 @@ afterEach(cleanup);
 describe("pantalla de habilidades", () => {
   it("tiene las pestañas (role=tablist) y abre en Activas si nada está en práctica", () => {
     render(<SkillsScreen />);
-    const tabs = within(screen.getByRole("tablist", { name: "Secciones de habilidades" })).getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Aprendiendo", "Activas", "Pasivas", "Espíritu", "Rangos", "Fusión y laboratorio"]);
-    expect(screen.getByRole("tab", { name: "Activas" })).toHaveAttribute("aria-selected", "true");
+    const tabs = within(screen.getByRole("tablist", { name: "Secciones de habilidades" })).getAllByRole("tab").map((tab) => tab.getAttribute("title"));
+    expect(tabs).toEqual(["Aprendiendo", "Activas", "Pasivas", "Espíritu", "Rangos"]);
+    expect(screen.queryByRole("tab", { name: /Fusión/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Activas/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Rayo Negro");
   });
 
@@ -25,8 +26,8 @@ describe("pantalla de habilidades", () => {
     render(<SkillsScreen />);
     const panel = () => screen.getByRole("tabpanel");
     expect(within(panel()).queryByText("Resistencia al Fuego")).toBeNull();
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Activas" }), { key: "ArrowRight" });
-    expect(screen.getByRole("tab", { name: "Pasivas" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Activas/ }), { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: /Pasivas/ })).toHaveAttribute("aria-selected", "true");
     expect(panel()).toHaveTextContent("Resistencia al Fuego");
     expect(within(panel()).queryByText(/Rayo Negro/)).toBeNull();
   });
@@ -49,7 +50,7 @@ describe("pantalla de habilidades", () => {
 
   it("el espíritu sin habilidades muestra un estado vacío", () => {
     render(<SkillsScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Espíritu" }));
+    fireEvent.click(screen.getByRole("tab", { name: /Espíritu/ }));
     expect(screen.getByRole("tabpanel")).toHaveTextContent(/Todavía no tienes habilidades de espíritu/);
   });
 
@@ -83,9 +84,33 @@ describe("pantalla de habilidades", () => {
     expect(within(codex).queryByText("Bloqueada")).toBeNull();
   });
 
-  it("la pestaña de fusión avisa si falta el Taller", () => {
+  it("Rangos muestra la barra de 4 pasos, requisitos y el aviso del Taller", () => {
     render(<SkillsScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Fusión y laboratorio" }));
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(/Taller de Habilidades/);
+    fireEvent.click(screen.getByRole("tab", { name: /Rangos/ }));
+    const card = screen.getByLabelText("Rango de Rayo Negro: Base").closest("li")!;
+    expect(within(screen.getByLabelText("Rango de Rayo Negro: Base")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Base", "Avanzada", "Superior", "Definitiva"]);
+    expect(within(card).getByRole("button", { name: "Mejorar" })).toBeDisabled();
+    expect(within(card).getByLabelText("Requisitos")).toHaveTextContent(/Nivel/);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Fusiones y evoluciones: en el Taller de Habilidades (Tempest).");
+  });
+
+  it("las ranuras equipadas se pueden quitar y el detalle muestra coste y recarga", () => {
+    render(<SkillsScreen />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Ver detalle" })[0]);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/MP/);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(/Recarga/);
+    fireEvent.click(screen.getByRole("button", { name: "Desequipar Rayo Negro" }));
+    expect(usePlayerStore.getState().player.activeSkillLoadoutIds).toEqual([]);
+    expect(within(screen.getByLabelText("Barra de combate")).getAllByText("Vacío")).toHaveLength(4);
+  });
+
+  it("una práctica completa muestra el aviso y una parcial no tiene Reclamar", () => {
+    const required = practiceRequiredProgress.hunger;
+    give({ skillPractice: { hunger: required, gluttony: 1 } });
+    render(<SkillsScreen />);
+    expect(screen.getByText("Listo para reclamar la habilidad")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Reclamar" })).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Filtrar prácticas"), { target: { value: "progress" } });
+    expect(screen.queryByRole("button", { name: "Reclamar" })).toBeNull();
   });
 });

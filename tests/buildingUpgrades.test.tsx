@@ -58,8 +58,8 @@ describe("Forge tiers", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, level: 30, souls: decimal(99999) } }));
     render(<ShopPanel />);
     const orb = screen.getByText("Orbe de Aprendiz").closest("div.rounded-lg") as HTMLElement;
-    expect(within(orb).getByRole("button", { name: "Comprar" })).toBeDisabled();
-    expect(orb).toHaveTextContent("Requiere Forja nivel 2");
+    expect(within(orb).getByRole("button", { name: /^Comprar/ })).toBeDisabled();
+    expect(orb).toHaveTextContent("Requiere Forja Nv. 2");
   });
 
   it("with a level 2 forge the same offer is available", () => {
@@ -67,7 +67,7 @@ describe("Forge tiers", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, level: 30, souls: decimal(99999) } }));
     render(<ShopPanel />);
     const orb = screen.getByText("Orbe de Aprendiz").closest("div.rounded-lg") as HTMLElement;
-    expect(within(orb).getByRole("button", { name: "Comprar" })).toBeEnabled();
+    expect(within(orb).getByRole("button", { name: /^Comprar/ })).toBeEnabled();
   });
 
   it("a tier 3 recipe says it needs forge level 3 even when everything else is ready", () => {
@@ -76,8 +76,8 @@ describe("Forge tiers", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, level: 40, souls: decimal(99999), materials: { "Piel de Orc": decimal(9), "Núcleo Ígneo": decimal(3), "Núcleo de Orc Lord": decimal(3) } } }));
     render(<CraftingPanel />);
     const card = screen.getByText("Reliquia del Orc Lord").closest("div.rounded-lg") as HTMLElement;
-    expect(card).toHaveTextContent("Requiere Forja nivel 3");
-    expect(within(card).getByRole("button", { name: "Fabricar" })).toBeDisabled();
+    expect(card).toHaveTextContent("Requiere Forja Nv. 3");
+    expect(within(card).getByRole("button", { name: /^Fabricar/ })).toBeDisabled();
   });
 });
 

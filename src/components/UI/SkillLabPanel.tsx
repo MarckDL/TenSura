@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { toActorStats } from "../../arena/sim";
 import { combatSummary } from "../../data/skillHelp";
 import { rankLabel } from "../../data/skillRanks";
@@ -7,9 +8,17 @@ import { skillFusionRecipes, skillEvolutionDefinitions, evolutionRoutes } from "
 import { skillsById } from "../../data/skills";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { useGameStore } from "../../store/useGameStore";
-import { formatDecimal } from "../../utils/decimal";
+import { CrownIcon, FlaskFuseIcon, UpArrowIcon } from "../icons/NavIcons";
+import { SkillIcon } from "../icons/SkillIcons";
+import { Banner, Chip, ChipList, Empty, fmt } from "./PanelParts";
+import { Tabs } from "./Tabs";
+
+type Tab = "fusion" | "routes" | "evolutions";
+const cardBase = "flex flex-col rounded-lg border p-3";
+const actionButton = "mt-auto w-full rounded-md px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed";
 
 export function SkillLabPanel() {
+  const [tab, setTab] = useState<Tab>("fusion");
   const player = usePlayerStore((state) => state.player);
   const fuseSkill = usePlayerStore((state) => state.fuseSkill);
   const decomposeSkill = usePlayerStore((state) => state.decomposeSkill);
@@ -17,27 +26,112 @@ export function SkillLabPanel() {
   const evolutionUnlockIds = useGameStore((state) => state.evolutionUnlockIds);
   const cleared = useGameStore((state) => state.clearedStageIds);
   const owns = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
+  const game = { evolutionUnlockIds, clearedStageIds: cleared };
 
-  const routes = [...new Set([...player.skillIds, ...player.intrinsicSkillIds])].flatMap((id) => evolutionRoutes(id).map((route) => ({ id, route })));
+  const allRoutes = [...new Set([...player.skillIds, ...player.intrinsicSkillIds])].flatMap((id) => evolutionRoutes(id).map((route) => ({ id, route })));
+  // Una ruta que es el tramo final de otra (mismo destino) se descarta: se muestra solo la más larga.
+  const routes = allRoutes.filter((entry) => !allRoutes.some((other) => other !== entry && other.route.length > entry.route.length && other.route[other.route.length - 1].id === entry.route[entry.route.length - 1].id));
+  const fusionStatus = (recipe: (typeof skillFusionRecipes)[number]) => {
+    const lab = owns(recipe.requiredLabSkillId) || owns("degenerate");
+    const skills = recipe.requiredSkillIds.map((id) => ({ id, ok: owns(id) }));
+    const fragments = Object.entries(recipe.requiredFragments).map(([id, need]) => ({ id, need, have: player.skillFragments[id] ?? 0 }));
+    const souls = player.souls.gte(recipe.soulCost);
+    return { lab, skills, fragments, souls, available: lab && skills.every((entry) => entry.ok) && fragments.every((entry) => entry.have >= entry.need) && souls };
+  };
+  const statuses = skillFusionRecipes.map((recipe) => ({ recipe, status: fusionStatus(recipe) }));
+  const availableCount = statuses.filter((entry) => entry.status.available).length;
+  const stats = toActorStats(player.stats);
+  // Primero las que puedes evolver ya, luego las de habilidades que posees y al final el resto.
+  const sortedEvolutions = skillEvolutionDefinitions.map((evolution) => {
+    const requirements = skillEvolutionRequirements(player, game, evolution);
+    return { evolution, requirements, available: requirements.every((requirement) => requirement.ok), owned: owns(evolution.fromSkillId) };
+  }).sort((a, b) => Number(b.available) - Number(a.available) || Number(b.owned) - Number(a.owned));
 
-  return <div className="space-y-3">{(owns("degenerate") || owns("fusionist")) && <FusionPanel />}<section className="rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/5 p-4">
-    <h3 className="font-semibold text-fuchsia-100">Laboratorio de habilidades</h3>
-    <p className="mt-1 text-xs text-slate-400">Recetas especiales con resultado fijo, evoluciones y descomposición de híbridas. Las habilidades originales se conservan.</p>
-    <div className="mt-4 grid gap-3 md:grid-cols-2">
-      {skillFusionRecipes.map((recipe) => {
-        const available = (owns(recipe.requiredLabSkillId) || owns("degenerate")) && recipe.requiredSkillIds.every(owns) && Object.entries(recipe.requiredFragments).every(([id, amount]) => (player.skillFragments[id] ?? 0) >= amount) && player.souls.gte(recipe.soulCost);
-        return <div key={recipe.id} className="rounded-lg bg-slate-950/60 p-3"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-white">{recipe.name}</p><p className="mt-1 text-xs text-slate-400">{recipe.requiredSkillIds.map((id) => skillsById[id]?.name ?? id).join(" + ")} → {skillsById[recipe.outputSkillId]?.name}</p></div><button type="button" disabled={!available} onClick={() => fuseSkill(recipe.id)} className="rounded bg-fuchsia-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Fusionar</button></div><p className="mt-2 text-xs text-slate-300">Fragmentos: {Object.entries(recipe.requiredFragments).map(([id, amount]) => `${skillsById[id]?.name ?? id} ${player.skillFragments[id] ?? 0}/${amount}`).join(" · ")} · Coste {formatDecimal(recipe.soulCost)} Almas</p><p className="text-xs text-slate-400">Rangos conservados: {recipe.requiredSkillIds.map((id) => rankLabel(skillsById[id]?.name ?? id, player.skillRanks[id] ?? 0)).join(", ")}. La nueva empieza en Base.</p></div>;
-      })}
-    </div>
-    {routes.length > 0 && <div className="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3"><p className="text-sm font-semibold text-amber-200">Rutas hacia la definitiva (opcionales)</p><div className="mt-2 space-y-2">{routes.map(({ id, route }) => <div key={`${id}-${route[route.length - 1].id}`} className="rounded bg-slate-950/60 p-3 text-xs"><p className="font-semibold text-white">{[id, ...route.map((step) => step.toSkillId)].map((skillId) => skillsById[skillId]?.name ?? skillId).join(" → ")}</p>{route.map((step) => <p key={step.id} className="mt-1 text-slate-300">{skillsById[step.toSkillId]?.name}: {skillEvolutionRequirements(player, { evolutionUnlockIds, clearedStageIds: cleared }, step).filter((requirement) => requirement.key !== "owns" && requirement.key !== "new").map((requirement) => <span key={requirement.key} className={`mr-2 ${requirement.ok ? "text-emerald-300" : "text-rose-300"}`}>{requirement.ok ? "✓" : "✗"} {requirement.label}</span>)}</p>)}</div>)}</div></div>}
-    <div className="mt-4 rounded-lg border border-violet-400/20 bg-violet-400/5 p-3"><p className="text-sm font-semibold text-violet-200">Evoluciones lineales</p><div className="mt-2 space-y-2">{skillEvolutionDefinitions.map((evolution) => {
-      const requirements = skillEvolutionRequirements(player, { evolutionUnlockIds, clearedStageIds: cleared }, evolution);
-      const from = skillsById[evolution.fromSkillId];
-      const rank = player.skillRanks[evolution.fromSkillId] ?? 0;
-      const available = requirements.every((requirement) => requirement.ok);
-      const tone = (ok: boolean) => ok ? "text-emerald-300" : "text-rose-300";
-      return <div key={evolution.id} className="flex flex-col gap-2 rounded bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {skillsById[evolution.toSkillId]?.name}</p><p className="text-xs text-slate-300">Antes: {combatSummary(from, rank, toActorStats(player.stats))}</p><p className="text-xs text-emerald-200">Después: {combatSummary(skillsById[evolution.toSkillId], 0, toActorStats(player.stats))}</p>{rank > 0 && owns(evolution.fromSkillId) && <p className="text-xs text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}<p className="text-xs">{requirements.map((requirement) => <span key={requirement.key} className={`mr-2 ${tone(requirement.ok)}`}>{requirement.ok ? "✓" : "✗"} {requirement.label}</span>)}</p></div><button type="button" disabled={!available} onClick={() => evolveSkill(evolution.id)} className="rounded bg-violet-300 px-3 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-30">Evolucionar</button></div>;
-    })}</div></div>
-    <div className="mt-3 flex flex-wrap gap-2">{player.skillIds.filter((id) => skillFusionRecipes.some((recipe) => recipe.outputSkillId === id) || player.fusedSkills.some((record) => record.id === id)).map((id) => <button key={id} type="button" disabled={!owns("degenerate") && !owns("fusionist")} onClick={() => decomposeSkill(id)} className="rounded border border-fuchsia-300/50 px-3 py-1 text-xs text-fuchsia-100 disabled:opacity-30">Descomponer {skillsById[id]?.name}</button>)}</div>
-  </section></div>;
+  return (
+    <Tabs label="Taller de habilidades" value={tab} onChange={setTab} tone="bg-fuchsia-300 text-slate-950" tabs={[
+      { id: "fusion", label: "Fusión de habilidades", icon: <FlaskFuseIcon size={18} /> },
+      { id: "routes", label: "Rutas definitivas", icon: <CrownIcon size={18} /> },
+      { id: "evolutions", label: "Evoluciones lineales", icon: <UpArrowIcon size={18} /> },
+    ]}>
+      {tab === "fusion" && <div className="space-y-3">
+        <Banner icon={<FlaskFuseIcon size={18} />} tone="border-fuchsia-400/30 bg-fuchsia-400/5 text-slate-200">Recetas especiales con resultado fijo. Las habilidades originales se conservan; la nueva empieza en Base.</Banner>
+        {(owns("degenerate") || owns("fusionist")) && <FusionPanel />}
+        <h4 className="flex items-baseline justify-between gap-2 text-xs font-bold uppercase tracking-wider text-cyan-100"><span>Habilidades híbridas (Fusión)</span><span className="font-normal normal-case tracking-normal text-slate-300">Disponibles: {availableCount} / {skillFusionRecipes.length}</span></h4>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {statuses.map(({ recipe, status }) => (
+            <div key={recipe.id} className={`${cardBase} ${status.available ? "border-fuchsia-300/60 bg-fuchsia-950/30" : "border-slate-700 bg-slate-950/60"}`}>
+              <div className="flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-fuchsia-400/40 bg-slate-900 text-fuchsia-200"><SkillIcon skill={skillsById[recipe.outputSkillId]} size={30} /></span>
+                <div className="min-w-0"><p className="font-semibold text-white">{recipe.name}</p><p className="text-xs text-slate-300">{recipe.requiredSkillIds.map((id) => skillsById[id]?.name ?? id).join(" + ")} → {skillsById[recipe.outputSkillId]?.name}</p></div>
+              </div>
+              <div className="mb-3 mt-2">
+                <ChipList label={`Requisitos de ${recipe.name}`}>
+                  {status.fragments.map((entry) => <Chip key={entry.id} ok={entry.have >= entry.need}>{`${skillsById[entry.id]?.name ?? entry.id} ${fmt(entry.have)}/${fmt(entry.need)}`}</Chip>)}
+                  <Chip ok={status.souls}>{`Almas ${fmt(player.souls)}/${fmt(recipe.soulCost)}`}</Chip>
+                  {status.skills.filter((entry) => !entry.ok).map((entry) => <Chip key={entry.id} ok={false}>{`Posees ${skillsById[entry.id]?.name ?? entry.id}`}</Chip>)}
+                  {!status.lab && <Chip ok={false}>{`Requiere ${skillsById[recipe.requiredLabSkillId]?.name ?? recipe.requiredLabSkillId}`}</Chip>}
+                </ChipList>
+              </div>
+              <button type="button" disabled={!status.available} aria-label={`Fusionar ${recipe.name}`} onClick={() => fuseSkill(recipe.id)} className={`${actionButton} bg-fuchsia-300 text-slate-950 hover:bg-fuchsia-200 disabled:bg-slate-800 disabled:text-slate-300`}>{status.available ? "Fusionar" : "Faltan requisitos"}</button>
+              <p className="mt-2 text-xs text-slate-300">Rangos conservados: {recipe.requiredSkillIds.map((id) => rankLabel(skillsById[id]?.name ?? id, player.skillRanks[id] ?? 0)).join(", ")}.</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">{player.skillIds.filter((id) => skillFusionRecipes.some((recipe) => recipe.outputSkillId === id) || player.fusedSkills.some((record) => record.id === id)).map((id) => <button key={id} type="button" disabled={!owns("degenerate") && !owns("fusionist")} onClick={() => decomposeSkill(id)} className="rounded-md border border-fuchsia-300/60 px-3 py-2 text-xs text-fuchsia-100 hover:bg-fuchsia-300/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:text-slate-400">Descomponer {skillsById[id]?.name}</button>)}</div>
+      </div>}
+
+      {tab === "routes" && <div className="space-y-3">
+        <Banner icon={<CrownIcon size={18} />} tone="border-amber-400/30 bg-amber-400/5 text-slate-200">Rutas hacia la habilidad definitiva (opcionales): cada paso pide sus propios requisitos.</Banner>
+        {routes.length === 0 && <Empty>Aún no tienes habilidades con una ruta hacia una definitiva.</Empty>}
+        <div className="grid gap-3 md:grid-cols-2">
+          {routes.map(({ id, route }) => {
+            const last = route[route.length - 1];
+            const steps = route.map((step) => ({ step, requirements: skillEvolutionRequirements(player, game, step).filter((requirement) => requirement.key !== "owns" && requirement.key !== "new") }));
+            const ready = steps.every((entry) => entry.requirements.every((requirement) => requirement.ok));
+            return <div key={`${id}-${last.id}`} className={`${cardBase} border-amber-300/60 bg-slate-950/60`}>
+              <div className="flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-amber-300/50 bg-slate-900 text-amber-200"><SkillIcon skill={skillsById[last.toSkillId]} size={30} /></span>
+                <div className="min-w-0"><p className="font-semibold text-white">{[id, ...route.map((step) => step.toSkillId)].map((skillId) => skillsById[skillId]?.name ?? skillId).join(" → ")}</p><p className="text-xs font-semibold text-amber-200">Ruta definitiva · {ready ? "Lista para avanzar" : `${steps.filter((entry) => entry.requirements.every((requirement) => requirement.ok)).length}/${steps.length} pasos listos`}</p></div>
+              </div>
+              {steps.map(({ step, requirements }) => <div key={step.id} className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-100">{skillsById[step.toSkillId]?.name}</p><ChipList label={`Requisitos de ${skillsById[step.toSkillId]?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>)}
+            </div>;
+          })}
+        </div>
+      </div>}
+
+      {tab === "evolutions" && <div className="space-y-3">
+        <Banner icon={<UpArrowIcon size={18} />} tone="border-violet-400/30 bg-violet-400/5 text-slate-200">La habilidad cambia de forma y pierde su rango actual; la nueva empieza en Base.</Banner>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-100">Evoluciones lineales <span className="font-normal normal-case tracking-normal text-slate-300">({skillEvolutionDefinitions.length} caminos)</span></h4>
+        {(() => {
+          const card = ({ evolution, requirements, available }: (typeof sortedEvolutions)[number]) => {
+            const from = skillsById[evolution.fromSkillId];
+            const to = skillsById[evolution.toSkillId];
+            const rank = player.skillRanks[evolution.fromSkillId] ?? 0;
+            const ultimate = to?.category === "ultimate";
+            const tone = ultimate ? "border-amber-300 bg-slate-950/60" : available ? "border-violet-300/70 bg-violet-950/30" : "border-rose-500/40 bg-rose-950/20";
+            return <div key={evolution.id} className={`${cardBase} ${tone}`}>
+              <div className="flex items-start gap-3">
+                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-md border bg-slate-900 ${ultimate ? "border-amber-300/60 text-amber-200" : "border-violet-400/40 text-violet-200"}`}><SkillIcon skill={to} size={30} /></span>
+                <div className="min-w-0"><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {to?.name}</p>{ultimate && <p className="text-xs font-semibold text-amber-200">Definitiva</p>}{!owns(evolution.fromSkillId) && <p className="text-xs text-slate-300">Aún no posees {from?.name}</p>}</div>
+              </div>
+              <div className="mt-2 space-y-1 text-xs">
+                <p className="line-clamp-4 text-slate-200" title={combatSummary(from, rank, stats)}><span className="font-bold text-sky-300">Antes:</span> {combatSummary(from, rank, stats)}</p>
+                <p className="line-clamp-4 text-slate-200" title={combatSummary(to, 0, stats)}><span className="font-bold text-emerald-300">Después:</span> {combatSummary(to, 0, stats)}</p>
+                {rank > 0 && owns(evolution.fromSkillId) && <p className="text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}
+              </div>
+              <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${to?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>
+              <button type="button" disabled={!available} aria-label={`Evolucionar ${to?.name}`} onClick={() => evolveSkill(evolution.id)} className={`${actionButton} ${available ? "bg-violet-300 text-slate-950 hover:bg-violet-200" : "bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-600"}`}>{available ? "Evolucionar" : "Faltan requisitos"}</button>
+            </div>;
+          };
+          const mine = sortedEvolutions.filter((entry) => entry.available || entry.owned);
+          const others = sortedEvolutions.filter((entry) => !(entry.available || entry.owned));
+          return <>
+            {mine.length === 0 && <Empty>Aún no posees habilidades que puedan evolucionar. Abajo ves todos los caminos posibles.</Empty>}
+            <div className="grid gap-3 md:grid-cols-2">{mine.map(card)}</div>
+            {others.length > 0 && <details className="rounded-lg border border-slate-700/70 p-2" open={mine.length === 0}><summary className="cursor-pointer text-xs font-semibold text-slate-200">Otras evoluciones: habilidades que aún no posees ({others.length})</summary><div className="mt-3 grid gap-3 md:grid-cols-2">{others.map(card)}</div></details>}
+          </>;
+        })()}
+      </div>}
+    </Tabs>
+  );
 }

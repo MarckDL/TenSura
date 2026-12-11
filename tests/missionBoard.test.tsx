@@ -35,8 +35,9 @@ describe("mission board", () => {
     const slimes = card("Limpieza de la cueva");
     expect(slimes).toHaveTextContent("60 almas");
     fireEvent.click(within(slimes).getByRole("button", { name: "Aceptar" }));
-    expect(slimes).toHaveTextContent("0/10");
-    expect(within(slimes).queryByRole("button", { name: "Reclamar" })).not.toBeInTheDocument();
+    const accepted = card("Limpieza de la cueva"); // al aceptar pasa al grupo «En curso»
+    expect(accepted).toHaveTextContent("0/10");
+    expect(within(accepted).queryByRole("button", { name: "Reclamar" })).not.toBeInTheDocument();
 
     act(() => useGameStore.getState().recordKills(Array(10).fill("common-slime")));
     cleanup();

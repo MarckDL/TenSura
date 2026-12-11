@@ -22,8 +22,8 @@ describe("buildings open their feature panels", () => {
     const forge = screen.getByRole("button", { name: "Abrir Forja" });
     const workshop = screen.getByRole("button", { name: "Abrir Taller de Habilidades" });
     fireEvent.click(forge);
-    expect(screen.getByText(/Crafting/)).toBeInTheDocument();
+    expect(screen.getByText(/Fabricación:/)).toBeInTheDocument();
     fireEvent.click(workshop);
-    expect(screen.getByText(/Laboratorio de habilidades/)).toBeInTheDocument();
+    expect(screen.getByText(/Recetas especiales con resultado fijo/)).toBeInTheDocument();
   });
 });

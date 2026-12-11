@@ -48,14 +48,15 @@ const silhouette = (kind: ShapeKind, w: number, h: number, color: string): React
   }
 };
 
-export function RaceAvatar({ raceId }: { raceId: string }) {
+// `golden` = tarjeta de retrato grande con marco dorado (pantalla de Personaje).
+export function RaceAvatar({ raceId, golden = false }: { raceId: string; golden?: boolean }) {
   const race = allRacesById[raceId];
   const shape = playerShape(raceId);
   const style = tierStyle[race?.tier ?? "common"] ?? tierStyle.common;
   const scale = 78 / Math.max(shape.w, shape.h, 40);
   return (
-    <figure data-testid="race-avatar" data-kind={shape.kind} className={`flex w-36 shrink-0 flex-col items-center rounded-xl border-2 bg-slate-950/70 p-2 ${style.border}`}>
-      <svg viewBox="-60 -100 120 110" role="img" aria-label={`Silueta de ${race?.name ?? raceId}`} className="h-28 w-full">
+    <figure data-testid="race-avatar" data-kind={shape.kind} className={`flex shrink-0 flex-col items-center rounded-xl border-2 p-2 ${golden ? "w-44 border-amber-300 bg-gradient-to-b from-indigo-950 to-slate-950 p-3 shadow-[0_0_20px_rgba(252,211,77,0.25)] ring-1 ring-amber-200/30 ring-offset-2 ring-offset-slate-950" : `w-36 bg-slate-950/70 ${style.border}`}`}>
+      <svg viewBox="-60 -100 120 110" role="img" aria-label={`Silueta de ${race?.name ?? raceId}`} className={golden ? "h-36 w-full" : "h-28 w-full"}>
         <g transform={`scale(${scale})`}>{silhouette(shape.kind, shape.w, shape.h, shape.color)}</g>
       </svg>
       <figcaption className="mt-1 text-center text-xs">

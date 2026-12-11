@@ -1,6 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
-export type TabItem<T extends string> = { id: T; label: string; badge?: number };
+export type TabItem<T extends string> = { id: T; label: string; badge?: number; icon?: ReactNode };
 
 type Props<T extends string> = {
   label: string;
@@ -34,9 +34,9 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children,
           const active = tab.id === value;
           return (
             <button key={tab.id} ref={(node) => { refs.current[index] = node; }} type="button" role="tab" id={`${base}-t-${tab.id}`} aria-selected={active} aria-controls={`${base}-p`}
-              tabIndex={active ? 0 : -1} onClick={() => onChange(tab.id)} onKeyDown={(event) => onKey(event, index)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${active ? tone : "text-slate-300 hover:bg-slate-800"}`}>
-              {tab.label}
+              tabIndex={active ? 0 : -1} title={tab.label} onClick={() => onChange(tab.id)} onKeyDown={(event) => onKey(event, index)}
+              className={`shrink-0 min-h-10 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${active ? tone : "text-slate-300 hover:bg-slate-800"}`}>
+              {tab.icon ? <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">{tab.icon}</span><span className="sr-only sm:not-sr-only">{tab.label}</span></span> : tab.label}
               {tab.badge !== undefined && tab.badge > 0 && <span className="ml-1.5 rounded-full bg-slate-950/70 px-1.5 text-[11px] tabular-nums text-amber-200">{tab.badge}</span>}
             </button>
           );

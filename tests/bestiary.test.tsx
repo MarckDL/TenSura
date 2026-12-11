@@ -11,7 +11,7 @@ describe("bestiary", () => {
   it("hides enemies you never defeated and counts the discovered ones", () => {
     render(<Bestiary />);
     const box = screen.getByLabelText("Bestiario");
-    expect(box).toHaveTextContent(`0/${enemies.length}`);
+    expect(box).toHaveTextContent(`0 / ${enemies.length}`);
     expect(within(box).queryByText("Slime común")).not.toBeInTheDocument();
     expect(within(box).getAllByText("???").length).toBe(enemies.length);
   });
@@ -24,8 +24,8 @@ describe("bestiary", () => {
     expect(slime).toHaveTextContent("Gel de Slime");
     expect(slime).toHaveTextContent("Nivel 1");
     const ifrit = screen.getByText("Ifrit").closest("li") as HTMLElement;
-    expect(ifrit).toHaveTextContent("Inmune: fire");
+    expect(ifrit).toHaveTextContent("Inmune: fuego");
     expect(ifrit).toHaveTextContent("Jefe");
-    expect(screen.getByLabelText("Bestiario")).toHaveTextContent(`2/${enemies.length}`);
+    expect(screen.getByLabelText("Bestiario")).toHaveTextContent(`2 / ${enemies.length}`);
   });
 });

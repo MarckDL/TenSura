@@ -1,3 +1,4 @@
+import "./skills.css";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { BasicAttackMode } from "../../types/game";
 
@@ -11,15 +12,15 @@ export function BasicAttackSelector() {
   const mode = usePlayerStore((state) => state.player.basicAttackMode ?? "auto");
   const setMode = usePlayerStore((state) => state.setBasicAttackMode);
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/40 p-4" aria-label="Ataque básico">
-      <h3 className="font-semibold text-white">Ataque básico (tecla J)</h3>
+    <section className="sk-panel p-3 sm:p-4" aria-label="Ataque básico">
+      <h3 className="font-semibold text-violet-100">Ataque básico (tecla J)</h3>
       <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Modo de ataque básico">
         {options.map((option) => (
           <button key={option.id} type="button" role="radio" aria-checked={mode === option.id} onClick={() => setMode(option.id)} title={option.hint}
             className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${mode === option.id ? "bg-sky-300 text-slate-950" : "border border-slate-700 text-slate-200 hover:bg-slate-800"}`}>{option.label}</button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-400">{options.find((option) => option.id === mode)?.hint}</p>
+      <p className="mt-2 text-xs text-slate-300">{options.find((option) => option.id === mode)?.hint}</p>
     </section>
   );
 }

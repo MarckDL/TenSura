@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export type IconProps = { size?: number | string; className?: string };
 
 // Base común: SVG decorativo (aria-hidden), escala con `size` y hereda el color con currentColor.
-const Svg = ({ size = 24, className, children }: IconProps & { children: ReactNode }) => (
+export const Svg = ({ size = 24, className, children }: IconProps & { children: ReactNode }) => (
   <svg viewBox="0 0 32 32" width={size} height={size} className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
 );
 
@@ -58,3 +58,34 @@ export const StatIcon = ({ stat, size = 14 }: { stat: string; size?: number }) =
   };
   return <Svg size={size}>{paths[stat] ?? <circle cx="16" cy="16" r="8" />}</Svg>;
 };
+
+export const AnvilIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M4 8h18c0 4-3 6-7 6v4h5v4H9v-4h4v-4C9 14 8 12 4 8z" /><path d="M22 8h6c0 3-3 5-6 5" /></Svg>
+);
+export const FlaskIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M12 4h8M14 4v8L6 25c-1 2 0 3 2 3h16c2 0 3-1 2-3l-8-13V4" /><path d="M10 21h12" /></Svg>
+);
+export const CoinsIcon = (p: IconProps) => (
+  <Svg {...p}><circle cx="16" cy="16" r="11" /><path d="M16 9v14M12 13c0-2 8-2 8 0s-8 2-8 4 8 2 8 0" strokeWidth={1.4} /></Svg>
+);
+export const ShopIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M4 12 6 5h20l2 7c0 2-2 3-3 3s-3-1-3-3c0 2-2 3-3 3s-3-1-3-3c0 2-2 3-3 3s-3-1-3-3c0 2-2 3-3 3s-3-1-3-3z" /><path d="M7 16v11h18V16M13 27v-7h6v7" /></Svg>
+);
+export const ScrollIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M9 5h16v19a3 3 0 0 1-3 3H8a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3" /><path d="M13 11h8M13 16h8M13 21h5" /></Svg>
+);
+export const FlaskFuseIcon = (p: IconProps) => (
+  <Svg {...p}><circle cx="11" cy="16" r="7" /><circle cx="21" cy="16" r="7" /></Svg>
+);
+export const CrownIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M5 24 4 10l7 6 5-9 5 9 7-6-1 14z" /><path d="M5 28h22" /></Svg>
+);
+export const UpArrowIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M16 27V6M8 14l8-8 8 8" /></Svg>
+);
+export const HammerIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M5 12 12 5l5 5-2 2 2 2 2-2 3 3-9 9-3-3 2-2-2-2-2 2z" /><path d="m21 17 6 6" /></Svg>
+);
+export const LeafIcon = (p: IconProps) => (
+  <Svg {...p}><path d="M6 26C6 14 13 6 27 5c0 14-7 21-17 21" /><path d="M6 26c5-8 9-11 14-14" /></Svg>
+);

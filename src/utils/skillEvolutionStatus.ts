@@ -1,3 +1,4 @@
+import { fmt } from "../components/UI/PanelParts";
 import { skillsById } from "../data/skills";
 import { stages } from "../data/stages";
 import type { PlayerState, SkillEvolutionDefinition } from "../types/game";
@@ -19,7 +20,7 @@ export const skillEvolutionRequirements = (
     { key: "new", label: "Aún no evolucionada", ok: !player.skillEvolutionHistory.includes(evolution.id) },
     { key: "level", label: `Nivel ${player.level}/${evolution.requiredLevel}`, ok: player.level >= evolution.requiredLevel },
     ...(evolution.requiredStageIds ?? []).map((id) => ({ key: `stage-${id}`, label: `Requiere derrotar: ${stages.find((stage) => stage.id === id)?.name ?? id}`, ok: game.clearedStageIds.includes(id) })),
-    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${line.have}/${line.need}`, ok: line.ok })),
+    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${fmt(line.have)}/${fmt(line.need)}`, ok: line.ok })),
   ];
 };
 
