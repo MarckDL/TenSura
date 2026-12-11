@@ -5,6 +5,8 @@ import { enemiesById } from "../../data/enemies";
 import { stages } from "../../data/stages";
 import { buildings, buildingsById } from "../../data/buildings";
 import { missionsById } from "../../data/missions";
+import { AllyPortrait } from "../icons/AllyPortrait";
+import { StatIcon } from "../icons/NavIcons";
 import { useAllyStore, type AllyInstance, type AllyRole } from "../../store/useAllyStore";
 import { useCityStore } from "../../store/useCityStore";
 import { useGameStore } from "../../store/useGameStore";
@@ -44,7 +46,7 @@ function AllyDetail({ member, powerBonus, report, onDismissed }: { member: AllyI
 
   return (
     <div className="text-sm text-slate-100" aria-label={`Ficha de ${member.name}`}>
-      <p><span className="font-semibold">{member.name}</span> <span className="text-xs text-slate-400">{def.name} · Nivel {member.level}{maxed ? " (máx.)" : ""}{member.origin ? ` · reclutado: ${enemiesById[member.origin]?.name ?? member.origin}` : ""}</span></p>
+      <div className="flex items-center gap-3"><AllyPortrait kind={def.shape.kind} color={def.shape.color} size={56} /><p><span className="font-semibold">{member.name}</span> <span className="text-xs text-slate-400">{def.name} · Nivel {member.level}{maxed ? " (máx.)" : ""}{member.origin ? ` · reclutado: ${enemiesById[member.origin]?.name ?? member.origin}` : ""}</span></p></div>
       {!maxed && (
         <div className="mt-1">
           <div className="h-1 overflow-hidden rounded-full bg-slate-800"><div className="h-full bg-amber-300" style={{ width: `${Math.min(100, (member.xp / next) * 100)}%` }} /></div>
@@ -54,7 +56,7 @@ function AllyDetail({ member, powerBonus, report, onDismissed }: { member: AllyI
       <div className="mt-3 flex flex-wrap gap-6">
         <dl className="w-48 tabular-nums">
           {statLabels.map((key) => (
-            <div key={key} className="flex justify-between border-b border-dotted border-slate-800 py-0.5"><dt className="text-slate-400">{key.toUpperCase()}</dt><dd className="font-semibold">{Math.round(stats[key])}</dd></div>
+            <div key={key} className="flex justify-between border-b border-dotted border-slate-800 py-0.5"><dt className="flex items-center gap-1 text-slate-300"><StatIcon stat={key} />{key.toUpperCase()}</dt><dd className="font-semibold">{Math.round(stats[key])}</dd></div>
           ))}
         </dl>
         <div className="min-w-56 flex-1">
@@ -152,7 +154,7 @@ export function AlliesPanel() {
               <li key={member.id}>
                 <button type="button" aria-current={member.id === selected.id} onClick={() => setSelectedId(member.id)}
                   className={`w-full rounded-lg px-3 py-2 text-left text-sm ${member.id === selected.id ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900"}`}>
-                  {member.name} <span className="text-xs">· {allyDefsById[member.defId]?.name} · Nv {member.level}{member.role === "companion" ? " · equipo" : ""}</span>
+                  <span className="flex items-center gap-2"><AllyPortrait kind={allyDefsById[member.defId].shape.kind} color={allyDefsById[member.defId].shape.color} size={32} /><span>{member.name} <span className="text-xs">· {allyDefsById[member.defId]?.name} · Nv {member.level}{member.role === "companion" ? " · equipo" : ""}</span></span></span>
                 </button>
               </li>
             ))}

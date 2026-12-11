@@ -43,7 +43,7 @@ export function MissionBoard() {
           const stageMissing = mission.requiresStageId && !clearedStageIds.includes(mission.requiresStageId);
           const needed = stages.find((stage) => stage.id === mission.requiresStageId)?.name;
           return (
-            <article key={mission.id} className={`rounded-lg border p-3 ${isDone ? "border-slate-700 opacity-60" : "border-amber-300/25 bg-amber-300/5"}`}>
+            <article key={mission.id} className={`rounded-lg border p-3 ${isDone ? "border-emerald-500/40" : "border-amber-300/25 bg-amber-300/5"}`}>
               <h4 className="font-semibold text-white">{mission.title}</h4>
               <p className="mt-1 text-xs text-slate-400">{mission.description} ({enemiesById[mission.enemyId].name} ×{mission.count})</p>
               <p className="mt-1 text-xs text-emerald-200">Recompensa: {rewardText(mission)}</p>
@@ -54,7 +54,7 @@ export function MissionBoard() {
                 </div>
               )}
               <div className="mt-2">
-                {isDone && <p className="text-xs font-semibold text-slate-400">Completada</p>}
+                {isDone && <p className="inline-block rounded bg-emerald-900/70 px-2 py-0.5 text-xs font-bold uppercase text-emerald-200">Completada</p>}
                 {!isDone && stageMissing && <p className="text-xs text-rose-300">Completa «{needed}» para desbloquearla.</p>}
                 {!isDone && !stageMissing && !isActive && missionsUnlocked && (
                   <button type="button" onClick={() => setMessage(accept(mission.id) ? null : "No se pudo aceptar.")} className="rounded-lg bg-amber-300 px-3 py-1 text-xs font-bold text-slate-950">Aceptar</button>

@@ -106,7 +106,7 @@ describe("game screen navigation", () => {
 });
 
 describe("tempest screen", () => {
-  it("shows the three buildings with what each does", () => {
+  it("shows the four buildings with what each does", () => {
     render(<TempestScreen />);
     expect(screen.getByText("Sala del Consejo")).toBeInTheDocument();
     expect(screen.getByText("Forja")).toBeInTheDocument();
@@ -120,17 +120,17 @@ describe("tempest screen", () => {
     const costs = screen.getByLabelText("Costo de Taller de Habilidades");
     expect(costs).toHaveTextContent("Almas 40/100");
     expect(costs).toHaveTextContent("Gel de Slime 5/5");
-    const button = screen.getAllByRole("button", { name: /Construir/ })[2];
+    const button = screen.getByRole("button", { name: "Construir Taller de Habilidades" });
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent("Faltan: Almas 40/100");
+    expect(button).toHaveAttribute("title", "Faltan: Almas 40/100");
   });
 
   it("builds when affordable, and the built building can be opened", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, souls: decimal(500), materials: { "Gel de Slime": decimal(5) } } }));
     render(<TempestScreen />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Construir/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Construir Sala del Consejo" }));
     expect(useCityStore.getState().buildingLevels["council-hall"]).toBe(1);
-    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Sala del Consejo" }));
     expect(screen.getByLabelText("Detalle del edificio")).toBeInTheDocument();
   });
 });

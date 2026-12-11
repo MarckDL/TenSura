@@ -13,13 +13,14 @@ afterEach(cleanup);
 describe("buildings open their feature panels", () => {
   it("nothing can be opened before building", () => {
     render(<TempestScreen />);
-    expect(screen.queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole("button", { name: /^Abrir / })) expect(button).toBeDisabled();
   });
 
   it("the forge opens crafting, the workshop opens the skill lab", () => {
     useCityStore.setState({ buildingLevels: { forge: 1, "skill-workshop": 1 } });
     render(<TempestScreen />);
-    const [forge, workshop] = screen.getAllByRole("button", { name: "Abrir" });
+    const forge = screen.getByRole("button", { name: "Abrir Forja" });
+    const workshop = screen.getByRole("button", { name: "Abrir Taller de Habilidades" });
     fireEvent.click(forge);
     expect(screen.getByText(/Crafting/)).toBeInTheDocument();
     fireEvent.click(workshop);
