@@ -12,8 +12,8 @@
     "typecheck": "tsc --noEmit",
     "desktop:icons": "node desktop/make-icons.mjs",
     "desktop:dev": "node desktop/dev.mjs",
-    "desktop:build": "tsc -b && vite build --mode desktop && electron-builder --linux AppImage",
-    "desktop:build:win": "tsc -b && vite build --mode desktop && electron-builder --win"
+    "desktop:build": "tsc -b && vite build --mode desktop && electron-builder --linux AppImage --publish never",
+    "desktop:build:win": "tsc -b && vite build --mode desktop && electron-builder --win --publish never"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
