@@ -28,4 +28,4 @@ pnpm build
 - TDD: primero el test que falla, luego el código. Commits pequeños en la rama `feat/arena-demo`; no hacer push ni merge sin pedirlo.
 
 ## Estado de pruebas conocido
-Estado actual (2026-12-10, rama `main`): 83 archivos, 766 tests en verde; `pnpm build` en verde. Línea base previa a la demo: 16 suites, 84 tests.
+Estado actual (2026-12-10, rama `main`): 84 archivos, 771 tests en verde; `pnpm build` en verde. Línea base previa a la demo: 16 suites, 84 tests.

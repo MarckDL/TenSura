@@ -4,6 +4,7 @@ import { EvolutionPanel } from "../src/components/UI/EvolutionPanel";
 import { useGameStore } from "../src/store/useGameStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import { decimal } from "../src/utils/decimal";
+import { evolutionsById } from "../src/data/evolutions";
 
 beforeEach(() => { useGameStore.getState().resetProgress(); usePlayerStore.getState().resetPlayer(); });
 afterEach(cleanup);
@@ -16,8 +17,9 @@ describe("EvolutionPanel", () => {
   });
 
   it("pide confirmacion irreversible y evoluciona", () => {
-    useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"], clearedStageIds: ["jura-wolf-lair"] });
-    usePlayerStore.setState((s) => ({ player: { ...s.player, level: 12, souls: decimal(1200), materials: { "Gel de Slime": decimal(12), "Núcleo Ígneo": decimal(3) } } }));
+    const e = evolutionsById["slime-to-demon-slime"];
+    useGameStore.setState({ evolutionUnlockIds: ["base-evolution-route"], clearedStageIds: e.requiredStageIds });
+    usePlayerStore.setState((s) => ({ player: { ...s.player, level: e.requiredLevel, souls: e.soulCost, materials: Object.fromEntries(Object.entries(e.materialCosts).map(([k, v]) => [k, decimal(v)])) } }));
     render(<EvolutionPanel />);
     fireEvent.click(screen.getByRole("button", { name: "Evolucionar" }));
     expect(screen.getByText(/irreversible/)).toBeInTheDocument();

@@ -101,10 +101,16 @@ const marginOverride: Record<string, number> = {
 describe("balance with the competent bot", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
-  it("every stage is winnable by rec+2, bosses need level and are the peak of their chapter", () => {
-    const rows = stages.filter((stage) => botPlayable(stage.id)).map((stage) => ({ stage: stage.id, chapter: stage.chapter, boss: bossStages.includes(stage.id), recommended: recommended(stage.id), botNeeds: needed(stage.id) }));
+  it("every stage is winnable by rec+2, bosses need level and are the peak of their chapter", async () => {
+    // Se cede el hilo entre etapas: un bloque síncrono de >60 s hace que vitest lance «Timeout calling onTaskUpdate» (exit 1).
+    const rows = [];
+    for (const stage of stages.filter((s) => botPlayable(s.id))) {
+      rows.push({ stage: stage.id, chapter: stage.chapter, boss: bossStages.includes(stage.id), recommended: recommended(stage.id), botNeeds: needed(stage.id) });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     console.table(rows);
     for (const row of rows) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const margin = marginOverride[row.stage] ?? (row.recommended > 30 ? 5 : 2); // niveles 31+: el multiplicador de equipo es una aproximación, más margen
       // El bot es ruidoso (esquivas deterministas por hash): vale ganar en alguno de tres niveles consecutivos desde rec+margen.
       expect.soft([0, 1, 2].some((extra) => wins(row.stage, row.recommended + margin + extra)), `${row.stage} at rec+${margin}..+${margin + 2}`).toBe(true);
