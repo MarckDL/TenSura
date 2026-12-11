@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import { applyBossPhases, decideAlly, decideEnemy, stepWithAi } from "../src/arena/ai";
 import { arenaEnemyPower } from "../src/arena/enemyScale";
-import { BOSS_HP_MULT, arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
+import { BOSS_HP_MULT, ENEMY_HP_MULT, arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemiesById } from "../src/data/enemies";
 import { toActorStats } from "../src/arena/sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "../src/arena/types";
@@ -88,8 +88,8 @@ describe("enemy and ally AI", () => {
   it("createEnemyActor takes hp/def/spd from enemies.ts and sets str and mag from its level", () => {
     const boss = createEnemyActor("leader-wolf", "b", 0);
     const base = toActorStats(enemiesById["leader-wolf"].baseStats);
-    expect(boss.stats).toEqual({ ...base, hp: base.hp * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) }); // hpScale solo en arena
-    expect(boss.hp).toBe(600 * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT);
+    expect(boss.stats).toEqual({ ...base, hp: base.hp * ENEMY_HP_MULT * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) }); // hpScale solo en arena
+    expect(boss.hp).toBe(600 * ENEMY_HP_MULT * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT);
   });
 
   it("an ally walks toward the nearest enemy and attacks when close", () => {

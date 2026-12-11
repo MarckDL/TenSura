@@ -257,8 +257,8 @@ const scaleStats = (stats: ActorStats, factor: number): ActorStats => ({
 
 // El poder de una habilidad del jugador/aliados se SUMABA a 2×stat y quedaba irrelevante con stats altos (definitivas ≈ un golpe normal).
 // Ahora escala con el stat del elemento: poder × (1 + stat × SKILL_STAT_SCALE). [A]
-// Ajuste de dificultad pedido tras pruebas: los enemigos golpean un 20 % más fuerte al jugador.
-export const ENEMY_DAMAGE_MULT = 1.2;
+// Ajuste de dificultad pedido tras pruebas: los enemigos golpean un 20 % más fuerte (1.ª ronda) y otro 20 % (2.ª): 1,2 × 1,2.
+export const ENEMY_DAMAGE_MULT = 1.2 * 1.2;
 export const SKILL_STAT_SCALE = 0.04;
 export const skillPower = (actor: ArenaActor, power: number, element: CombatElement): number => {
   if (actor.side !== "player" || power <= 0) return power;

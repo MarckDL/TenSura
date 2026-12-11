@@ -46,7 +46,7 @@ export const variants: Variant[] = [
   { id: "yamza", name: "Yamza, caudillo de los Fieles", from: "falmuth-knight", level: 33, item: "guren-katana", color: "#991b1b", arena: { hpScale: 2.2, skills: [shot("yamza-bolt", 33, 0.1, "dark", 3000)] } },
   { id: "adalmann", name: "Adalmann, el Sabio Caído", from: "clayman", level: 33, boss: true, color: "#6b7280" },
   { id: "milim-walpurgis", name: "Milim, controlada", from: "milim", level: 34, boss: true, arena: { hpScale: 12, skills: [shot("dragon-buster", 34, 0.4, "fire", 5500)] } },
-  { id: "roy-substitute", name: "Roy Valentine, falso Luminus", from: "roy-valentine", level: 35, boss: true, arena: { hpScale: 0.36, skills: [shot("blood-lance", 35, 0.01, "dark", 3200, weaken(0.8))] } },
+  { id: "roy-substitute", name: "Roy Valentine, falso Luminus", from: "roy-valentine", level: 35, boss: true, arena: { hpScale: 0.5, skills: [shot("blood-lance", 35, 0.01, "dark", 3200, weaken(0.8))] } },
   { id: "church-inquisitor", name: "Inquisidor de la Iglesia", from: "church-paladin", level: 36, item: "curse-sword", color: "#fde047", arena: { hpScale: 1.4 } },
   { id: "edward-sage", name: "Edward, Gran Sabio", from: "church-exorcist", level: 37, item: "dragon-buster", color: "#c4b5fd", arena: { hpScale: 1.8 } },
   { id: "gobta-champion", name: "Gobta, Campeón del Torneo", from: "carrillon-guard", level: 40, item: "gobta-kodachi", shapeKind: "goblin", color: "#65a30d" }, // vence a Masayuki [N]

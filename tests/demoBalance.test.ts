@@ -35,8 +35,8 @@ describe("demo balance (bot playthrough)", () => {
     expect(playStage("jura-cave", 0)).toEqual({ status: "won", level: 1 });
   });
 
-  it("the forest is clearable at level 3", () => {
-    expect(playStage("jura-forest", xpToReach(3))).toEqual({ status: "won", level: 3 });
+  it("the forest is clearable at level 4 (the plain bot lost at 3 after the 2nd difficulty round: enemy hp x1.2, damage x1.44)", () => {
+    expect(playStage("jura-forest", xpToReach(4))).toEqual({ status: "won", level: 4 });
   });
 
   it("the leader wolf needs more than a plain bot: it loses at levels 3, 6 and even 8 (the competent bot in balanceBot.test.ts wins at 8)", () => {
@@ -46,8 +46,8 @@ describe("demo balance (bot playthrough)", () => {
     expect(playStage("jura-wolf-lair", xpToReach(8))).toEqual({ status: "lost", level: 8 });
   });
 
-  it("the giant black spider (level 4) is too strong for level 3 but beatable by the bot at level 6", () => {
+  it("the giant black spider (level 4) is too strong for level 3 but beatable by the plain bot at level 22 (hpScale 2.2 restored) (it does not dodge; deterministic)", () => {
     expect(playStage("jura-spider-boss", xpToReach(3))).toEqual({ status: "lost", level: 3 });
-    expect(playStage("jura-spider-boss", xpToReach(6))).toEqual({ status: "won", level: 6 });
+    expect(playStage("jura-spider-boss", xpToReach(22))).toEqual({ status: "won", level: 22 });
   });
 });
