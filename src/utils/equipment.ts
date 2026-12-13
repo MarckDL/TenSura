@@ -9,9 +9,11 @@ import { createStats } from "./stats";
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
 
 export const MAX_ITEM_LEVEL = 10;
-/** Cada nivel de mejora suma un 8 % a todos los bonos del objeto (fijos y de `scaling`); el rango del objeto los multiplica además (itemRank.ts). */
+/** Fracción que suma cada nivel de mejora (+5 % por nivel, x1,5 en +10). */
+export const ITEM_UPGRADE_STEP = 0.05;
+/** Cada nivel de mejora suma un 5 % a todos los bonos del objeto (fijos y de `scaling`); el rango del objeto los multiplica además (itemRank.ts). Las magículas no intervienen. */
 export const itemMultiplier = (level: number, item?: Pick<ItemDefinition, "rarity" | "rank">): number =>
-  (1 + 0.08 * Math.min(MAX_ITEM_LEVEL, Math.max(0, Math.floor(level)))) * (item ? rankMultiplier[rankOf(item)] : 1);
+  Math.round((1 + ITEM_UPGRADE_STEP * Math.min(MAX_ITEM_LEVEL, Math.max(0, Math.floor(level)))) * (item ? rankMultiplier[rankOf(item)] : 1) * 1e6) / 1e6; // redondeo: evita 41,99 por coma flotante al hacer floor
 
 export const emptyEquipment = (): Record<EquipmentSlot, string | null> => ({
   weapon: null,

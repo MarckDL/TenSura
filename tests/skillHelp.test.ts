@@ -10,7 +10,7 @@ describe("combatSummary", () => {
     expect(combatSummary(skillsById["predator"])).toMatch(/L/);
   });
   it("describes an active projectile skill with its mp and cooldown", () => {
-    expect(combatSummary(skillsById["black-ray"])).toMatch(/Proyectil/);
+    expect(combatSummary(skillsById["black-ray"])).toMatch(/proyectil de dark de poder 25, atraviesa a todos/);
     expect(combatSummary(skillsById["ultrasonic-waves"])).toMatch(/pierde 40 % de velocidad/);
   });
   it("describes resistance and regeneration passives", () => {
@@ -37,7 +37,7 @@ describe("combatSummary · fusion", () => {
     expect(combatSummary(skillsById["fusionist"])).toMatch(/Taller/);
   });
   it("lists every part of a hybrid", () => {
-    const def = { ...skillsById["black-ray"], combatEffect: { kind: "fusion", parts: [
+    const def = { ...skillsById["black-ray"], id: "hybrid-test", combatEffect: { kind: "fusion", parts: [
       { shape: "projectile", element: "fire", power: 24 },
       { shape: "area", element: "physical", power: 15 },
       { shape: "heal", element: "physical", power: 0.1 },
@@ -65,7 +65,7 @@ describe("combatSummary · resistance cap", () => {
 describe("poder escalado con el stat", () => {
   it("el texto avisa de que el poder escala y con stats añade el daño estimado", () => {
     expect(combatSummary(skillsById["black-ray"])).toMatch(/escala con tu (magia|fuerza)/);
-    expect(combatSummary(skillsById["black-ray"], 0, { str: 10, mag: 100 })).toMatch(/≈\d+ con tu MAG actual/);
+    expect(combatSummary(skillsById["black-ray"], 0, { str: 10, mag: 100 })).toMatch(/daño total ≈\d+/);
   });
   it("estimatedSkillDamage = poder × (1 + stat × 0,04)", () => {
     expect(estimatedSkillDamage(50, "fire", { str: 0, mag: 100 })).toBe(250);

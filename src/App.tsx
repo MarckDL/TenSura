@@ -3,6 +3,8 @@ import { ReincarnationQuiz } from "./components/Quiz/ReincarnationQuiz";
 import { GameScreen } from "./components/Game/GameScreen";
 import { setupAutoSave, usePersistenceStore } from "./store/usePersistenceStore";
 import { useQuizStore } from "./store/useQuizStore";
+import { AudioProvider } from "./audio/AudioProvider";
+import { EvolutionCutscene } from "./components/UI/EvolutionCutscene";
 
 const DemosScreen = lazy(() => import("./demos/DemosScreen").then((m) => ({ default: m.DemosScreen })));
 
@@ -24,5 +26,5 @@ export default function App() {
   }, [loadSave]);
 
   if (demos) return <Suspense fallback={null}><DemosScreen /></Suspense>;
-  return status === "confirmed" ? <GameScreen /> : <ReincarnationQuiz />;
+  return <><AudioProvider /><EvolutionCutscene />{status === "confirmed" ? <GameScreen /> : <ReincarnationQuiz />}</>;
 }

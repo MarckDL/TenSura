@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evolutions } from "../src/data/evolutions";
 import { allRacesById } from "../src/data/allRaces";
-import { items } from "../src/data/items";
+import { items, itemsById } from "../src/data/items";
 import { recipes } from "../src/data/recipes";
 import { shopOffers } from "../src/data/shopOffers";
 import { enemiesById } from "../src/data/enemies";
@@ -80,12 +80,13 @@ describe("equipo de mago y equipo vivo", () => {
     const low = summarizeEquipment(equip, { level: 10, mag: decimal(40) }).statBonuses;
     const high = summarizeEquipment(equip, { level: 30, mag: decimal(200) }).statBonuses;
     expect(high.mag.gt(low.mag)).toBe(true);
-    // ambos objetos son rango Unique (x1,08, floor por término)
-    const u = (n: number) => Math.floor(n * 1.08);
-    expect(low.mag.toNumber()).toBe(u(20) + u(10) + u(40 * 0.3) + u(10 * 0.5) + u(40 * 0.25));
+    // ambos objetos son rango Unique (x1,4, floor por término)
+    const u = (n: number) => Math.floor(n * 1.4);
+    const amulet = itemsById["crafted-resonant-amulet"].statBonuses.mag.toNumber();
+    expect(low.mag.toNumber()).toBe(u(20) + u(amulet) + u(40 * 0.3) + u(10 * 0.5) + u(40 * 0.25));
     expect(high.mp.gt(low.mp)).toBe(true);
     // sin contexto no hay bono dinámico (compatibilidad)
-    expect(summarizeEquipment(equip).statBonuses.mag.toNumber()).toBe(u(20) + u(10));
+    expect(summarizeEquipment(equip).statBonuses.mag.toNumber()).toBe(u(20) + u(amulet));
   });
 
   it("equiparlo en la tienda de estado sube las estadísticas del jugador al subir de nivel", () => {

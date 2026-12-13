@@ -122,11 +122,11 @@ describe("experience pacing (100·n²·XP_DIFFICULTY per level)", () => {
     expect(experienceToNextLevel(6).gt(experienceToNextLevel(5))).toBe(true);
   });
 
-  it("one clear of a stage gives a real slice (15 %-120 %) of the level its enemies recommend, so levelling takes several runs", () => {
+  it("one clear of a stage gives a real slice (12 %-120 %) of the level its enemies recommend, so levelling takes several runs", () => {
     const rows = stages.map((stage) => ({ stage: stage.id, rec: recOf(stage), xp: stageXp(stage), perLevel: experienceToNextLevel(recOf(stage)).toNumber() }));
     console.table(rows.map((row) => ({ ...row, ratio: Number((row.xp / row.perLevel).toFixed(2)) })));
     for (const row of rows) {
-      expect(row.xp / row.perLevel, row.stage).toBeGreaterThanOrEqual(0.15);
+      expect(row.xp / row.perLevel, row.stage).toBeGreaterThanOrEqual(0.12); // 4.ª ronda: XP_DIFFICULTY x1,2 bajó el mínimo de 0,15 a 0,125 (carrillon-throne 0,135)
       expect(row.xp / row.perLevel, row.stage).toBeLessThanOrEqual(1.2 + 3 * Number(row.rec <= 2)); // los dos primeros niveles son baratos
     }
   });
@@ -135,6 +135,8 @@ describe("experience pacing (100·n²·XP_DIFFICULTY per level)", () => {
     const total = stages.reduce((sum, stage) => sum + stageXp(stage), 0);
     let level = 1;
     while (xpToReach(level + 1) <= total) level++;
-    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 3); // un solo recorrido deja unos 4 niveles por debajo de la última etapa: el resto se gana repitiendo (la XP de los capítulos 11+ es 6·L² normal / 21·L² jefe para compensar las ~100 etapas)
+    expect(XP_DIFFICULTY).toBeCloseTo(1.3 * 1.2, 10); // 4.ª ronda: subir de nivel cuesta otro x1,2
+    expect(level).toBeLessThanOrEqual(52); // con x1,3 llegaba al ~53
+    expect(level).toBeLessThan(Math.max(...stages.map(recOf)) - 3); // 4.ª ronda (XP x1,2): un solo recorrido llega a ~nivel 50, unos 10 por debajo de la última etapa (antes ~4): el resto se gana repitiendo (la XP de los capítulos 11+ es 6·L² normal / 21·L² jefe para compensar las ~100 etapas)
   });
 });

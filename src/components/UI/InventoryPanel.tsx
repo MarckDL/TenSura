@@ -2,6 +2,7 @@ import { useState } from "react";
 import { enemiesById } from "../../data/enemies";
 import { itemsById } from "../../data/items";
 import { rankBorder, rankLabel, rankOf } from "../../utils/itemRank";
+import { MAX_ITEM_LEVEL } from "../../utils/equipment";
 import { potionsById } from "../../data/potions";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { EquipmentSlot } from "../../types/game";
@@ -92,7 +93,7 @@ export function InventoryPanel() {
           const tooLow = player.level < selectedItem.requiredLevel;
           return <>
             <h3 className="font-semibold text-white">{selectedItem.name}{(player.itemLevels?.[selectedItem.id] ?? 0) > 0 ? ` +${player.itemLevels?.[selectedItem.id]}` : ""}</h3>
-            <p className="text-xs text-slate-400">{slotLabels[selectedItem.slot]} · {rankLabel[rankOf(selectedItem)]} · Nivel {selectedItem.requiredLevel}</p>
+            <p className="text-xs text-slate-400">{slotLabels[selectedItem.slot]} · {rankLabel[rankOf(selectedItem)]} · Mejora +{player.itemLevels?.[selectedItem.id] ?? 0}/{MAX_ITEM_LEVEL} · Nivel {selectedItem.requiredLevel}</p>
             <p className="mt-2 text-sm text-slate-300">{selectedItem.description}</p>
             <p className="mt-2 text-xs text-emerald-200">{lines.map((line) => `${line.label} +${formatDecimal(line.value)}`).join(" · ") || "Sin bonos"}</p>
             <p className="mt-1 text-xs text-slate-400">{selectedItem.sourceEnemyId ? `Botín de ${enemiesById[selectedItem.sourceEnemyId]?.name ?? selectedItem.sourceEnemyId}` : selectedItem.sourceRecipeId ? "Fabricado en la Forja" : "Tienda"}</p>

@@ -73,7 +73,7 @@ describe("faithful signature skills", () => {
 
   it("Reaper drains: it heals the caster while it damages", () => {
     const spec = toArenaSkill(skills.find((entry) => entry.id === "reaper")!)!;
-    expect(spec.extra?.some((part) => part.kind === "heal")).toBe(true);
+    expect(spec.drain).toBeGreaterThan(0); // drenaje: te cura una fracción del daño
   });
 
   it("Reflector, Merciless, Wrath and Survivor set the right perks", () => {

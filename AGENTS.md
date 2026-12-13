@@ -24,8 +24,8 @@ pnpm build
 - Cámara: combate **de lado** (estilo Epic Conquest). La exploración de ciudades y bosques sin pelea será **vista desde arriba** (estilo Pokémon) en una fase posterior a la demo.
 - Texto de interfaz en español. Arte: formas dibujadas por código; no se usan imágenes ni música oficiales de la obra.
 - No inventar canon de Tensura: si un dato no está en `data/` ni en la novela, marcarlo como propio.
-- El combate por turnos antiguo (`CombatArena`, `useCombatStore`, `autoHunt`, offline) sigue en el código pero se retira de la interfaz; no borrar hasta que la demo esté aceptada.
+- El combate por turnos antiguo (`CombatArena`, `useCombatStore`) sigue en el código pero se retira de la interfaz; no borrar hasta que la demo esté aceptada.
 - TDD: primero el test que falla, luego el código. Commits pequeños en la rama `feat/arena-demo`; no hacer push ni merge sin pedirlo.
 
 ## Estado de pruebas conocido
-Estado actual (2026-12-10, rama `main`): 87 archivos, 797 tests en verde; `pnpm build` en verde. Línea base previa a la demo: 16 suites, 84 tests.
+Estado actual (2026-12-12, rama `main`): 102 archivos, 973 tests en verde; `pnpm build` en verde. Línea base previa a la demo: 16 suites, 84 tests.

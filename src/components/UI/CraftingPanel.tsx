@@ -7,7 +7,7 @@ import { useCityStore } from "../../store/useCityStore";
 import { hasDefeated, useGameStore } from "../../store/useGameStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { rankBorder, rankLabel, rankOf, rankText } from "../../utils/itemRank";
-import { MAX_ITEM_LEVEL, itemMultiplier, upgradeCost } from "../../utils/equipment";
+import { ITEM_UPGRADE_STEP, MAX_ITEM_LEVEL, itemMultiplier, upgradeCost } from "../../utils/equipment";
 import { ItemIcon } from "../icons/ItemIcons";
 import { AnvilIcon } from "../icons/NavIcons";
 import { Banner, Chip, ChipList, Column, Empty, fmt, goldButton, slotLabel } from "./PanelParts";
@@ -80,8 +80,8 @@ export function UpgradeCard({ item }: { item: ItemDefinition }) {
       <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-md border bg-slate-900 ${rankBorder[rank]} ${rankText[rank]}`}><ItemIcon name={item.name} slot={item.slot} size={34} /></span>
       <div className="min-w-0">
         <p className={`font-semibold ${rankText[rank]}`}>{item.name}{level > 0 && <span className="ml-1.5 text-xs text-amber-200">+{level}</span>}</p>
-        <p className="text-xs text-slate-300">{slotLabel[item.slot]} · {rankLabel[rank]}</p>
-        <p className="mt-1 text-xs text-emerald-200">{(Object.entries(item.statBonuses) as [StatKey, { toNumber: () => number }][]).map(([stat, value]) => `${stat.toUpperCase()} ${shown(value.toNumber(), level)}${maxed ? "" : ` → ${shown(value.toNumber(), level + 1)}`}`).join(" · ")}{!maxed && <span className="ml-1 font-semibold text-emerald-300">(+8 %)</span>}{unchanged && <span className="ml-1 text-slate-300">· redondeo</span>}{item.scaling?.length ? " · + bonos que crecen con el usuario" : ""}</p>
+        <p className="text-xs text-slate-300">{slotLabel[item.slot]} · {rankLabel[rank]} · Mejora +{level}/{MAX_ITEM_LEVEL}</p>
+        <p className="mt-1 text-xs text-emerald-200">{(Object.entries(item.statBonuses) as [StatKey, { toNumber: () => number }][]).map(([stat, value]) => `${stat.toUpperCase()} ${shown(value.toNumber(), level)}${maxed ? "" : ` → ${shown(value.toNumber(), level + 1)}`}`).join(" · ")}{!maxed && <span className="ml-1 font-semibold text-emerald-300">(+{Math.round(ITEM_UPGRADE_STEP * 100)} %)</span>}{unchanged && <span className="ml-1 text-slate-300">· redondeo</span>}{item.scaling?.length ? " · + bonos que crecen con el usuario" : ""}</p>
       </div>
     </div>
     {!maxed && <div className="mb-3 mt-2 space-y-1">
@@ -122,7 +122,7 @@ export function CraftingPanel({ mode = "both" }: { mode?: "craft" | "upgrade" | 
 
   return (
     <section className="space-y-3" aria-label="Fabricar y mejorar">
-      <Banner icon={<AnvilIcon size={18} />} tone="border-orange-400/30 bg-orange-400/5 text-slate-200">{mode === "upgrade" ? `Mejorar equipo: sube un objeto de +1 a +${MAX_ITEM_LEVEL} (un 8 % más por nivel; algunos despiertan a +5). Verás el antes → después y el coste.` : `Fabricación: convierte materiales y Almas en equipo fijo${mode === "both" ? ` y mejora el que ya tienes (+1 a +${MAX_ITEM_LEVEL}, un 8 % más por nivel; algunos objetos despiertan a +5)` : ""}. Las recetas se desbloquean con progreso.`}</Banner>
+      <Banner icon={<AnvilIcon size={18} />} tone="border-orange-400/30 bg-orange-400/5 text-slate-200">{mode === "upgrade" ? `Mejorar equipo: sube un objeto de +1 a +${MAX_ITEM_LEVEL} (un ${Math.round(ITEM_UPGRADE_STEP * 100)} % más por nivel, sin pasar al siguiente rango; algunos despiertan a +5). Verás el antes → después y el coste.` : `Fabricación: convierte materiales y Almas en equipo fijo${mode === "both" ? ` y mejora el que ya tienes (+1 a +${MAX_ITEM_LEVEL}, un 8 % más por nivel; algunos objetos despiertan a +5)` : ""}. Las recetas se desbloquean con progreso.`}</Banner>
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-1">
           {filters.map((entry) => <button key={entry.id} type="button" aria-pressed={filter === entry.id} onClick={() => setFilter(entry.id)} className={`min-h-10 rounded-md border px-3 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${filter === entry.id ? "border-orange-300 bg-orange-300 text-slate-950" : "border-slate-600 text-slate-200 hover:bg-slate-800"}`}>{entry.label}</button>)}

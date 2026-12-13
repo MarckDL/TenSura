@@ -1,8 +1,5 @@
 import { create } from "zustand";
-import { enemiesById } from "../data/enemies";
 import { quizQuestions } from "../data/quizQuestions";
-import type { CombatRewards, OfflineProgressSummary } from "../types/game";
-import { processOfflineHunt } from "../utils/offlineProgress";
 import {
   deserializePlayer,
   deserializeQuizAnswers,
@@ -11,7 +8,6 @@ import {
   SAVE_VERSION,
   serializePlayer,
   serializeQuiz,
-  type OfflineHuntConfig,
   type SaveSnapshot,
 } from "../utils/persistence";
 import { useAllyStore } from "./useAllyStore";
@@ -25,14 +21,12 @@ import { useQuizStore } from "./useQuizStore";
 
 type PersistenceStatus = "idle" | "saved" | "loaded" | "error";
 
-const initialOffline: OfflineHuntConfig = { enabled: false, enemyId: null, lastProcessedAt: null };
-
 const getStorage = (): Storage | null => {
   if (typeof window === "undefined" || !window.localStorage) return null;
   return window.localStorage;
 };
 
-const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveSnapshot => ({
+const createSnapshot = (savedAt = Date.now()): SaveSnapshot => ({
   version: SAVE_VERSION,
   savedAt,
   player: serializePlayer(usePlayerStore.getState().player),
@@ -51,28 +45,19 @@ const createSnapshot = (offline: OfflineHuntConfig, savedAt = Date.now()): SaveS
     workerProgress: { ...useCityStore.getState().workerProgress },
   },
   allies: { allies: useAllyStore.getState().allies.map((member) => ({ ...member })) },
-  missions: { accepted: { ...useMissionStore.getState().accepted }, completed: [...useMissionStore.getState().completed] },
+  missions: { accepted: { ...useMissionStore.getState().accepted }, completed: [...useMissionStore.getState().completed], runs: { ...useMissionStore.getState().runs } },
   garden: { plots: [...useGardenStore.getState().plots] },
-  offline,
-});
-
-const rewardsWithItems = (summary: OfflineProgressSummary): CombatRewards => ({
-  ...summary.rewards,
-  itemIds: [...(summary.rewards.itemIds ?? [])],
 });
 
 export type PersistenceStore = {
   status: PersistenceStatus;
   lastSavedAt: number | null;
   message: string | null;
-  offline: OfflineHuntConfig;
-  lastOfflineSummary: OfflineProgressSummary | null;
   saveNow: () => void;
   loadSave: () => void;
   exportSave: () => string;
   importSave: (payload: string) => void;
   wipeAll: () => void;
-  setOfflineHunt: (enemyId: string, enabled: boolean) => void;
 };
 
 export const usePersistenceStore = create<PersistenceStore>((set, get) => {
@@ -91,7 +76,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
     });
     useCityStore.setState({ ...snapshot.city, workerProgress: { ...snapshot.city.workerProgress } });
     useAllyStore.setState({ allies: snapshot.allies.allies.map((member) => ({ ...member, xp: member.xp ?? 0 })) });
-    useMissionStore.setState({ accepted: { ...snapshot.missions?.accepted }, completed: [...(snapshot.missions?.completed ?? [])] });
+    useMissionStore.setState({ accepted: { ...snapshot.missions?.accepted }, completed: [...(snapshot.missions?.completed ?? [])], runs: { ...snapshot.missions?.runs } });
     useGardenStore.setState({ plots: [...(snapshot.garden?.plots ?? [])] });
     useQuizStore.setState({
       status: snapshot.quiz.status,
@@ -113,7 +98,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
 
     const savedAt = Date.now();
     try {
-      storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(createSnapshot(get().offline, savedAt)));
+      storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(createSnapshot(savedAt)));
       set({ status: "saved", lastSavedAt: savedAt, message: "Partida guardada correctamente." });
     } catch {
       set({ status: "error", message: "No se pudo guardar la partida en este navegador." });
@@ -124,8 +109,6 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
     status: "idle",
     lastSavedAt: null,
     message: null,
-    offline: initialOffline,
-    lastOfflineSummary: null,
 
     saveNow: saveCurrentState,
 
@@ -140,7 +123,7 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
       useGardenStore.getState().resetGarden();
       useCombatStore.getState().resetCombat();
       useQuizStore.getState().resetQuiz();
-      set({ status: "idle", lastSavedAt: null, message: null, lastOfflineSummary: null, offline: { enabled: false, enemyId: null, lastProcessedAt: null } });
+      set({ status: "idle", lastSavedAt: null, message: null });
     },
 
     loadSave: () => {
@@ -157,40 +140,12 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
         return;
       }
 
-      let offline = snapshot.offline;
-      let lastOfflineSummary: OfflineProgressSummary | null = null;
-      const enemy = offline.enemyId ? enemiesById[offline.enemyId] : undefined;
-      if (offline.enabled && enemy?.kind === "common" && offline.lastProcessedAt !== null) {
-        const now = Date.now();
-        const elapsedSeconds = Math.max(0, Math.floor((now - offline.lastProcessedAt) / 1000));
-        if (elapsedSeconds > 0) {
-          const result = processOfflineHunt(enemy, elapsedSeconds, {
-            getPlayer: () => usePlayerStore.getState().player,
-            grantRewards: (rewards) => usePlayerStore.getState().grantCombatRewards(rewards),
-            grantPractice: (enemyId) => usePlayerStore.getState().grantSkillPractice(enemyId),
-          });
-          lastOfflineSummary = {
-            ...result.summary,
-            rewards: rewardsWithItems(result.summary),
-          };
-          if (result.summary.stoppedReason) {
-            offline = { ...offline, enabled: false, lastProcessedAt: now };
-          } else if (result.capped) {
-            offline = { ...offline, lastProcessedAt: now };
-          } else {
-            offline = { ...offline, lastProcessedAt: offline.lastProcessedAt + result.consumedSeconds * 1000 };
-          }
-        }
-      } else if (offline.enabled) {
-        offline = { ...offline, enabled: false, enemyId: null, lastProcessedAt: null };
-      }
-
-      set({ status: "loaded", lastSavedAt: snapshot.savedAt, offline, lastOfflineSummary, message: lastOfflineSummary ? "Partida cargada y progreso offline procesado." : "Partida cargada correctamente." });
+      set({ status: "loaded", lastSavedAt: snapshot.savedAt, message: "Partida cargada correctamente." });
       saveCurrentState();
-      set({ status: "loaded", lastSavedAt: Date.now(), offline, lastOfflineSummary, message: lastOfflineSummary ? "Partida cargada y progreso offline procesado." : "Partida cargada correctamente." });
+      set({ status: "loaded", lastSavedAt: Date.now(), message: "Partida cargada correctamente." });
     },
 
-    exportSave: () => JSON.stringify(createSnapshot(get().offline), null, 2),
+    exportSave: () => JSON.stringify(createSnapshot(), null, 2),
 
     importSave: (payload) => {
       const snapshot = parseSnapshot(payload);
@@ -199,28 +154,11 @@ export const usePersistenceStore = create<PersistenceStore>((set, get) => {
         return;
       }
 
-      set({ offline: snapshot.offline, lastOfflineSummary: null, status: "loaded", message: "Partida importada correctamente." });
+      set({ status: "loaded", message: "Partida importada correctamente." });
       saveCurrentState();
       set({ status: "loaded", message: "Partida importada correctamente." });
     },
 
-    setOfflineHunt: (enemyId, enabled) => {
-      if (!enabled) {
-        set((state) => ({ offline: { ...state.offline, enabled: false }, message: "Cacería offline desactivada." }));
-        saveCurrentState();
-        return;
-      }
-
-      const enemy = enemiesById[enemyId];
-      const game = useGameStore.getState();
-      if (!enemy || enemy.kind !== "common" || !game.unlockedEnemyIds.includes(enemyId) || !game.autoBattleEnemyIds.includes(enemyId)) {
-        set({ status: "error", message: "Solo puedes activar cacerías offline para enemigos comunes ya derrotados." });
-        return;
-      }
-
-      set({ offline: { enabled: true, enemyId, lastProcessedAt: Date.now() }, status: "saved", message: `Cacería offline activa: ${enemy.name}.` });
-      saveCurrentState();
-    },
   };
 });
 

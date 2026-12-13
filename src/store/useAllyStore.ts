@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { allyDefsById, allyDefForEnemy, allyUnlocked, type AllyDef } from "../data/allies";
+import { allyDefsById, allyDefForEnemy, allyUnlocked, evolutionPrice, evolutionReady, namingPrice, type AllyDef, type AllyPrice } from "../data/allies";
 import { cleanAllyName, isRecruitable, MAX_ALLIES, recruitChance, recruitCost, recruitRoll } from "../data/allyRecruit";
 import { addAllyXp, COMPANION_XP_SHARE, MAX_COMPANIONS, WORKER_XP_PER_MINUTE } from "../data/allyGrowth";
 import { missionsById } from "../data/missions";
@@ -7,6 +7,7 @@ import { useCityStore } from "./useCityStore";
 import { useGameStore } from "./useGameStore";
 import { useMissionStore } from "./useMissionStore";
 import { usePlayerStore } from "./usePlayerStore";
+import { removeMaterial } from "../utils/inventory";
 
 export type AllyRole = "idle" | "companion" | "worker";
 
@@ -40,6 +41,20 @@ export type AllyStore = {
 };
 
 const nextId = (allies: AllyInstance[]): string => `ally-${allies.reduce((max, member) => Math.max(max, Number(member.id.replace("ally-", "")) || 0), 0) + 1}`;
+// ¿Hay magículas, almas y materiales para el precio? (se comprueba todo antes de gastar nada)
+export const canPay = (price: AllyPrice): boolean => {
+  const { souls, materials } = usePlayerStore.getState().player;
+  return useCityStore.getState().magicules >= price.magicules && souls.gte(price.souls) && Object.entries(price.materials).every(([name, amount]) => (materials[name]?.toNumber() ?? 0) >= amount);
+};
+const pay = (price: AllyPrice): boolean => {
+  if (!canPay(price)) return false;
+  let materials = usePlayerStore.getState().player.materials;
+  for (const [name, amount] of Object.entries(price.materials)) materials = removeMaterial(materials, name, amount) ?? materials;
+  useCityStore.getState().spendMagicules(price.magicules);
+  const player = usePlayerStore.getState().player;
+  usePlayerStore.setState({ player: { ...player, souls: player.souls.minus(price.souls), materials } });
+  return true;
+};
 const nameTaken = (allies: AllyInstance[], name: string, exceptId?: string): boolean => allies.some((member) => member.id !== exceptId && member.name.toLowerCase() === name.toLowerCase());
 
 export const useAllyStore = create<AllyStore>((set, get) => ({
@@ -63,8 +78,8 @@ export const useAllyStore = create<AllyStore>((set, get) => ({
     const name = def ? (def.canonName ?? cleanAllyName(rawName)) : null;
     const city = useCityStore.getState();
     const { allies } = get();
-    const duplicateCanon = Boolean(def?.canonName) && allies.some((member) => member.defId === defId);
-    if (!def || !name || nameTaken(allies, name) || duplicateCanon || allies.length >= MAX_ALLIES || !get().unlockedDefIds().includes(def.id) || !city.isUnlocked("naming") || !city.spendMagicules(def.namingCost)) return false;
+    const duplicateCanon = Boolean(def?.canonName) && allies.some((member) => allyDefsById[member.defId]?.canonName === def?.canonName);
+    if (!def || !name || nameTaken(allies, name) || duplicateCanon || allies.length >= MAX_ALLIES || !get().unlockedDefIds().includes(def.id) || !city.isUnlocked("naming") || !pay(namingPrice(def))) return false;
     set((state) => ({ allies: [...state.allies, { id: nextId(state.allies), defId: def.id, name, level: 1, xp: 0, role: "idle", buildingId: null }] }));
     return true;
   },
@@ -101,7 +116,7 @@ export const useAllyStore = create<AllyStore>((set, get) => ({
   evolveAlly: (allyId) => {
     const member = get().allies.find((candidate) => candidate.id === allyId);
     const evolution = member ? allyDefsById[member.defId]?.evolvesTo : undefined;
-    if (!member || !evolution || !allyDefsById[evolution.defId] || member.level < evolution.level || !useCityStore.getState().spendMagicules(evolution.cost)) return false;
+    if (!member || !evolution || !allyDefsById[evolution.defId] || !evolutionReady(evolution, member.level, useGameStore.getState().clearedStageIds) || !pay(evolutionPrice(evolution))) return false;
     set((state) => ({ allies: state.allies.map((candidate) => (candidate.id === allyId ? { ...candidate, defId: evolution.defId } : candidate)) }));
     return true;
   },

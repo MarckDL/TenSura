@@ -111,8 +111,8 @@ describe("requisitos de las evoluciones finales (feedback: con 6 núcleos de Orc
     expect(divine.requiredLevel).toBeGreaterThanOrEqual(58);
     expect(divine.soulCost.toNumber()).toBeGreaterThan(tdl.soulCost.toNumber() * 10);
     expect(tdl.requiredStageIds).toEqual(expect.arrayContaining(["walpurgis-clayman", "labyrinth-zegion"]));
-    expect(divine.requiredStageIds).toEqual(expect.arrayContaining(["labyrinth-zegion", "luminus-queen", "leon-throne", "ludora-marshal"]));
-    for (const id of divine.requiredStageIds!) expect(stages.find((stage) => stage.id === id)!.chapter, id).toBeLessThanOrEqual(15); // no exige a los jefes finales (caps 16-17)
-    expect(Object.keys(divine.materialCosts).length).toBeGreaterThanOrEqual(6);
+    expect(divine.requiredStageIds).toEqual(expect.arrayContaining(["labyrinth-zegion", "luminus-queen", "leon-throne"]));
+    for (const id of divine.requiredStageIds!) expect(stages.find((stage) => stage.id === id)!.chapter, id).toBeLessThanOrEqual(14); // nada del cap. 15 en adelante
+    expect(Object.keys(divine.materialCosts).length).toBeGreaterThanOrEqual(4);
   });
 });

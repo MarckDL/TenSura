@@ -157,6 +157,7 @@ export type PlayerState = {
   skillRanks: Record<string, number>;
   materials: Record<string, Decimal>;
   basicAttackMode?: BasicAttackMode; // ausente = "auto"
+  willSeedPity?: number; // derrotas de jefes finales (caps. 13-14) sin soltar la Semilla de Voluntad; ausente = 0
 };
 
 export type BasicAttackMode = "auto" | "melee" | "magic";
@@ -319,36 +320,8 @@ export type SkillEvolutionDefinition = {
   soulCost: Decimal;
   materialCosts: Record<string, number>;
   requiredStageIds?: string[];
-};
-
-export type AutoHuntStatus = "idle" | "completed" | "stopped" | "failed";
-
-export type AutoHuntState = {
-  status: AutoHuntStatus;
-  enemyId: string | null;
-  requestedRuns: number;
-  completedRuns: number;
-  successfulRuns: number;
-  levelsGained: number;
-  totalRewards: CombatRewards | null;
-  stopReason: string | null;
-  log: string[];
-};
-
-export type AutoHuntResult = {
-  won: boolean;
-  turns: number;
-  rewards: CombatRewards;
-  reason?: string;
-};
-
-export type OfflineProgressSummary = {
-  elapsedSeconds: number;
-  processedRuns: number;
-  successfulRuns: number;
-  levelsGained: number;
-  rewards: CombatRewards;
-  stoppedReason: string | null;
+  requiredSkillIds?: string[]; // habilidades que debes poseer además de la de origen
+  secret?: { revealStageId: string }; // línea secreta: oculta («???») hasta superar esa etapa
 };
 
 export type EnemyPatternStep = {

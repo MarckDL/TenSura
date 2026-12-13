@@ -22,7 +22,7 @@ const rich = (skillIds: string[], cleared: string[] = []) => {
   useGameStore.getState().resetProgress();
   usePlayerStore.getState().resetPlayer();
   useGameStore.setState((s) => ({ evolutionUnlockIds: [...s.evolutionUnlockIds, "base-evolution-route"], clearedStageIds: cleared }));
-  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord", "Cuerno de Ogro", "Membrana de Ala", "Sello del Comandante", "Núcleo de Zegion", "Colmillo de Phobio"].map((m) => [m, decimal(99)]));
+  const materials = Object.fromEntries([...new Set([...["Cuerno de Ogro", "Membrana de Ala"], ...skillEvolutionDefinitions.flatMap((evolution) => Object.keys(evolution.materialCosts))])].map((m) => [m, decimal(99)]));
   usePlayerStore.setState((s) => ({ player: { ...s.player, level: 99, souls: decimal(1e9), materials, skillIds, intrinsicSkillIds: [], activeSkillLoadoutIds: [skillIds[0]], passiveSkillLoadoutIds: [skillIds[0]], skillRanks: { [skillIds[0]]: 2 } } }));
 };
 
@@ -49,6 +49,9 @@ describe("evoluciones nombradas", () => {
     expect(usePlayerStore.getState().player.skillIds).toEqual(["pride"]);
     useGameStore.setState({ clearedStageIds: ["jura-orc-lord"] });
     usePlayerStore.getState().evolveSkill("evolve-pride-lucifer");
+    expect(usePlayerStore.getState().player.skillIds).toEqual(["pride"]); // el Orc Lord solo no basta: falta el jefe tardío
+    useGameStore.setState({ clearedStageIds: ["jura-orc-lord", "crusade-hinata"] });
+    usePlayerStore.getState().evolveSkill("evolve-pride-lucifer");
     const player = usePlayerStore.getState().player;
     expect(player.skillIds).toEqual(["lucifer"]);
     expect(player.activeSkillLoadoutIds.concat(player.passiveSkillLoadoutIds)).toContain("lucifer");
@@ -67,7 +70,7 @@ describe("evoluciones nombradas", () => {
 
   it("toda evolución nueva es ejecutable de extremo a extremo", () => {
     for (const evolution of skillEvolutionDefinitions) {
-      rich([evolution.fromSkillId], evolution.requiredStageIds ?? []);
+      rich([evolution.fromSkillId, ...(evolution.requiredSkillIds ?? [])], evolution.requiredStageIds ?? []);
       usePlayerStore.getState().evolveSkill(evolution.id);
       expect(usePlayerStore.getState().player.skillIds, evolution.id).toContain(evolution.toSkillId);
     }
@@ -118,5 +121,41 @@ describe("UI de habilidades", () => {
     render(<SkillLearningPanel />);
     fireEvent.click(screen.getByRole("button", { name: /Códice de habilidades/ }));
     expect(screen.getAllByText("Pride · Superior").length).toBeGreaterThan(0);
+  });
+});
+
+describe("definitivas exigen su habilidad previa", () => {
+  const ultimates = skillEvolutionDefinitions.filter((evolution) => skillsById[evolution.toSkillId]?.category === "ultimate");
+
+  it("sin la habilidad previa no evoluciona; con ella sí", () => {
+    expect(ultimates.length).toBeGreaterThan(0);
+    for (const evolution of ultimates) {
+      const stagesNeeded = evolution.requiredStageIds ?? [];
+      rich(["fighter"], stagesNeeded);
+      usePlayerStore.getState().evolveSkill(evolution.id);
+      expect(usePlayerStore.getState().player.skillEvolutionHistory, `${evolution.id} sin previa`).not.toContain(evolution.id);
+      rich([evolution.fromSkillId, ...(evolution.requiredSkillIds ?? [])], stagesNeeded);
+      usePlayerStore.getState().evolveSkill(evolution.id);
+      expect(usePlayerStore.getState().player.skillIds, `${evolution.id} con previa`).toContain(evolution.toSkillId);
+    }
+  });
+
+  it("el Taller solo muestra rutas y evoluciones con la antecesora y marca Posees", () => {
+    const first = ultimates[0];
+    const toName = skillsById[first.toSkillId].name;
+    const fromName = skillsById[first.fromSkillId].name;
+    rich(["fighter"]);
+    const view = render(<SkillLabPanel />);
+    fireEvent.click(screen.getByRole("tab", { name: "Rutas definitivas" }));
+    expect(screen.queryByText(new RegExp(`→ ${toName}$`))).toBeNull();
+    expect(screen.getByText(/rutas ocultas hasta que obtengas su habilidad base/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Evoluciones lineales" }));
+    expect(screen.queryByRole("button", { name: `Evolucionar ${toName}` })).toBeNull();
+    view.unmount();
+    rich([first.fromSkillId]);
+    render(<SkillLabPanel />);
+    fireEvent.click(screen.getByRole("tab", { name: "Evoluciones lineales" }));
+    expect(screen.getByRole("button", { name: `Evolucionar ${toName}` })).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(`Posees ${fromName}`)).length).toBeGreaterThan(0);
   });
 });

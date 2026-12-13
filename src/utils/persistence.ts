@@ -32,12 +32,6 @@ import { registerFusedSkills } from "./skillFusion";
 export const SAVE_VERSION = 2;
 export const SAVE_STORAGE_KEY = "tensura-save-v1";
 
-export type OfflineHuntConfig = {
-  enabled: boolean;
-  enemyId: string | null;
-  lastProcessedAt: number | null;
-};
-
 export type PersistedPlayerState = Omit<PlayerState, "experience" | "souls" | "stats" | "equipmentEp" | "equipmentExtraEp" | "passiveEp" | "skillEp" | "ep" | "materials"> & {
   experience: string;
   souls: string;
@@ -87,7 +81,7 @@ export type PersistedGarden = { plots: (number | null)[] };
 
 export type PersistedAllyState = { allies: PersistedAlly[] };
 
-export type PersistedMissions = { accepted: Record<string, number>; completed: string[] };
+export type PersistedMissions = { accepted: Record<string, number>; completed: string[]; runs?: Record<string, { bestMs: number; potionless: boolean }> };
 
 export type SaveSnapshot = {
   missions?: PersistedMissions;
@@ -97,7 +91,6 @@ export type SaveSnapshot = {
   player: PersistedPlayerState;
   game: PersistedGameState;
   quiz: PersistedQuizState;
-  offline: OfflineHuntConfig;
   stages: { clearedStageIds: string[]; killCounts?: Record<string, number> };
   city: PersistedCityState;
   allies: PersistedAllyState;
@@ -297,6 +290,7 @@ const validatePlayer = (raw: unknown): PlayerState | null => {
     skillRanks: validRanks(source.skillRanks, ownedSkillIds),
     skillEvolutionHistory: Array.isArray(source.skillEvolutionHistory) ? [...new Set(source.skillEvolutionHistory.slice(0, MAX_ARRAY).filter((id): id is string => typeof id === "string"))] : [],
     materials: materials as PlayerState["materials"],
+    ...(typeof source.willSeedPity === "number" && Number.isInteger(source.willSeedPity) && source.willSeedPity > 0 && source.willSeedPity < 1000 ? { willSeedPity: source.willSeedPity } : {}),
     ...(source.basicAttackMode === "melee" || source.basicAttackMode === "magic" || source.basicAttackMode === "auto" ? { basicAttackMode: source.basicAttackMode } : {}),
   };
 };
@@ -404,7 +398,15 @@ const validateMissions = (raw: unknown): PersistedMissions => {
     }
   }
   const completed = Array.isArray(raw.completed) ? [...new Set((raw.completed as unknown[]).slice(0, MAX_ARRAY).filter((id): id is string => has(missionsById, id)))] : [];
-  return { accepted, completed };
+  // Opcional (guardados anteriores no lo traen): mejor tiempo y victoria sin pociones por etapa, para los desafíos.
+  const runs: Record<string, { bestMs: number; potionless: boolean }> = {};
+  if (isObject(raw.runs)) {
+    const known = new Set(stages.map((stage) => stage.id));
+    for (const [stageId, run] of Object.entries(raw.runs)) {
+      if (known.has(stageId) && isObject(run) && typeof run.bestMs === "number" && Number.isFinite(run.bestMs) && run.bestMs >= 0 && run.bestMs <= 1e9) runs[stageId] = { bestMs: run.bestMs, potionless: run.potionless === true };
+    }
+  }
+  return Object.keys(runs).length ? { accepted, completed, runs } : { accepted, completed };
 };
 
 // Los guardados v1 no tienen etapas, ciudad ni aliados: se rellenan vacíos y se tratan como v2.
@@ -433,11 +435,6 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
   if (!player || !quiz ||  !stagesState || !city || !allies) return null;
 
   const gameSource = (isObject(source.game) ? source.game : {}) as Partial<PersistedGameState>;
-  const offlineSource = (isObject(source.offline) ? source.offline : { enabled: false, enemyId: null, lastProcessedAt: null }) as Partial<OfflineHuntConfig>;
-  const parsedLast = offlineSource.lastProcessedAt == null ? null : Number(offlineSource.lastProcessedAt);
-  const offlineOk = typeof offlineSource.enabled === "boolean" && (offlineSource.enemyId == null || has(enemiesById, offlineSource.enemyId)) && (parsedLast === null || (Number.isFinite(parsedLast) && parsedLast >= 0));
-  const offline: OfflineHuntConfig = offlineOk ? { enabled: offlineSource.enabled as boolean, enemyId: offlineSource.enemyId ?? null, lastProcessedAt: parsedLast } : { enabled: false, enemyId: null, lastProcessedAt: null };
-
   return {
     version: SAVE_VERSION,
     savedAt,
@@ -454,7 +451,6 @@ export const validateSnapshot = (rawInput: unknown): SaveSnapshot | null => {
     garden: validateGarden(source.garden),
     city,
     allies,
-    offline,
   };
 };
 

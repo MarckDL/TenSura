@@ -1,7 +1,6 @@
 import { xpToReach } from "./helpers/xp";
 import { ALLY_MAX_LEVEL } from "../src/data/allyGrowth";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { enemiesById } from "../src/data/enemies";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useAllyStore } from "../src/store/useAllyStore";
 import { useCityStore } from "../src/store/useCityStore";
 import { useCombatStore } from "../src/store/useCombatStore";
@@ -9,7 +8,6 @@ import { useGameStore } from "../src/store/useGameStore";
 import { usePersistenceStore } from "../src/store/usePersistenceStore";
 import { usePlayerStore } from "../src/store/usePlayerStore";
 import { useQuizStore } from "../src/store/useQuizStore";
-import { processOfflineHunt } from "../src/utils/offlineProgress";
 
 const emptyRewards = { souls: 0, experience: 0, materials: [], skillIds: [] };
 
@@ -24,8 +22,6 @@ describe("Sprint 9 persistencia y progreso offline", () => {
       status: "idle",
       lastSavedAt: null,
       message: null,
-      offline: { enabled: false, enemyId: null, lastProcessedAt: null },
-      lastOfflineSummary: null,
     });
   });
 
@@ -81,75 +77,16 @@ describe("Sprint 9 persistencia y progreso offline", () => {
     expect(usePlayerStore.getState().player.souls.toString()).toBe(before);
   });
 
-  it("solo activa offline para una cacería común ya derrotada", () => {
-    usePersistenceStore.getState().setOfflineHunt("common-slime", true);
-    expect(usePersistenceStore.getState().offline.enabled).toBe(false);
-
-    useGameStore.getState().recordVictory("common-slime", emptyRewards);
-    usePersistenceStore.getState().setOfflineHunt("common-slime", true);
-    expect(usePersistenceStore.getState().offline).toMatchObject({ enabled: true, enemyId: "common-slime" });
-
-    usePersistenceStore.getState().setOfflineHunt("leader-wolf", true);
-    expect(usePersistenceStore.getState().offline.enemyId).toBe("common-slime");
-  });
-
-  it("procesa 60 combates por hora y limita el cálculo a 480 combates", () => {
-    const processor = {
-      getPlayer: () => usePlayerStore.getState().player,
-      grantRewards: (rewards: typeof emptyRewards) => usePlayerStore.getState().grantCombatRewards(rewards),
-    };
-    const result = processOfflineHunt(enemiesById["common-slime"], 9 * 60 * 60, processor);
-
-    expect(result.summary.elapsedSeconds).toBe(8 * 60 * 60);
-    expect(result.summary.processedRuns).toBe(480);
-    expect(result.summary.successfulRuns).toBe(480);
-    expect(result.capped).toBe(true);
-    expect(result.summary.rewards.experience).toBe(480 * 50);
-  });
-
-  it("conserva el tiempo fraccionario entre procesamientos", () => {
-    const processor = {
-      getPlayer: () => usePlayerStore.getState().player,
-      grantRewards: (rewards: typeof emptyRewards) => usePlayerStore.getState().grantCombatRewards(rewards),
-    };
-    const result = processOfflineHunt(enemiesById["common-slime"], 90, processor);
-
-    expect(result.summary.processedRuns).toBe(1);
-    expect(result.consumedSeconds).toBe(60);
-  });
-
-  it("detiene el progreso offline al perder y no entrega la recompensa fallida", () => {
-    usePlayerStore.getState().updateStats({ hp: 1, str: 1, def: 0, spd: 1 });
-    const processor = {
-      getPlayer: () => usePlayerStore.getState().player,
-      grantRewards: (rewards: typeof emptyRewards) => usePlayerStore.getState().grantCombatRewards(rewards),
-    };
-    const result = processOfflineHunt(enemiesById["common-slime"], 60, processor);
-
-    expect(result.summary.processedRuns).toBe(1);
-    expect(result.summary.successfulRuns).toBe(0);
-    expect(result.summary.rewards.experience).toBe(0);
-    expect(result.summary.stoppedReason).toBeTruthy();
-    expect(usePlayerStore.getState().player.souls.toString()).toBe("0");
-  });
-
-  it("procesa recompensas offline al cargar una partida activa", () => {
-    const now = 1_700_000_000_000;
-    vi.spyOn(Date, "now").mockReturnValue(now);
-    useGameStore.getState().recordVictory("common-slime", emptyRewards);
-    usePersistenceStore.setState({ offline: { enabled: true, enemyId: "common-slime", lastProcessedAt: now } });
+  it("ignora sin error el campo antiguo de caza/offline y no lo escribe al exportar", () => {
     usePersistenceStore.getState().saveNow();
-
-    vi.spyOn(Date, "now").mockReturnValue(now + 2 * 60 * 60 * 1000);
-    usePlayerStore.getState().resetPlayer();
-    usePersistenceStore.getState().loadSave();
-
-    const summary = usePersistenceStore.getState().lastOfflineSummary;
-    expect(summary?.successfulRuns).toBe(120);
-    expect(summary?.rewards.experience).toBe(6000);
-    expect(usePlayerStore.getState().player.souls.toString()).toBe("600");
-    expect(usePersistenceStore.getState().offline.lastProcessedAt).toBe(now + 2 * 60 * 60 * 1000);
-    vi.restoreAllMocks();
+    const old = JSON.parse(usePersistenceStore.getState().exportSave()) as Record<string, unknown>;
+    expect(old).not.toHaveProperty("offline");
+    old.offline = { enabled: true, enemyId: "common-slime", lastProcessedAt: 1 };
+    old.hunt = { status: "idle" };
+    old.autoHunt = { status: "idle" };
+    usePersistenceStore.getState().importSave(JSON.stringify(old));
+    expect(usePersistenceStore.getState().status).toBe("loaded");
+    expect(JSON.parse(usePersistenceStore.getState().exportSave())).not.toHaveProperty("offline");
   });
 });
 
@@ -234,7 +171,6 @@ describe("wipeAll", () => {
     expect(useCityStore.getState().magicules).toBe(0);
     expect(useAllyStore.getState().allies).toEqual([]);
     expect(usePlayerStore.getState().player.level).toBe(1);
-    expect(usePersistenceStore.getState().offline.enabled).toBe(false);
     usePersistenceStore.getState().loadSave();
     expect(useQuizStore.getState().status).toBe("in-progress");
     expect(usePlayerStore.getState().player.level).toBe(1);

@@ -1,12 +1,21 @@
+import type { CSSProperties } from "react";
 import { usePersistenceStore } from "../../store/usePersistenceStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { HUD_SCALES, useHudSettings } from "../../store/useHudSettings";
+import { useAudioSettings } from "../../store/useAudioSettings";
+import { audio } from "../../audio/audioEngine";
 import { PersistencePanel } from "../UI/PersistencePanel";
 
 export function SettingsScreen() {
   const resetPlayer = usePlayerStore((state) => state.resetPlayer);
   const wipeAll = usePersistenceStore((state) => state.wipeAll);
   const { scale, showHelp, setScale, setShowHelp } = useHudSettings();
+  const sound = useAudioSettings();
+  const sliders = [["master", "Volumen general"], ["sfx", "Efectos"], ["music", "Música"]] as const;
+  const test = () => {
+    audio.unlock();
+    (["hit-light", "cast-projectile", "cast-heal", "levelup"] as const).forEach((id, i) => setTimeout(() => audio.play(id), i * 380));
+  };
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <h2 className="text-xl font-bold text-white">Ajustes</h2>
@@ -21,6 +30,23 @@ export function SettingsScreen() {
             </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!showHelp} onChange={(event) => setShowHelp(!event.target.checked)} /> Ocultar la ayuda de teclas al empezar</label>
+        </div>
+      </section>
+      <section className="rounded-xl border border-slate-700 p-4" aria-label="Sonido">
+        <h3 className="font-semibold text-white">Sonido</h3>
+        <p className="mt-1 text-sm text-slate-400">Efectos y música generados al vuelo, sin archivos. El audio se activa con tu primera interacción.</p>
+        <div className="mt-3 grid gap-3 text-sm text-slate-200 sm:max-w-md">
+          {sliders.map(([key, label]) => (
+            <label key={key} className="grid grid-cols-[8rem_1fr_3rem] items-center gap-3">{label}
+              <input type="range" min={0} max={100} step={5} value={Math.round(sound[key] * 100)} disabled={sound.muted} style={{ "--fill": `${Math.round(sound[key] * 100)}%` } as CSSProperties}
+                onChange={(event) => sound.set({ [key]: Number(event.target.value) / 100 })} />
+              <span className="text-right tabular-nums text-slate-400">{Math.round(sound[key] * 100)} %</span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-200">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={sound.muted} onChange={(event) => sound.set({ muted: event.target.checked })} /> Silenciar</label>
+          <button type="button" data-sfx="none" onClick={test} disabled={sound.muted} className="rounded-lg border border-sky-400/50 px-3 py-1.5 text-sky-200 hover:bg-sky-400/10 disabled:opacity-40">Probar sonido</button>
         </div>
       </section>
       <section className="rounded-xl border border-slate-700 p-4" aria-label="Demos">

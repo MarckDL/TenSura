@@ -3,6 +3,7 @@ import { competentBot } from "../src/arena/bot";
 import { buildPlayerActor } from "../src/arena/fromPlayer";
 import type { ArenaActor } from "../src/arena/types";
 import { createStageRun, stepStage } from "../src/arena/stage";
+import { FINAL_BOSS_TUNING } from "../src/arena/enemyScale";
 import { enemiesById } from "../src/data/enemies";
 import { items } from "../src/data/items";
 import { stages } from "../src/data/stages";
@@ -65,7 +66,7 @@ const wins = (stageId: string, level: number, withGear = false): boolean => {
 // Nivel mínimo con el que gana y sigue ganando con el siguiente (un solo acierto del bot por azar de esquivas no cuenta).
 const needed = (stageId: string): number => {
   const rec = recommended(stageId);
-  for (let level = Math.max(1, rec - 14); level <= rec + 16; level++) if (wins(stageId, level) && wins(stageId, level + 1)) return level;
+  for (let level = Math.max(1, rec - 14); level <= rec + Math.max(20, (marginOverride[stageId] ?? 0) + 3); level++) if (wins(stageId, level) && wins(stageId, level + 1)) return level;
   return 99;
 };
 
@@ -74,7 +75,10 @@ const recommended = (stageId: string): number =>
 
 // TODO: el bot (src/arena/bot.ts) solo sabe pelear, no huir ni aguantar: las etapas con objetivo survive/escape se excluyen de la tabla.
 // Su estructura (objetivo, salida alcanzable, jefe propio) se verifica en tests/campaignContent.test.ts. Cuando el bot sepa huir, quita este filtro.
-const botPlayable = (stageId: string): boolean => stages.find((stage) => stage.id === stageId)!.objective === undefined;
+// 4.ª ronda: los jefes finales de los capítulos 13-17 (vida x25-x1200, FINAL_BOSS_TUNING.hp >= 20) están dimensionados para un jugador con las definitivas en
+// rango 3 (y Slime Divino desde el cap. 16): el bot de rango 0 no puede ni rozarlos (Velzard ya pedía rec+47 antes). Se miden en tests/finalBosses.test.ts.
+const tunedForUltimates = (stageId: string): boolean => stages.find((stage) => stage.id === stageId)!.waves.some((wave) => (FINAL_BOSS_TUNING[wave.enemyId]?.hp ?? 1) >= 20);
+const botPlayable = (stageId: string): boolean => stages.find((stage) => stage.id === stageId)!.objective === undefined && !tunedForUltimates(stageId);
 
 const bossStages = ["jura-spider-boss", "jura-wolf-lair", "jura-ifrit-cavern", "jura-lizard-chief", "jura-orc-general", "jura-orc-lord", "falmuth-commander", "labyrinth-zegion", "carrion-phobio", "clayman", "ludora-marshal", "leon", "velzard"].map((boss) => stages.find((stage) => stage.waves.length === 1 && stage.waves[0].enemyId === boss)?.id ?? boss);
 
@@ -90,12 +94,20 @@ const bossStages = ["jura-spider-boss", "jura-wolf-lair", "jura-ifrit-cavern", "
 // Reglas: gana a rec+2..+4 (cap. 1-10); en jefes pierde a rec-3 (rec-5 en cap. 1-7) y el jefe pide más nivel que el resto de su capítulo.
 // (El bot no usa equipo, aliados ni pociones: una persona con ellos necesita menos nivel.)
 // Tras la 2.ª ronda de dificultad (vida x1,2 y daño x1,44 de los enemigos) el bot ruidoso necesita más margen en algunas etapas.
-// Margen = primer rec+N con victoria medido (el test exige ganar en N..N+2). Los jefes NO se debilitan (decisión del usuario).
-// AVISO: las cuatro últimas (phobio, comandante de Falmuth, Leon, Velzard) quedan a rec+21..+24, muy por encima de rec+6: demasiado duras para este bot; revisar.
+// 3.ª ronda (normales vida x1,3 y daño x1,2; jefes vida x1,4 y daño x1,6; habilidades del jugador SIN rebajar): márgenes medidos de nuevo.
+// Margen = primer rec+N con victoria medido (el test exige ganar en N..N+2). Ni jugador ni enemigos se debilitan (decisión del usuario).
+// El bot esquiva solo el 40 %, no usa equipo, aliados ni pociones y su loadout es de rango 0: una persona necesita MUCHO menos nivel.
+// 4.ª ronda: jefes finales de capítulo con FINAL_BOSS_TUNING (orc-lord vida x1,25 y daño x1,08, phobio x1,3 y x1,1): el bot sube de rec+26 a rec+39 (orc-lord) y de +27 a +38 (phobio);
+// los de los capítulos 13-17 (x25-x1200 de vida) salen de esta tabla y se miden con tests/finalBosses.test.ts. velzard/leon/zegion/ludora ya no se miden aquí.
+// AVISO: spider-boss rec+19, ifrit rec+29, orc-lord rec+26, phobio rec+27, roy rec+20, zegion rec+19, leon rec+18, velzard rec+47 (nivel 103):
+// quedan lejos de rec+6; son referencia de «muy difícil», no una meta. Velzard solo cae al bot con 1,39 M de vida en 180 s a rec+45 o más.
+// 6.ª ronda (normales vida x1,25 más; SOLO sube la vida de los no jefes): márgenes medidos con el bot ruidoso (primer rec+N con N y N+1 ganados):
+// spider-den 5 -> 21, snake-pit 2 -> 18, lizard-chief 2 -> 17, spider-boss 19 -> 21, dwargon-tunnels 13 -> 19, phobio 38 -> 43. Referencia de «muy difícil», no una meta.
 const marginOverride: Record<string, number> = {
-  "jura-spider-den": 5, "jura-spider-boss": 11, "dwargon-brawl": 7, "dwargon-tunnels": 7, "jura-ifrit-cavern": 9, "jura-orc-ambush": 7, "ramiris-trial": 6,
-  "ruminas-roy": 9, "labyrinth-zegion": 11,
-  "carrion-phobio": 23, "falmuth-commander": 21, "leon-throne": 23, "velzard-lair": 24,
+  "jura-spider-den": 21, "jura-snake-pit": 18, "jura-lizard-chief": 17, "jura-spider-boss": 21, "dwargon-brawl": 18, "dwargon-tunnels": 19, "jura-ifrit-cavern": 29, "jura-orc-ambush": 7, "ramiris-trial": 6,
+  "jura-orc-general": 15, "jura-orc-lord": 39, "ramiris-abode": 8,
+  "ruminas-roy": 20,
+  "carrion-phobio": 43, "falmuth-commander": 21,
 };
 
 describe("balance with the competent bot", () => {
@@ -144,11 +156,11 @@ describe("balance with recommended gear (chapters 1-10)", () => {
 });
 
 
-// Con las habilidades en rango Definitiva el jefe debe caer en tiempo razonable (el poder de habilidad escala con el stat; antes no hacían nada).
+// Con las habilidades en rango Trascendida el jefe debe caer en tiempo razonable (el poder de habilidad escala con el stat; antes no hacían nada).
 describe("definitive skills vs late bosses", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
-  it.each(["jura-orc-lord", "labyrinth-zegion", "velzard-lair"])("%s dies in under 60 s at its recommended level with rank-3 skills", (stageId) => {
+  it.each(["jura-orc-lord"])("%s dies in under 80 s at its recommended level with rank-3 skills", (stageId) => {
     const stage = stages.find((candidate) => candidate.id === stageId)!;
     const rec = recommended(stageId);
     setupPlayer(rec, rec, stageId);
@@ -159,6 +171,6 @@ describe("definitive skills vs late bosses", () => {
     for (; run.arena.status === "running" && ms < 180_000; ms += 1000 / 60) run = stepStage(run, competentBot(run.arena), 1000 / 60);
     console.log(stageId, run.arena.status, Math.round(ms / 1000), "s");
     expect(run.arena.status).toBe("won");
-    expect(ms).toBeLessThan(60_000);
+    expect(ms).toBeLessThan(80_000); // 3.ª ronda: Velzard (vida x1,4 más) tarda ~67 s con rango 3; antes < 60 s
   }, 120_000);
 });

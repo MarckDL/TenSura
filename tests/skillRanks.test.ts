@@ -16,7 +16,7 @@ const stats = { hp: 100, mp: 50, str: 20, mag: 30, def: 5, spd: 40 };
 const richPlayer = (skillIds: string[]) => {
   const store = usePlayerStore.getState();
   store.resetPlayer();
-  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord"].map((m) => [m, decimal(999)]));
+  const materials = Object.fromEntries(["Gel de Slime", "Colmillo de Lobo", "Núcleo Ígneo", "Núcleo de Orc Lord", "Sello del Comandante", "Corona de Clayman", "Esencia de Luna Sagrada"].map((m) => [m, decimal(999)]));
   usePlayerStore.setState((s) => ({ player: { ...s.player, souls: decimal(1e12), level: 40, materials, skillIds } }));
 };
 
@@ -27,7 +27,7 @@ describe("rangos de habilidad", () => {
   });
 
   it("nombra el rango y encarece cada paso; el rango 3 exige derrotar al Orc Lord", () => {
-    expect(rankLabel("Rayo Negro", 3)).toBe("Rayo Negro · Definitiva");
+    expect(rankLabel("Rayo Negro", 3)).toBe("Rayo Negro · Trascendida");
     const sk = skillsById["black-ray"];
     const [a, b, c] = [1, 2, 3].map((r) => rankCost(sk, r));
     expect(b.souls).toBeGreaterThan(a.souls);
@@ -61,8 +61,8 @@ describe("rangos de habilidad", () => {
     expect(usePlayerStore.getState().player.skillRanks["black-ray"] ?? 0).toBe(0);
   });
 
-  it("todas las habilidades llegan a Definitiva y su efecto cambia de verdad", () => {
-    useGameStore.getState().recordStageClear("jura-orc-lord");
+  it("todas las habilidades llegan a Trascendida y su efecto cambia de verdad", () => {
+    for (const id of ["jura-orc-lord", "falmuth-commander", "crusade-hinata"]) useGameStore.getState().recordStageClear(id);
     const kinds = new Set<string>();
     const actor = () => createActor({ id: "p", side: "player", defId: "x", stats, x: 0 });
     for (const skill of skills) {
@@ -104,14 +104,17 @@ describe("rangos de habilidad", () => {
     expect(hi.power).toBeGreaterThan(lo.power);
   });
 
-  it("activas: poder ×2 por rango, +20 % MP y -8 % recarga por rango; el rango 3 añade un eco; las pasivas respetan el tope", () => {
-    const sk = skillsById["black-ray"];
+  it("activas: poder ×2 por rango, +20 % MP, -12 % recarga y +25 % área por rango; el rango 3 añade un eco a las simples; las pasivas respetan el tope", () => {
+    const sk = { ...skillsById["black-ray"], id: "plain-test" }; // sin mecánica propia (black-ray perfora)
     const lo = toArenaSkill(sk, 0)!;
     const r2 = toArenaSkill(sk, 2)!;
     expect(r2.power).toBeCloseTo(lo.power * 4);
     expect(r2.mpCost).toBe(Math.round(lo.mpCost * 1.4));
-    expect(r2.cooldownMs).toBeCloseTo(lo.cooldownMs * 0.84, 0);
+    expect(r2.cooldownMs).toBeCloseTo(lo.cooldownMs * 0.76, 0);
     expect((toArenaSkill(sk, 3)!.extra ?? []).length).toBe((lo.extra ?? []).length + 1);
+    const wide = skillsById["flame-breath"];
+    expect(toArenaSkill(wide, 2)!.rangePx).toBeCloseTo(toArenaSkill(wide, 0)!.rangePx * 1.5);
+    expect(toArenaSkill(wide, 3)!.cooldownMs).toBeCloseTo(toArenaSkill(wide, 0)!.cooldownMs * 0.64, 0);
     const res = skills.find((s) => s.combatEffect?.kind === "resistance")!;
     const a = applyPassives(createActor({ id: "p", side: "player", defId: "x", stats, x: 0 }), [res.id], { [res.id]: 3 });
     for (const v of Object.values(a.resistances)) expect(v).toBeLessThanOrEqual(MAX_RESISTANCE);
@@ -149,7 +152,7 @@ describe("rangos de habilidad", () => {
 
   it("combatSummary muestra el rango y los números mejorados", () => {
     const sk = skillsById["black-ray"];
-    expect(combatSummary(sk, 3)).toContain("Definitiva");
+    expect(combatSummary(sk, 3)).toContain("Trascendida");
     expect(combatSummary(sk, 3)).not.toBe(combatSummary(sk, 0));
   });
 });
@@ -196,7 +199,7 @@ describe("daño de habilidades por rango (nivel 31, mag ~100)", () => {
   const none = { left: false, right: false, jump: false, attack: false, dodge: false, skillSlot: null, devour: false };
   // Daño total que un lanzamiento de la habilidad de proyectil (poder 50) hace a un muñeco sin defensa.
   const damageAt = (rank: number): number => {
-    const spec = toArenaSkill({ ...skillsById["black-ray"], power: decimal(50) } as never, rank)!;
+    const spec = toArenaSkill({ ...skillsById["black-ray"], id: "plain-test", power: decimal(50) } as never, rank)!;
     const caster = createActor({ id: "p", side: "player", defId: "hero", stats: lvl31, x: 100, skills: [spec] });
     const dummy = createActor({ id: "e", side: "enemy", defId: "dummy", stats: { ...lvl31, hp: 1e7, def: 0 }, x: 200 });
     let state = { ...createArena({ width: 2000, floorY: 400, player: caster }), actors: [caster, dummy] };
@@ -205,7 +208,7 @@ describe("daño de habilidades por rango (nivel 31, mag ~100)", () => {
     return 1e7 - state.actors[1].hp;
   };
 
-  it("la definitiva hace al menos 6x el daño de la base y cada rango sube al menos un 40 %", () => {
+  it("el rango Trascendida hace al menos 6x el daño de la base y cada rango sube al menos un 40 %", () => {
     const d = [0, 1, 2, 3].map(damageAt);
     console.log("daño por rango (poder 50, mag 100):", d);
     expect(d[3]).toBeGreaterThanOrEqual(6 * d[0]);

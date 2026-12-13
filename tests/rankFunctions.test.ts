@@ -11,7 +11,7 @@ const none: ArenaInput = { left: false, right: false, jump: false, attack: false
 const stats = { hp: 1000, mp: 500, str: 10, mag: 10, def: 10, spd: 40 };
 
 describe("rank changes what a skill does, not only its numbers", () => {
-  it("Clonación: 1 copia en base, 2 en Avanzada, 3 en Definitiva", () => {
+  it("Clonación: 1 copia en base, 2 en Avanzada, 3 en Trascendida", () => {
     const counts = [0, 1, 2, 3].map((rank) => {
       const caster = createActor({ id: "p", side: "player", defId: "hero", stats, x: 500, skills: [toArenaSkill(skillsById.cloning, rank)!] });
       const state = { ...createArena({ width: 3000, floorY: 400, player: caster }), actors: [caster] };

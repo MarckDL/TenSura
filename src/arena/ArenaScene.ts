@@ -9,6 +9,7 @@ import type { ArenaRunner } from "./runner";
 import { objectiveLabel } from "./stage";
 import { summonShapeByDefId } from "./summons";
 import { elementColor, slashFor, slashPoints, vfxForEvents, type Vfx } from "./vfx";
+import { ArenaAudio } from "../audio/arenaAudio";
 import { allyShape, playerShape } from "./actorShapes";
 import { drawShape, type ShapeKind } from "./shapes";
 import type { BasicAttackMode } from "../types/game";
@@ -65,6 +66,7 @@ export class ArenaScene extends Phaser.Scene {
   private labels: Phaser.GameObjects.Text[] = [];
   private flashUntil = new Map<string, number>();
   private effects: (Vfx & { t0: number })[] = [];
+  private arenaAudio = new ArenaAudio();
 
   constructor(
     private readonly runner: ArenaRunner,
@@ -76,6 +78,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once("shutdown", () => this.arenaAudio.dispose());
     const keyboard = this.input.keyboard;
     if (keyboard) {
       this.keys = keyboard.addKeys(KEY_NAMES.join(",")) as Record<string, Phaser.Input.Keyboard.Key>;
@@ -144,6 +147,7 @@ export class ArenaScene extends Phaser.Scene {
     // En pausa la simulación no avanza (ni consume el reloj del runner): se redibuja el último estado sin eventos nuevos.
     const state = this.paused ? this.runner.state : this.runner.tick(delta, input);
     const events = this.paused ? [] : this.runner.events;
+    if (!this.paused) this.arenaAudio.feed(state, events, input);
     const settings = useHudSettings.getState();
     this.hudLeft.setScale(settings.scale);
     this.hudRight.setScale(settings.scale);
@@ -171,6 +175,12 @@ export class ArenaScene extends Phaser.Scene {
       const dir = projectile.vx >= 0 ? -1 : 1;
       for (let i = 3; i >= 1; i--) g.fillStyle(color, 0.18 * (4 - i)).fillCircle(projectile.x + dir * i * 12, projectile.y - 28, 9 - i * 1.5);
       g.fillStyle(0xffffff, 0.9).fillCircle(projectile.x, projectile.y - 28, 4).fillStyle(color, 0.8).fillCircle(projectile.x, projectile.y - 28, 9);
+    }
+    for (const field of state.fields ?? []) {
+      // Campo persistente o aura: elipse pulsante en el suelo que dura lo que el campo.
+      const pulse = 0.16 + 0.08 * Math.sin(this.time.now / 120);
+      g.fillStyle(elementColor(field.element), pulse).fillEllipse(field.x, state.floorY - 4, field.rangePx * 2, 26);
+      g.lineStyle(2, elementColor(field.element), 0.6).strokeEllipse(field.x, state.floorY - 4, field.rangePx * 2, 26);
     }
     for (const effect of vfxForEvents(state, events)) this.effects.push({ ...effect, t0: this.time.now });
     this.effects = this.effects.filter((effect) => this.time.now - effect.t0 < effect.durationMs);
@@ -316,6 +326,20 @@ export class ArenaScene extends Phaser.Scene {
         const curve = Math.sin(t * Math.PI) * 40;
         g.fillStyle(i % 2 ? 0xc4b5fd : 0xa78bfa, 1 - t * 0.5).fillCircle(effect.x + (tx - effect.x) * t, effect.y - 8 + (ty - effect.y) * t - curve, 5 - t * 3);
       }
+      return;
+    }
+    if (effect.kind === "cone") {
+      const dir = effect.tx ?? 1;
+      const len = effect.radius * (0.3 + 0.7 * Math.min(1, p * 2.5));
+      g.fillStyle(effect.color, alpha * 0.45).fillTriangle(effect.x, effect.y, effect.x + dir * len, effect.y - len * 0.4, effect.x + dir * len, effect.y + len * 0.4);
+      g.lineStyle(2, 0xffffff, alpha * 0.8).lineBetween(effect.x, effect.y, effect.x + dir * len, effect.y);
+      return;
+    }
+    if (effect.kind === "beam") {
+      const tx = effect.tx ?? effect.x;
+      const ty = effect.ty ?? effect.y;
+      g.lineStyle(4 + effect.radius * alpha, effect.color, alpha * 0.7).lineBetween(effect.x, effect.y, tx, ty);
+      g.lineStyle(2, 0xffffff, alpha).lineBetween(effect.x, effect.y, tx, ty);
       return;
     }
     if (effect.kind === "bubbles") {

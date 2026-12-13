@@ -1,4 +1,8 @@
-import type { AllyDef } from "./allies";
+import { allyDefsById, type AllyDef } from "./allies";
+import { enemiesById } from "./enemies";
+import { itemsById } from "./items";
+import { missionCatalog } from "./missionCatalog";
+import { stages } from "./stages";
 
 export type MissionReward = {
   souls?: number;
@@ -6,19 +10,46 @@ export type MissionReward = {
   materials?: Record<string, number>;
   skillId?: string;
   recruit?: AllyDef["id"];
+  items?: Record<string, number>; // equipo por id (el rango sale de items.ts)
+  attributePoints?: number;
+  fragments?: Record<string, number>; // fragmentos de habilidad
+  potions?: Record<string, number>; // pociones (potions.ts)
+  allyXp?: number; // experiencia que recibe cada aliado
 };
+
+// Qué hay que hacer. "kill" cuenta bajas desde que aceptas; el resto se mide sobre el estado actual (ver store/missionProgress.ts).
+export type MissionGoal =
+  | { type: "kill"; enemyId: string; count: number }
+  | { type: "clear"; stageId: string }
+  | { type: "clearNoPotion"; stageId: string } // ganar la etapa sin beber ninguna poción
+  | { type: "clearFast"; stageId: string; seconds: number } // ganarla en menos de N segundos de simulación
+  | { type: "deliver"; material: string; count: number } // se entregan al reclamar
+  | { type: "bestiary"; enemyIds: string[]; count: number } // especies distintas ya derrotadas
+  | { type: "owns"; itemId: string } // tener (o llevar equipado) ese objeto
+  | { type: "upgrade"; level: number } // algún objeto mejorado a +N
+  | { type: "level"; level: number }
+  | { type: "skills"; count: number; rank?: number } // N habilidades (al menos de ese rango)
+  | { type: "ally"; count: number; defId?: string } // N aliados, o uno concreto de esa especie
+  | { type: "allyLevel"; level: number }
+  | { type: "building"; buildingId: string; level: number }
+  | { type: "evolution"; count: number };
 
 export type MissionDef = {
   id: string;
   title: string;
   description: string;
-  enemyId: string; // se cuenta cada baja en etapas ganadas desde que aceptas la misión
-  count: number;
+  chapter: number;
+  goal: MissionGoal;
   requiresStageId?: string;
+  minLevel?: number;
+  approx?: boolean; // [A]: aproximación propia, no es un hecho de la novela
   reward: MissionReward;
 };
 
-export const missions: MissionDef[] = [
+type LegacyMission = { id: string; title: string; description: string; enemyId: string; count: number; requiresStageId?: string; reward: MissionReward };
+
+// Las misiones originales (ids antiguos conservados: guardados y aliados las referencian). Su capítulo sale de la etapa que exigen.
+const legacy: LegacyMission[] = [
   { id: "hunt-slimes", title: "Limpieza de la cueva", description: "Los slimes se multiplican. Derrota a 10.", enemyId: "common-slime", count: 10, reward: { souls: 60, magicules: 30 } },
   { id: "hunt-bats", title: "Plaga de murciélagos", description: "Despeja el nido: 10 murciélagos gigantes.", enemyId: "giant-bat", count: 10, requiresStageId: "jura-cave", reward: { souls: 80, materials: { "Membrana de Ala": 3 } } },
   { id: "hunt-wolves", title: "La manada", description: "Reduce a la manada: 15 lobos del bosque.", enemyId: "forest-wolf", count: 15, requiresStageId: "jura-forest", reward: { souls: 150, materials: { "Colmillo de Lobo": 1 } } },
@@ -47,6 +78,69 @@ export const missions: MissionDef[] = [
   { id: "hunt-lizard-warriors", title: "Lanzas del pantano", description: "Derrota a 15 guerreros lizardman.", enemyId: "lizardman-warrior", count: 15, requiresStageId: "jura-ifrit-cavern", reward: { souls: 350, materials: { "Lanza Lizardman": 3 } } },
   { id: "hunt-reflector", title: "Escudo de escamas", description: "Derrota a 30 guerreros lizardman.", enemyId: "lizardman-warrior", count: 30, requiresStageId: "jura-ifrit-cavern", reward: { souls: 450, skillId: "reflector" } },
   { id: "hunt-officers", title: "Decapitar al mando", description: "Derrota a 15 oficiales orco.", enemyId: "orc-officer", count: 15, requiresStageId: "jura-ifrit-cavern", reward: { souls: 450, materials: { "Insignia Orca": 3 } } },
+
+];
+
+const chapterOfStage = (stageId?: string): number => stages.find((stage) => stage.id === stageId)?.chapter ?? 1;
+
+export const missions: MissionDef[] = [
+  ...legacy.map(({ enemyId, count, ...rest }): MissionDef => ({ ...rest, chapter: chapterOfStage(rest.requiresStageId), goal: { type: "kill", enemyId, count } })),
+  ...missionCatalog,
 ];
 
 export const missionsById = Object.fromEntries(missions.map((mission) => [mission.id, mission])) as Record<string, MissionDef>;
+
+export type MissionKind = "hunt" | "boss" | "stage" | "challenge" | "gather" | "recruit" | "collect" | "craft" | "growth";
+export const missionKindLabel: Record<MissionKind, string> = { hunt: "Caza", boss: "Jefe", stage: "Etapa", challenge: "Desafío", gather: "Recolección", recruit: "Reclutamiento", collect: "Colección", craft: "Fabricación", growth: "Progreso" };
+export const missionKind = (mission: MissionDef): MissionKind => {
+  const { goal } = mission;
+  if (mission.reward.recruit) return "recruit";
+  switch (goal.type) {
+    case "kill": return enemiesById[goal.enemyId]?.kind === "boss" ? "boss" : "hunt";
+    case "clear": return "stage";
+    case "clearNoPotion": case "clearFast": return "challenge";
+    case "deliver": return "gather";
+    case "bestiary": return "collect";
+    case "owns": case "upgrade": case "building": return "craft";
+    case "ally": case "allyLevel": return "recruit";
+    default: return "growth";
+  }
+};
+
+export type RewardKind = "souls" | "materials" | "gear" | "allies" | "skills" | "points" | "supplies";
+export const rewardKindLabel: Record<RewardKind, string> = { souls: "Almas", materials: "Materiales", gear: "Equipo", allies: "Aliados", skills: "Habilidades", points: "Puntos", supplies: "Consumibles" };
+const HERBS = ["Hierba Hipokute", "Hierba Hipokute Fresca"];
+export const rewardKinds = ({ reward }: MissionDef): RewardKind[] => {
+  const mats = Object.keys(reward.materials ?? {});
+  const kinds: [RewardKind, boolean][] = [
+    ["souls", Boolean(reward.souls || reward.magicules)],
+    ["materials", mats.some((name) => !HERBS.includes(name))],
+    ["gear", Boolean(reward.items)],
+    ["allies", Boolean(reward.recruit || reward.allyXp)],
+    ["skills", Boolean(reward.skillId || reward.fragments)],
+    ["points", Boolean(reward.attributePoints)],
+    ["supplies", Boolean(reward.potions || mats.some((name) => HERBS.includes(name)))],
+  ];
+  return kinds.filter(([, on]) => on).map(([kind]) => kind);
+};
+
+// Texto corto del objetivo para la tarjeta.
+export const goalText = (goal: MissionGoal): string => {
+  const stageName = (id: string) => stages.find((stage) => stage.id === id)?.name ?? id;
+  switch (goal.type) {
+    case "kill": return `${enemiesById[goal.enemyId]?.name ?? goal.enemyId} ×${goal.count}`;
+    case "clear": return `Completar «${stageName(goal.stageId)}»`;
+    case "clearNoPotion": return `Completar «${stageName(goal.stageId)}» sin pociones`;
+    case "clearFast": return `Completar «${stageName(goal.stageId)}» en menos de ${goal.seconds} s`;
+    case "deliver": return `Entregar ${goal.count}× ${goal.material}`;
+    case "bestiary": return `${goal.count} especies distintas derrotadas`;
+    case "owns": return `Tener «${itemsById[goal.itemId]?.name ?? goal.itemId}»`;
+    case "upgrade": return `Mejorar un objeto a +${goal.level}`;
+    case "level": return `Alcanzar el nivel ${goal.level}`;
+    case "skills": return goal.rank ? `${goal.count} habilidades de rango ${goal.rank}+` : `${goal.count} habilidades`;
+    case "ally": return goal.defId ? `Nombrar a ${allyDefsById[goal.defId]?.name ?? goal.defId}` : `Tener ${goal.count} aliados`;
+    case "allyLevel": return `Un aliado de nivel ${goal.level}`;
+    case "building": return `Edificio al nivel ${goal.level}`;
+    case "evolution": return "Evolucionar tu raza";
+  }
+};

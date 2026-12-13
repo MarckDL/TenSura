@@ -13,7 +13,7 @@ El juego se está reorientando de incremental por turnos a **acción de lado en 
 
 Controles: **A/D** o flechas mover · **W/Espacio** saltar · **J** atacar · **K** esquivar · **1-4** habilidades · **L** devorar.
 
-La simulación vive en `src/arena/` (TypeScript puro, probada con Vitest); Phaser solo dibuja (`ArenaScene.ts`). Documentos: `docs/superpowers/specs/` (diseño) y `docs/superpowers/plans/` (plan). Las partes del juego por turnos (`CombatArena`, cacerías automáticas, progreso offline) siguen en el código pero ya no están en la interfaz.
+La simulación vive en `src/arena/` (TypeScript puro, probada con Vitest); Phaser solo dibuja (`ArenaScene.ts`). Documentos: `docs/superpowers/specs/` (diseño) y `docs/superpowers/plans/` (plan). Las partes del juego por turnos (`CombatArena`) siguen en el código pero ya no están en la interfaz.
 
 Limitaciones conocidas de la demo: el arte son formas dibujadas por código; las evoluciones de raza y de habilidad necesitan materiales de arcos posteriores (Ifrit, Orcos); no hay audio ni controles táctiles.
 
@@ -86,13 +86,12 @@ docs/             Especificación de diseño consolidada
 Se añadieron tandas automáticas para enemigos comunes después de su primera victoria manual.
 Aceptan 1, 10, 25 o 100 combates, acumulan las recompensas de las victorias reales y se
 detienen si una simulación termina en derrota. Los jefes siguen requiriendo combates
-individuales; todavía no existe progreso offline ni persistencia permanente.
+individuales. (Histórico: la caza automática fue eliminada.)
 ## Sprint 9: persistencia y progreso offline
 
 La partida se guarda automáticamente en `localStorage` y también puede guardarse,
 cargarse, exportarse e importarse como JSON versionado. El combate activo no se
-restaura al cargar. La cacería offline requiere activación explícita sobre un enemigo
-común ya derrotado, procesa 60 victorias por hora y acumula como máximo 8 horas.
+restaura al cargar. (La cacería offline fue eliminada; los guardados antiguos con ese campo se cargan ignorándolo.)
 
 La nota anterior sobre la falta de persistencia queda reemplazada por este sistema de guardado local de Sprint 9.
 

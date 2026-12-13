@@ -16,7 +16,7 @@ describe("Sprint 10 crafting y economia", () => {
     localStorage.clear();
     useGameStore.getState().resetProgress();
     usePlayerStore.getState().resetPlayer();
-    usePersistenceStore.setState({ status: "idle", lastSavedAt: null, message: null, offline: { enabled: false, enemyId: null, lastProcessedAt: null }, lastOfflineSummary: null });
+    usePersistenceStore.setState({ status: "idle", lastSavedAt: null, message: null });
   });
 
   it("registra las recetas, ofertas y precios fijados", () => {
@@ -98,9 +98,9 @@ describe("Sprint 10 crafting y economia", () => {
     const after = usePlayerStore.getState().player;
 
     expect(after.equippedItemIds.accessory).toBe("crafted-gel-sigil");
-    expect(after.stats.hp.minus(before.stats.hp).eq(15)).toBe(true);
-    expect(after.stats.mp.minus(before.stats.mp).eq(10)).toBe(true);
-    expect(after.ep.minus(before.ep).eq(75)).toBe(true);
+    expect(after.stats.hp.minus(before.stats.hp).eq(16)).toBe(true);
+    expect(after.stats.mp.minus(before.stats.mp).eq(11)).toBe(true);
+    expect(after.ep.minus(before.ep).toNumber()).toBe(81);
   });
 
   it("persiste objetos fabricados y comprados mediante Sprint 9", () => {

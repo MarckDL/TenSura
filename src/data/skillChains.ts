@@ -36,7 +36,7 @@ export const chainSkills: ChainSkill[] = [
   sk("guardian-shield", "Escudo Sagrado", "Guardian avanzado: protección firme para ti y los tuyos.", ["resilience", "spirit"], "unique",
     buffs(30, 6, [["def", 0.6]], 8, "Escudo sagrado: tú y tus aliados ganan +60 % de defensa durante 12 s.", true)),
   sk("uriel", "Uriel, Señor de los Votos", "Habilidad definitiva: defensa absoluta bajo un juramento inquebrantable.", ["resilience", "spirit"], "ultimate",
-    buffs(55, 10, [["def", 1.5], ["mag", 0.3]], 8, "Barrera de los Votos: tú y tus aliados reducen enormemente el daño (+150 % de defensa) durante 12 s.", true)),
+    buffs(55, 10, [["def", 1.5], ["mag", 0.3]], 8, "Barrera de los Votos: tú y tus aliados ganan +150 % de defensa y devuelven el 60 % del daño recibido durante 12 s; al romperse, cada uno libera una onda sagrada en área de gran daño.", true)),
   sk("raguel", "Raguel, Señor de la Caridad", "Habilidad definitiva: sanación total del grupo.", ["nature", "spirit"], "ultimate",
     active(50, 5, { kind: "heal", percentMaxHp: 0.7, allies: true }, "Caridad: curas el 70 % de la vida máxima a ti y a tus aliados cercanos.")),
   sk("logos-calculator", "Logos, Cálculo Divino", "Mathematician definitivo: cada resultado calculado de antemano.", ["magic", "adaptable"], "ultimate",
@@ -66,6 +66,19 @@ export const chainSkills: ChainSkill[] = [
   // Verdadero Rey Demonio (novela): Rimuru despierta Raphael, Beelzebuth, Uriel y Veldora tras el Festival de la Cosecha.
   sk("veldora-storm", "Veldora, Señor de la Tormenta", "Invoca al Dragón de la Tormenta: su tempestad arrasa el campo.", ["magic", "spirit"], "ultimate",
     active(80, 12, { kind: "summon", summonId: "veldora", durationTurns: 8 }, "Invocas a Veldora: el Dragón de la Tormenta combate a tu lado con tempestades en área.")),
+  // Línea secreta (ver skillProgression.ts): Raphael nombrado Ciel despierta como Manas [A].
+  sk("ciel-manas", "Ciel, Manas de la Sabiduría", "Manas: la sabiduría con voluntad propia reescribe la realidad.", ["magic", "spirit", "adaptable"], "ultimate",
+    strike(120, 14, "magic", 160, "area", "Ciel reescribe la realidad: cadena de saltos que destroza la defensa (-70 %) y drena, y un campo que cubre la pantalla.", { stat: "def", percent: -0.7, turns: 8 })),
+  // Más Manas [A] (ver skillProgression.ts): Michael [N, Manas de Lucia], Lucifer y Logos [A originales del juego].
+  sk("michael-manas", "Michael, Manas de la Justicia", "Manas: la justicia con voluntad propia dicta sentencia.", ["magic", "spirit"], "ultimate",
+    strike(300, 15, "magic", 150, "projectile", "Michael dicta sentencia: un rayo que lo atraviesa todo, quiebra la defensa (-60 %) y deja un carril de juicio que inmoviliza.", { stat: "def", percent: -0.6, turns: 8 })),
+  sk("lucifer-manas", "Lucifer, Manas del Orgullo", "Manas: el orgullo con voluntad propia somete a todo el que se acerque.", ["magic", "dark"], "ultimate",
+    strike(150, 14, "dark", 150, "area", "Lucifer te rodea de un aura de orgullo: drena a los cercanos (-50 % de fuerza) y te cura mientras dura.", { stat: "str", percent: -0.5, turns: 8 })),
+  sk("logos-manas", "Logos, Manas del Cálculo", "Manas: el cálculo con voluntad propia anticipa y destroza.", ["magic", "agility"], "ultimate",
+    strike(200, 14, "magic", 150, "area", "Logos calcula la trayectoria perfecta: una embestida en cadena que aturde y quiebra la defensa (-60 %).", { stat: "def", percent: -0.6, turns: 8 })),
+  // Manas del Origen [A original]: línea secreta universal (ver originManas.ts), disponible para quien tenga una definitiva Trascendida.
+  sk("origin-manas", "Manas del Origen", "Manas: la voluntad del origen de todas las habilidades despierta y reescribe lo ya escrito.", ["magic", "spirit", "adaptable"], "ultimate",
+    strike(140, 15, "magic", 160, "area", "El Origen golpea: salta entre varios enemigos, quiebra su defensa (-80 %) y drena, y deja un campo del origen delante de ti.", { stat: "def", percent: -0.8, turns: 8 })),
   // Intrínsecas del Verdadero Rey Demonio.
   sk("infinite-regeneration", "Regeneración Infinita", "El cuerpo de un Rey Demonio se repara sin fin.", ["resilience", "nature"], "unique",
     passive(multi({ kind: "regeneration", percentMaxHp: 0.04 }, resist("physical", 0.2)), "Regeneración infinita: recuperas un 4 % de tu vida por segundo.")),

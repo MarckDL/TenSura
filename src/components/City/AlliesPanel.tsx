@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { allyDefs, allyDefsById, knownAllySkills, MAX_ALLY_NAME } from "../../data/allies";
+import { allyDefs, allyDefsById, evolutionPrice, evolutionReady, knownAllySkills, MAX_ALLY_NAME, namingPrice, type AllyPrice } from "../../data/allies";
 import { allyStats, allyXpToNext, ALLY_MAX_LEVEL } from "../../data/allyGrowth";
 import { enemiesById } from "../../data/enemies";
 import { stages } from "../../data/stages";
@@ -14,9 +14,23 @@ import { useAllyStore, type AllyInstance, type AllyRole } from "../../store/useA
 import { useCityStore } from "../../store/useCityStore";
 import { useGameStore } from "../../store/useGameStore";
 import { useMissionStore } from "../../store/useMissionStore";
+import { usePlayerStore } from "../../store/usePlayerStore";
 
 const roleLabels: Record<AllyRole, string> = { idle: "Descansa", companion: "Compañero de combate", worker: "Trabajador" };
 const statLabels = ["hp", "mp", "str", "mag", "def", "spd"] as const;
+
+// Costes con ✓/✗ según lo que tienes ahora: magículas, almas y materiales.
+function PriceChips({ price, label }: { price: AllyPrice; label: string }) {
+  const magicules = useCityStore((state) => state.magicules);
+  const souls = usePlayerStore((state) => state.player.souls);
+  const materials = usePlayerStore((state) => state.player.materials);
+  const rows: [boolean, string][] = [
+    [magicules >= price.magicules, `${fmt(price.magicules)} magículas`],
+    ...(price.souls > 0 ? [[souls.gte(price.souls), `${fmt(price.souls)} almas`] as [boolean, string]] : []),
+    ...Object.entries(price.materials).map(([name, amount]) => [(materials[name]?.toNumber() ?? 0) >= amount, `${amount} × ${name} (tienes ${fmt(materials[name]?.toNumber() ?? 0)})`] as [boolean, string]),
+  ];
+  return <ul aria-label={label} className="flex flex-wrap gap-1 text-xs">{rows.map(([ok, text]) => <li key={text} className={`rounded border px-1.5 py-0.5 ${ok ? "border-emerald-400/50 text-emerald-200" : "border-rose-400/50 text-rose-200"}`}>{ok ? "✓" : "✗"} {text}</li>)}</ul>;
+}
 
 const workText = (member: AllyInstance) => {
   const def = allyDefsById[member.defId];
@@ -45,7 +59,9 @@ function AllyDetail({ member, powerBonus, report, onDismissed }: { member: AllyI
   const benefit = member.role === "worker" && member.buildingId ? workText(member)[member.buildingId] : undefined;
   const known = knownAllySkills(def, member.level);
   const upcoming = def.skills.filter((skill) => skill.level > member.level).slice(0, 1);
+  const cleared = useGameStore((state) => state.clearedStageIds);
   const evolution = def.evolvesTo ? { ...def.evolvesTo, target: allyDefsById[def.evolvesTo.defId] } : null;
+  const ready = evolution ? evolutionReady(evolution, member.level, cleared) : false;
 
   return (
     <div className="rounded-lg border border-cyan-400/30 bg-slate-950/60 p-3 text-sm text-slate-100" aria-label={`Ficha de ${member.name}`}>
@@ -77,11 +93,15 @@ function AllyDetail({ member, powerBonus, report, onDismissed }: { member: AllyI
         </ul>
       </section>
       {evolution?.target && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <button type="button" disabled={member.level < evolution.level} onClick={() => report(evolveAlly(member.id), "No se pudo evolucionar: faltan magículas.")}
-            className="flex items-center gap-2 rounded-lg bg-violet-300 px-4 py-2 text-sm font-bold text-slate-950 shadow-[0_0_12px_rgba(167,139,250,0.4)] hover:bg-violet-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-300 disabled:shadow-none"><MagiculeOrbIcon size={18} />Evolucionar a {evolution.target.name} ({fmt(evolution.cost)} magículas)</button>
-          {member.level < evolution.level && <span className="text-slate-300">Requiere nivel {evolution.level}.</span>}
-        </div>
+        <section className="mt-3 text-xs" aria-label={`Evolución de ${member.name}`}>
+          <button type="button" disabled={!ready} onClick={() => report(evolveAlly(member.id), "No se pudo evolucionar: faltan magículas.")}
+            className="flex items-center gap-2 rounded-lg bg-violet-300 px-4 py-2 text-sm font-bold text-slate-950 shadow-[0_0_12px_rgba(167,139,250,0.4)] hover:bg-violet-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-300 disabled:shadow-none"><MagiculeOrbIcon size={18} />Evolucionar a {evolution.target.name} ({fmt(evolution.cost)} magículas{evolution.souls ? ` + ${fmt(evolution.souls)} almas` : ""})</button>
+          <ul aria-label="Requisitos de evolución" className="mt-1.5 space-y-0.5 text-slate-300">
+            <li>{member.level >= evolution.level ? "✓" : "✗"} Nivel {evolution.level} (ahora {member.level})</li>
+            {evolution.stageId && <li>{cleared.includes(evolution.stageId) ? "✓" : "✗"} Se desbloquea tras: ganar «{stages.find((stage) => stage.id === evolution.stageId)?.name ?? evolution.stageId}»</li>}
+          </ul>
+          <div className="mt-1"><PriceChips price={evolutionPrice(evolution)} label="Coste de evolución" /></div>
+        </section>
       )}
       <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-800 pt-3" onSubmit={(event) => { event.preventDefault(); report(renameAlly(member.id, newName), "Nombre no válido o repetido."); }}>
         <div>
@@ -102,7 +122,7 @@ export function AlliesPanel() {
   useGameStore((state) => state.clearedStageIds);
   const powerBonus = useCityStore((state) => (state.isUnlocked("ally-power") ? 0.1 : 0));
   const unlocked = new Set(unlockedDefIds());
-  const recruited = allyDefs.filter((def) => unlocked.has(def.id) && !(def.canonName && allies.some((member) => member.defId === def.id)));
+  const recruited = allyDefs.filter((def) => unlocked.has(def.id) && !(def.canonName && allies.some((member) => allyDefsById[member.defId]?.canonName === def.canonName)));
   const locked = allyDefs.filter((def) => !def.evolvedOnly && !unlocked.has(def.id) && (def.recruitMissionId || def.joinStageId));
   const [allyDefId, setAllyDefId] = useState("");
   const [allyName, setAllyName] = useState("");
@@ -128,10 +148,11 @@ export function AlliesPanel() {
             if (chosen) report(nameAlly(chosen, allyName), "No se pudo nombrar: revisa el nombre, las magículas y los requisitos.");
             setAllyName("");
           }}>
-            <Select aria-label="Tipo de aliado" className="min-w-[12rem] flex-1" value={chosen ?? ""} onChange={setAllyDefId} options={recruited.map((def) => ({ value: def.id, label: `${def.name} (${fmt(def.namingCost)} magículas)` }))} />
+            <Select aria-label="Tipo de aliado" className="min-w-[12rem] flex-1" value={chosen ?? ""} onChange={setAllyDefId} options={recruited.map((def) => ({ value: def.id, label: `${def.name} (${fmt(def.namingCost)} magículas${def.namingSouls ? ` + ${fmt(def.namingSouls)} almas` : ""})` }))} />
             <input value={chosenDef?.canonName ?? allyName} disabled={Boolean(chosenDef?.canonName)} maxLength={MAX_ALLY_NAME} onChange={(event) => setAllyName(event.target.value)} placeholder="Nombre" aria-label="Nombre del aliado" className="min-w-[8rem] flex-1" />
             <button type="submit" className="flex min-h-10 items-center gap-1.5 rounded-lg bg-rose-400 px-4 py-1.5 text-sm font-semibold text-slate-950 hover:bg-rose-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"><MagiculeOrbIcon size={16} />Nombrar</button>
             {chosenDef && <p className="w-full text-xs text-slate-300">{chosenDef.trait}</p>}
+            {chosenDef && <div className="w-full"><PriceChips price={namingPrice(chosenDef)} label="Coste de nombrar" /></div>}
           </form>
         ) : (
           <p className="mt-2 text-sm text-amber-200">Aún no puedes nombrar a nadie: completa una misión de reclutamiento en el tablón o gana la etapa de un personaje.</p>

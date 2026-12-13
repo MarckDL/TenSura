@@ -70,12 +70,8 @@ describe("combat screen", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("the controls help only mentions devouring when the player can devour", () => {
+  it("the controls help mentions devouring to everyone (any race can absorb to practice)", () => {
     usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: [] } }));
-    render(<CombatScreen />);
-    expect(screen.queryByText(/devorar/)).not.toBeInTheDocument();
-    cleanup();
-    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["predator"] } }));
     render(<CombatScreen />);
     expect(screen.getByText(/L devorar/)).toBeInTheDocument();
   });

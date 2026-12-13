@@ -17,7 +17,10 @@ export type AllyDef = {
   joinStageId?: string; // alternativa: etapa que hay que haber ganado
   canonName?: string; // personaje único con nombre propio (no se puede renombrar al reclutarlo, solo uno)
   recruitFrom?: string[]; // enemigos vencidos (y sus versiones -elite) que se pueden reclutar como esta especie
-  evolvesTo?: { defId: string; level: number; cost: number }; // coste en magículas
+  tier: 1 | 2 | 3 | 4 | 5; // rango de poder: 1 especie, 2 canon, 3 primera evolución, 4 Gran Oni/primordial sin evolucionar, 5 primordial ascendido o Lobo Estelar Divino (ver ALLY_TIER_SHARE)
+  namingSouls?: number; // coste extra de nombrarlo: almas
+  namingMaterials?: Record<string, number>; // coste extra de nombrarlo: materiales
+  evolvesTo?: { defId: string; level: number; cost: number; souls?: number; materials?: Record<string, number>; stageId?: string }; // cost = magículas; stageId = etapa de la campaña que hay que haber ganado
   evolvedOnly?: boolean; // solo se obtiene evolucionando
   trait: string;
   workerMaterial: string; // material que produce al trabajar en la Forja
@@ -27,6 +30,11 @@ export type AllyDef = {
 };
 
 export const MAX_ALLY_NAME = 24;
+
+// Precio completo de nombrar o evolucionar: magículas + almas + materiales.
+export type AllyPrice = { magicules: number; souls: number; materials: Record<string, number> };
+export const namingPrice = (def: AllyDef): AllyPrice => ({ magicules: def.namingCost, souls: def.namingSouls ?? 0, materials: def.namingMaterials ?? {} });
+export const evolutionPrice = (evolution: NonNullable<AllyDef["evolvesTo"]>): AllyPrice => ({ magicules: evolution.cost, souls: evolution.souls ?? 0, materials: evolution.materials ?? {} });
 
 // Los nombres propios los pone el jugador (salvo los personajes canon); las especies reclutables salen de los enemigos del juego.
 export const allyDefs: AllyDef[] = rosterDefs;
@@ -45,3 +53,7 @@ export const allyUnlocked = (def: AllyDef, completedMissions: string[], clearedS
 
 // Habilidades conocidas a este nivel (hasta 4, las de nivel más bajo primero).
 export const knownAllySkills = (def: AllyDef, level: number): AllySkill[] => def.skills.filter((skill) => skill.level <= level).slice(0, 4);
+
+// ¿Cumple nivel y etapa de la historia? (las magículas se comprueban al gastarlas)
+export const evolutionReady = (evolution: NonNullable<AllyDef["evolvesTo"]>, level: number, clearedStageIds: string[]): boolean =>
+  level >= evolution.level && (!evolution.stageId || clearedStageIds.includes(evolution.stageId));

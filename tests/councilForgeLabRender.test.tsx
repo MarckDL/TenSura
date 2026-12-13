@@ -60,12 +60,13 @@ describe("forja · tarjeta de receta", () => {
 });
 
 describe("forja · tarjeta de mejora", () => {
-  it("muestra antes → después con el +8 % y el requisito de Forja", () => {
+  it("muestra antes → después con el +5 % y el requisito de Forja", () => {
     useCityStore.setState({ buildingLevels: { forge: 1 } });
     usePlayerStore.setState((s) => ({ player: { ...s.player, level: 10, souls: decimal(1000), materials: { "Gel de Slime": decimal(10) } } }));
     render(<UpgradeCard item={itemsById["shop-iron-sword"]} />);
     expect(screen.getByText(/STR 8 → 8/)).toBeInTheDocument();
-    expect(screen.getByText("(+8 %)")).toBeInTheDocument();
+    expect(screen.getByText("(+5 %)")).toBeInTheDocument();
+    expect(screen.getByText(/Normal · Mejora \+0\/10/)).toBeInTheDocument();
     expect(screen.getByText(/Requiere Forja Nv\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mejorar a +1" })).toBeEnabled();
   });
@@ -101,12 +102,14 @@ describe("consejo · tablón con completadas", () => {
     expect(done).toHaveTextContent("Completada");
     expect(done.className).toContain("emerald");
     expect(within(done).getByText("Caza")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /2\. Bosque de Jura/ }));
     expect(within(screen.getByText("Reclutar al Clan Goblin").closest("article") as HTMLElement).getByText("Reclutamiento")).toBeInTheDocument();
   });
 });
 
 describe("taller · pestañas", () => {
   it("tiene tres pestañas con su banner y se navega con flechas", () => {
+    usePlayerStore.setState((s) => ({ player: { ...s.player, skillIds: ["pride"] } }));
     render(<SkillLabPanel />);
     const tabs = within(screen.getByRole("tablist", { name: "Taller de habilidades" })).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Fusión de habilidades", "Rutas definitivas", "Evoluciones lineales"]);

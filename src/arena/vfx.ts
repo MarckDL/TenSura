@@ -1,10 +1,10 @@
 import type { CombatElement } from "../types/game";
 import { potionsById } from "../data/potions";
 import { ATTACK_MS } from "./constants";
-import type { ArenaEvent, ArenaState } from "./types";
+import type { ArenaActor, ArenaEvent, ArenaPart, ArenaState } from "./types";
 
 // Efectos visuales de habilidades. Esta parte es pura (datos); ArenaScene los dibuja con el tiempo de la escena.
-export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex" | "bubbles"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
+export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex" | "bubbles" | "cone" | "beam"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
 
 const COLORS: Record<string, number> = { fire: 0xf97316, dark: 0x8b5cf6, magic: 0x60a5fa, physical: 0xe2e8f0, ice: 0x67e8f9, lightning: 0xfde047, holy: 0xfef08a };
 export const elementColor = (element: CombatElement | string | undefined): number => COLORS[element ?? "physical"] ?? 0xa78bfa;
@@ -13,6 +13,29 @@ export const BUFF_COLOR = 0xfbbf24;
 export const SUMMON_COLOR = 0x22d3ee;
 export const POTION_HP_COLOR = 0x4ade80;
 export const POTION_MP_COLOR = 0x38bdf8;
+
+const healVfx = (part: ArenaPart, actor: ArenaActor, y: number): Vfx[] => [
+  { kind: "column", x: actor.x, y: actor.y, color: HEAL_COLOR, radius: 36, durationMs: 700 },
+  ...(part.healAllies ? [{ kind: "ring" as const, x: actor.x, y, color: HEAL_COLOR, radius: part.healRangePx ?? 300, durationMs: 500 }] : []),
+];
+
+// Efecto de una parte de habilidad según su mecánica: cono (frontal), estela (embestida/cadena/perforante), explosión o anillo (nova/campo).
+const partVfx = (part: ArenaPart, actor: ArenaActor, state: ArenaState, y: number): Vfx[] => {
+  const color = elementColor(part.element);
+  const front = actor.x + actor.facing * 30;
+  if (part.kind === "projectile") {
+    if (part.pierce) return [{ kind: "beam", x: front, y, color, radius: 8, durationMs: 260, tx: actor.x + actor.facing * 480, ty: y }];
+    return [{ kind: "burst", x: front, y, color, radius: part.blastPx ? 34 : 22, durationMs: 220 }];
+  }
+  if (part.dashPx) return [{ kind: "beam", x: actor.x - actor.facing * part.dashPx, y, color, radius: 12, durationMs: 300, tx: actor.x, ty: y }];
+  if (part.chain !== undefined) {
+    const foe = state.actors.filter((other) => (other.side === "enemy") !== (actor.side === "enemy") && other.hp > 0 && Math.abs(other.x - actor.x) <= part.rangePx)
+      .sort((a, b) => Math.abs(a.x - actor.x) - Math.abs(b.x - actor.x))[0];
+    return [{ kind: "ring", x: actor.x, y, color, radius: 40, durationMs: 300 }, ...(foe ? [{ kind: "beam" as const, x: actor.x, y, color, radius: 6, durationMs: 320, tx: foe.x, ty: foe.y - 30 }] : [])];
+  }
+  if (part.arc === "front") return [{ kind: "cone", x: actor.x, y, color, radius: part.rangePx, durationMs: 380, tx: actor.facing }];
+  return [{ kind: "ring", x: actor.x, y, color, radius: part.rangePx || 120, durationMs: 420 }];
+};
 
 export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => {
   const out: Vfx[] = [];
@@ -31,13 +54,11 @@ export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => 
       const spec = actor.skills.find((skill) => skill.id === event.skillId);
       if (!spec) continue;
       const y = actor.y - 30;
-      if (spec.kind === "area") out.push({ kind: "ring", x: actor.x, y, color: elementColor(spec.element), radius: spec.rangePx || 120, durationMs: 420 });
-      else if (spec.kind === "projectile") out.push({ kind: "burst", x: actor.x + actor.facing * 30, y, color: elementColor(spec.element), radius: 22, durationMs: 220 });
-      else if (spec.kind === "heal") {
-        out.push({ kind: "column", x: actor.x, y: actor.y, color: HEAL_COLOR, radius: 36, durationMs: 700 });
-        if (spec.healAllies) out.push({ kind: "ring", x: actor.x, y, color: HEAL_COLOR, radius: spec.healRangePx ?? 300, durationMs: 500 });
-      } else if (spec.kind === "buff") out.push({ kind: "aura", x: actor.x, y, color: BUFF_COLOR, radius: 44, durationMs: 600 });
+      if (spec.kind === "area" || spec.kind === "projectile") out.push(...partVfx(spec as ArenaPart, actor, state, y));
+      else if (spec.kind === "heal") out.push(...healVfx(spec as ArenaPart, actor, y));
+      else if (spec.kind === "buff") out.push({ kind: "aura", x: actor.x, y, color: BUFF_COLOR, radius: 44, durationMs: 600 });
       else if (spec.kind === "summon") out.push({ kind: "ring", x: actor.x - actor.facing * 40, y, color: SUMMON_COLOR, radius: 60, durationMs: 500 });
+      for (const extra of spec.extra ?? []) out.push(...(extra.kind === "heal" ? healVfx(extra, actor, y) : partVfx(extra, actor, state, y)));
     } else if (event.type === "hit" && event.targetId && event.combo !== undefined) {
       const target = state.actors.find((candidate) => candidate.id === event.targetId);
       if (target) out.push({ kind: "burst", x: target.x, y: target.y - 36, color: event.combo === 2 ? 0xfb923c : 0xffffff, radius: event.combo === 2 ? 30 : 16, durationMs: event.combo === 2 ? 200 : 140 });

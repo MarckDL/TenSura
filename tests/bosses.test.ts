@@ -1,3 +1,4 @@
+import { ORIGIN_MANAS_ID } from "../src/data/originManas";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyBossPhases, decideEnemy, stepWithAi } from "../src/arena/ai";
 import { resolveStage } from "../src/arena/outcome";
@@ -76,12 +77,13 @@ describe("every default skill can be obtained", () => {
     Object.values(practiceSkillsByEnemyId).flat().forEach((id) => reach.add(id));
     enemies.forEach((enemy) => enemy.rewards.skillIds.forEach((id) => reach.add(id)));
     missions.forEach((mission) => mission.reward.skillId && reach.add(mission.reward.skillId));
+    reach.add(ORIGIN_MANAS_ID); // línea secreta universal: awakenOriginManas
     expect(skills.filter((entry) => !reach.has(entry.id)).map((entry) => entry.id)).toEqual([]);
   });
 
   it("every mission and practice target skill and enemy exists", () => {
     for (const mission of missions) {
-      expect(enemies.some((enemy) => enemy.id === mission.enemyId), mission.id).toBe(true);
+      if (mission.goal.type === "kill") { const { enemyId } = mission.goal; expect(enemies.some((enemy) => enemy.id === enemyId), mission.id).toBe(true); }
       if (mission.reward.skillId) expect(skills.some((entry) => entry.id === mission.reward.skillId), mission.id).toBe(true);
     }
   });

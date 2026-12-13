@@ -2,8 +2,8 @@ import { lethalSkillIds } from "../src/data/endgameEnemies";
 import { describe, expect, it } from "vitest";
 import { arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemies } from "../src/data/enemies";
-import { damageBetween } from "../src/arena/sim";
-import { arenaEnemyPower, cooldownLevelMultiplier, hpLevelMultiplier, levelBonus, referencePlayer } from "../src/arena/enemyScale";
+import { BOSS_DAMAGE_MULT, ENEMY_DAMAGE_MULT, createActor, damageBetween, dealDamage } from "../src/arena/sim";
+import { arenaEnemyPower, damageExtra, cooldownLevelMultiplier, hpLevelMultiplier, levelBonus, referencePlayer } from "../src/arena/enemyScale";
 
 // Un golpe básico de cada enemigo contra un jugador de referencia de su nivel recomendado, sin resistencias.
 const hitFraction = (id: string) => {
@@ -81,6 +81,15 @@ describe("difficulty scales softly with the player's level", () => {
   });
 });
 
+describe("3rd difficulty round damage multipliers", () => {
+  it("normal enemies hit x1.44*1.2 and bosses x1.44*1.6 (literal values)", () => {
+    expect(ENEMY_DAMAGE_MULT).toBeCloseTo(1.728, 10);
+    expect(BOSS_DAMAGE_MULT).toBeCloseTo(2.304, 10);
+    expect(damageExtra("forest-wolf")).toBe(1.2);
+    expect(damageExtra("leader-wolf")).toBe(1.6);
+  });
+});
+
 describe("no special attack takes a quarter of the reference player's health in one blow", () => {
   it("skills (projectiles, javelins, fireballs) and the boss area slam stay under 25 %", () => {
     for (const enemy of enemies) {
@@ -91,6 +100,13 @@ describe("no special attack takes a quarter of the reference player's health in 
         if (skill.kind !== "projectile" && skill.kind !== "area") continue;
         // Las habilidades letales de los jefes casi imposibles (Hinata, Luminus, Milim, Guy) pueden quitar más, pero nunca un golpe mortal en un solo impacto.
         expect(damageBetween(foe.stats, player, skill.power, skill.element) / player.hp, `${enemy.id} ${skill.id}`).toBeLessThan(lethalSkillIds.includes(skill.id) ? 0.75 : 0.25);
+        // Con el multiplicador real de dificultad (jefes x2,3 tras la 3.ª ronda) una habilidad letal no mata de un tiro con la vida llena (tope ENEMY_HIT_CAP = 90 %).
+        if (lethalSkillIds.includes(skill.id)) {
+          const victim = createActor({ id: "p", side: "player", stats: player, x: 0 });
+          const ctx = { actors: [foe, victim], projectiles: [], events: [], corpses: [], spawned: [], timeMs: 0 };
+          dealDamage(foe, victim, skill.power, skill.element, ctx, 1);
+          expect(victim.hp, `${enemy.id} ${skill.id} con multiplicador`).toBeGreaterThanOrEqual(victim.maxHp * 0.1 - 1);
+        }
       }
       if (def?.pattern?.heavy) {
         const buffed = { ...foe.stats, str: foe.stats.str * def.pattern.heavy.damageMult };

@@ -2,7 +2,7 @@ import type { ShapeKind } from "../arena/shapes";
 import { enemiesById } from "./enemies";
 import { buildCampaignArenaDefs } from "./campaignEnemies";
 import { endgameArenaDefs } from "./endgameEnemies";
-import { arenaEnemyPower, cooldownLevelMultiplier, hpLevelMultiplier, levelBonus } from "../arena/enemyScale";
+import { arenaEnemyPower, cooldownLevelMultiplier, finalBossHp, hpLevelMultiplier, levelBonus } from "../arena/enemyScale";
 import { createActor, toActorStats } from "../arena/sim";
 import type { StatKey } from "../types/game";
 import type { ArenaActor, ArenaSkillSpec, Debuff } from "../arena/types";
@@ -136,7 +136,11 @@ export const normalHpMult = (recommendedLevel: number): number => 1 + 0.1 * (Mat
 // Los jefes ganan vida extra desde que el poder de las habilidades escala con el stat del jugador (recalibrado con tests/balanceBot.test.ts).
 export const BOSS_HP_MULT = 1.5;
 // Ajuste de dificultad pedido tras pruebas (2.ª ronda): todos los enemigos con un 20 % más de vida.
-export const ENEMY_HP_MULT = 1.2;
+// 3.ª ronda: normales (y élites) x1,3 más de vida; jefes x1,4 más (BOSS_HP_EXTRA sustituye al x1,3 y se compone con BOSS_HP_MULT).
+export const ENEMY_HP_MULT = 1.2 * 1.3;
+// 6.ª ronda: normales y élites (kind distinto de boss) x1,25 más de vida; los jefes no cambian.
+export const NORMAL_HP_EXTRA = 1.25;
+export const BOSS_HP_EXTRA = 1.2 * 1.4;
 
 export const createEnemyActor = (enemyId: string, id: string, x: number, playerLevel?: number): ArenaActor => {
   const enemy = enemiesById[enemyId];
@@ -146,7 +150,7 @@ export const createEnemyActor = (enemyId: string, id: string, x: number, playerL
   const bonus = levelBonus(enemy.recommendedLevel, playerLevel);
   const base = toActorStats(enemy.baseStats);
   const power = arenaEnemyPower(enemy, bonus);
-  const stats = { ...base, hp: base.hp * ENEMY_HP_MULT * (def?.hpScale ?? 1) * (enemy.kind === "common" ? normalHpMult(enemy.recommendedLevel) : enemy.kind === "boss" ? BOSS_HP_MULT : 1) * hpLevelMultiplier(bonus), str: power, mag: power };
+  const stats = { ...base, hp: base.hp * (enemy.kind === "boss" ? BOSS_HP_EXTRA : ENEMY_HP_MULT * NORMAL_HP_EXTRA) * (def?.hpScale ?? 1) * finalBossHp(enemyId) * (enemy.kind === "common" ? normalHpMult(enemy.recommendedLevel) : enemy.kind === "boss" ? BOSS_HP_MULT : 1) * hpLevelMultiplier(bonus), str: power, mag: power };
   const actor = createActor({ id, side: "enemy", defId: enemyId, stats, x, resistances, skills: [...(def?.skills ?? []), ...(def?.pattern?.heavy ? [{ id: `${enemyId}-slam`, kind: "area" as const, cooldownMs: 100, mpCost: 0, power: 0, element: "physical" as const, rangePx: def.pattern.heavy.radiusPx }] : [])], regenPctPerSec: def?.regenPctPerSec ?? 0 });
   // perks: playerLevel (lo heredan las invocaciones), haste (multiplicador del enfriamiento de ataque), damage (élites)
   return { ...actor, perks: { ...actor.perks, ...(playerLevel === undefined ? {} : { playerLevel }), haste: cooldownLevelMultiplier(bonus), ...(def?.damagePerk ? { damage: def.damagePerk } : {}) } };

@@ -37,7 +37,7 @@ export function ArenaCanvas({ stageId, onFinish, onExit }: ArenaCanvasProps) {
     const allies = useAllyStore.getState().allies;
     const allyNames = Object.fromEntries(allies.map((member) => [member.id, member.name]));
     const runner = new ArenaRunner(
-      createStageRun(stage, player, buildCompanions(allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0)),
+      createStageRun(stage, player, buildCompanions(allies, useCityStore.getState().isUnlocked("ally-power") ? 0.1 : 0, player)),
       (result, state) => {
         const { rewards } = resolveStage(state, stage);
         setRecruitCandidates(rewards ? state : null);

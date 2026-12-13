@@ -11,7 +11,8 @@ import { materialSellValues } from "../data/materialEconomy";
 import { recipesById } from "../data/recipes";
 import { shopOffersById } from "../data/shopOffers";
 import { skillsById } from "../data/skills";
-import { MAX_RANK, clampRank, inheritedRank, rankCost } from "../data/skillRanks";
+import { MAX_RANK, RANK_NAMES, clampRank, inheritedRank, rankCost } from "../data/skillRanks";
+import { stages } from "../data/stages";
 import { PRACTICE_BASE, practiceRequiredProgress, practiceSkillsByEnemyId, skillEvolutionDefinitionsById, skillFusionRecipesById } from "../data/skillProgression";
 import type { BasicAttackMode, CombatRewards, EquipmentSlot, PlayerState, StatInput, StatKey } from "../types/game";
 import { decimal } from "../utils/decimal";
@@ -19,23 +20,19 @@ import { MAX_ITEM_LEVEL, emptyEquipment, summarizeEquipment, upgradeCost } from 
 import { calculateEp } from "../utils/epCalculator";
 import { applyExperience, createAttributeBonuses, statsForLevel } from "../utils/progression";
 import { mergeStats } from "../utils/stats";
+import { recommendLoadout } from "../utils/loadoutRecommendation";
 import { canEvolveSkill } from "../utils/skillEvolutionStatus";
 import { planFusion } from "../utils/skillFusion";
 import { hasDefeated, useGameStore } from "./useGameStore";
+import { useMissionStore } from "./useMissionStore";
+import { ORIGIN_MANAS_ID, ORIGIN_SOULS, WILL_SEED, originManasRequirements, originManasRevealed } from "../data/originManas";
 import { addInventoryItem, addMaterial, normalizeDecimalRecord, normalizeQuantityRecord, removeMaterial } from "../utils/inventory";
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
 
-const loadoutFor = (skillIds: string[], intrinsicSkillIds: string[]) => {
-  const owned = [...skillIds, ...intrinsicSkillIds]
-    .map((skillId) => skillsById[skillId])
-    .filter(Boolean);
-  return {
-    activeSkillLoadoutIds: owned.filter((skill) => skill.actionType === "active").slice(0, MAX_ACTIVE_SKILLS).map((skill) => skill.id),
-    passiveSkillLoadoutIds: owned.filter((skill) => skill.actionType === "passive").slice(0, MAX_PASSIVE_SKILLS).map((skill) => skill.id),
-    spiritSkillLoadoutId: owned.find((skill) => skill.actionType === "spirit")?.id ?? null,
-  };
-};
+// Loadout recomendado: puntúa utilidad (no solo daño) y prefiere hasta 3 definitivas distintas (ver utils/loadoutRecommendation.ts).
+const loadoutFor = (skillIds: string[], intrinsicSkillIds: string[], player?: Pick<PlayerState, "skillRanks" | "stats">) =>
+  recommendLoadout([...skillIds, ...intrinsicSkillIds], player?.skillRanks, player && { str: player.stats.str.toNumber(), mag: player.stats.mag.toNumber(), hp: player.stats.hp.toNumber() });
 
 const sanitizeLoadout = (player: PlayerState, active: string[], passive: string[], spirit: string | null): Pick<PlayerState, "activeSkillLoadoutIds" | "passiveSkillLoadoutIds" | "spiritSkillLoadoutId"> => {
   const owned = new Set([...player.skillIds, ...player.intrinsicSkillIds]);
@@ -147,6 +144,7 @@ export type PlayerStore = {
   fuseSkills: (aId: string, bId: string, workshopLevel: number, name?: string, workerDiscount?: number) => FusionResult;
   decomposeSkill: (skillId: string) => void;
   evolveSkill: (evolutionId: string) => void;
+  awakenOriginManas: () => boolean;
   rankUpSkill: (skillId: string) => { ok: true } | { ok: false; reason: string };
   equipItem: (itemId: string) => void;
   unequipItem: (slot: EquipmentSlot) => void;
@@ -417,7 +415,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
           skillIds: [...skillIds],
           intrinsicSkillIds: [...race.intrinsicSkillIds],
         });
-      return { player: { ...nextPlayer, ...loadoutFor(nextPlayer.skillIds, nextPlayer.intrinsicSkillIds) } };
+      return { player: { ...nextPlayer, ...loadoutFor(nextPlayer.skillIds, nextPlayer.intrinsicSkillIds, nextPlayer) } };
     }),
 
   setActiveSkillLoadout: (skillIds) => set((state) => ({
@@ -433,7 +431,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   })),
 
   resetSkillLoadout: () => set((state) => ({
-    player: { ...state.player, ...loadoutFor(state.player.skillIds, state.player.intrinsicSkillIds) },
+    player: { ...state.player, ...loadoutFor(state.player.skillIds, state.player.intrinsicSkillIds, state.player) },
   })),
 
   grantSkillPractice: (enemyId, amount = 1) => set((state) => {
@@ -546,15 +544,28 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     return { player: { ...nextPlayer, ...sanitizeLoadout(nextPlayer, activeSkillLoadoutIds, passiveSkillLoadoutIds, spirit) } };
   }),
 
+  // Manas del Origen: no consume ninguna definitiva; gasta almas y la Semilla de Voluntad y exige la prueba de jefes (ver data/originManas.ts).
+  awakenOriginManas: () => {
+    const { player } = get();
+    const { clearedStageIds } = useGameStore.getState();
+    if (!originManasRevealed(player) || !originManasRequirements(player, clearedStageIds, useMissionStore.getState().runs).every((requirement) => requirement.ok)) return false;
+    const materials = removeMaterial(player.materials, WILL_SEED, 1);
+    if (!materials) return false;
+    const skillIds = [...player.skillIds, ORIGIN_MANAS_ID];
+    const next = { ...player, souls: player.souls.minus(ORIGIN_SOULS), materials, skillIds };
+    set({ player: { ...next, ...sanitizeLoadout(next, next.activeSkillLoadoutIds, next.passiveSkillLoadoutIds, next.spiritSkillLoadoutId) } });
+    return true;
+  },
+
   rankUpSkill: (skillId) => {
     const player = get().player;
     const skill = skillsById[skillId];
     if (!skill || !(player.skillIds.includes(skillId) || player.intrinsicSkillIds.includes(skillId))) return { ok: false, reason: "No posees esa habilidad." };
     const rank = player.skillRanks[skillId] ?? 0;
-    if (rank >= MAX_RANK) return { ok: false, reason: "Ya es Definitiva." };
+    if (rank >= MAX_RANK) return { ok: false, reason: "Ya es Trascendida." };
     const cost = rankCost(skill, rank + 1);
     if (player.level < cost.requiresLevel) return { ok: false, reason: `Requiere nivel ${cost.requiresLevel}.` };
-    if (cost.requiresStageId && !useGameStore.getState().clearedStageIds.includes(cost.requiresStageId)) return { ok: false, reason: "El rango Definitiva exige derrotar al Orc Lord (Jura)." };
+    if (cost.requiresStageId && !useGameStore.getState().clearedStageIds.includes(cost.requiresStageId)) return { ok: false, reason: `El rango ${RANK_NAMES[rank + 1]} exige derrotar: ${stages.find((stage) => stage.id === cost.requiresStageId)?.name ?? cost.requiresStageId}.` };
     if (player.souls.lt(cost.souls)) return { ok: false, reason: `Faltan almas: cuesta ${cost.souls}.` };
     let materials = player.materials;
     for (const [name, amount] of Object.entries(cost.materials)) {

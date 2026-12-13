@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { canDevour, devourCorpse, resolveStage } from "../src/arena/outcome";
 import { createActor, createArena } from "../src/arena/sim";
 import { createEnemyActor } from "../src/data/arenaEnemies";
+import { SOUL_REWARD_MULT } from "../src/data/soulRewards";
+import { enemiesById } from "../src/data/enemies";
 import { stages } from "../src/data/stages";
 import { useCityStore } from "../src/store/useCityStore";
 import { useGameStore } from "../src/store/useGameStore";
@@ -25,13 +27,24 @@ beforeEach(() => {
 });
 
 describe("stage outcome", () => {
+  it("souls are delivered x1.6 exactly once (literal), a boss only gets x1.6 on top of its table", () => {
+    expect(SOUL_REWARD_MULT).toBe(1.6);
+    const before = usePlayerStore.getState().player.souls.toNumber();
+    const { rewards } = resolveStage(arena([player(), deadEnemy("common-slime", "a")], { status: "won" }), cave);
+    expect(rewards?.souls).toBe(11); // 5 base x1.3 = 7 (redondeo), x1.6 = 11,2
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(before + 11);
+    expect(enemiesById["geld"].rewards.souls).toBe(2500); // jefe: sin x1.3
+    const boss = resolveStage(arena([player(), deadEnemy("geld", "g")], { status: "won" }), cave).rewards;
+    expect(boss?.souls).toBe(4000);
+  });
+
   it("a won stage grants the summed rewards and records the clear", () => {
     const soulsBefore = usePlayerStore.getState().player.souls.toNumber();
     const state = arena([player(), deadEnemy("common-slime", "a"), deadEnemy("common-slime", "b"), deadEnemy("giant-bat", "c")], { status: "won" });
     const { rewards } = resolveStage(state, cave);
-    expect(rewards).toMatchObject({ souls: 5 + 5 + 12, experience: 50 + 50 + 110 });
+    expect(rewards).toMatchObject({ souls: Math.round((7 + 7 + 16) * SOUL_REWARD_MULT), experience: 50 + 50 + 110 });
     expect(rewards?.materials).toEqual(["Gel de Slime", "Gel de Slime", "Membrana de Ala"]);
-    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(soulsBefore + 22);
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(soulsBefore + 48);
     expect(useGameStore.getState().clearedStageIds).toEqual(["jura-cave"]);
   });
 
@@ -56,6 +69,7 @@ describe("devour", () => {
     arena([player({ hp })], { corpses: [{ id: "corpse-a", defId: "common-slime", x }] });
 
   it("with Predator it removes the corpse, grants practice and heals 10%", () => {
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["predator"] } }));
     const next = devourCorpse(withCorpse(150), "player", true);
     expect(next.corpses).toHaveLength(0);
     expect(next.actors[0].hp).toBe(60);
@@ -75,11 +89,17 @@ describe("devour", () => {
     expect(next.actors[0].hp).toBe(50);
   });
 
-  it.each(["predator", "gluttony", "beelzebuth"])("%s allows devouring, a plain skill does not", (skillId) => {
-    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: [skillId] } }));
+  it("toda raza puede absorber para practicar: sin Depredador cura la mitad y con su línea cura completo", () => {
+    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["fighter"], intrinsicSkillIds: [] } }));
     expect(canDevour()).toBe(true);
-    usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: ["fighter"] } }));
-    expect(canDevour()).toBe(false);
+    const base = devourCorpse(withCorpse(150), "player", canDevour());
+    expect(base.corpses).toHaveLength(0);
+    expect(base.actors[0].hp).toBe(55);
+    expect(usePlayerStore.getState().player.skillPractice["hunger"]).toBe(1);
+    for (const skillId of ["predator", "gluttony", "beelzebuth"]) {
+      usePlayerStore.setState((state) => ({ player: { ...state.player, skillIds: [skillId] } }));
+      expect(devourCorpse(withCorpse(150), "player", true).actors[0].hp, skillId).toBeGreaterThanOrEqual(60);
+    }
   });
 });
 

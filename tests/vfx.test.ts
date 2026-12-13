@@ -22,6 +22,26 @@ describe("skill vfx", () => {
     expect(cast("wind-transform")[0].kind).toBe("aura");
     expect(elementColor("fire")).not.toBe(elementColor("dark"));
   });
+  it("each mechanic has its own shape: cone, beam for piercing/dash/chain, bigger burst for explosions, ring for novas", () => {
+    expect(cast("sniper").map((v) => v.kind)).toContain("beam"); // perforante
+    expect(cast("black-ray")[0]).toMatchObject({ kind: "beam", color: elementColor("dark") });
+    expect(cast("shadow-striker")[0].kind).toBe("beam"); // embestida: estela
+    expect(cast("severer")[0].kind).toBe("cone"); // línea frontal
+    expect(cast("musician")[0].kind).toBe("ring"); // nova
+    const blast = cast("reverser")[0];
+    expect(blast.kind).toBe("burst");
+    expect(blast.radius).toBeGreaterThan(22); // la explosión se ve mayor que un proyectil simple
+    expect(cast("beelzebuth").map((v) => v.kind)).toEqual(expect.arrayContaining(["ring", "column"])); // devoración: onda y cura
+    expect(cast("veldora-storm").map((v) => v.kind)).toEqual(expect.arrayContaining(["ring"]));
+  });
+  it("a chain skill draws a beam to the nearest enemy", () => {
+    const spec = toArenaSkill(skillsById.envy)!;
+    const actor = createActor({ id: "p", side: "player", defId: "hero", stats, x: 200, skills: [spec] });
+    const enemy = createActor({ id: "e", side: "enemy", defId: "common-slime", stats, x: 400 });
+    const state = { ...createArena({ width: 2000, floorY: 400, player: actor }), actors: [actor, enemy] };
+    const beam = vfxForEvents(state, [{ type: "cast", actorId: "p", skillId: spec.id }]).find((v) => v.kind === "beam")!;
+    expect(beam).toMatchObject({ x: 200, tx: 400 });
+  });
   it("ignores casts of unknown skills", () => {
     const actor = createActor({ id: "p", side: "player", defId: "hero", stats, x: 0 });
     const state = { ...createArena({ width: 2000, floorY: 400, player: actor }), actors: [actor] };

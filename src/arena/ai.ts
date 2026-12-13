@@ -92,7 +92,9 @@ export const decideAlly = (actor: ArenaActor, state: ArenaState): ArenaInput => 
   const foe = leader && leader.hp / leader.maxHp < 0.5 ? nearest(leader, foes) : nearest(actor, foes);
   if (foe && Math.abs(foe.x - actor.x) <= ALLY_AGGRO_RANGE) {
     // Primera habilidad (que no sea la de curar) lista para lanzar: así rotan las que aprende el aliado al subir de nivel.
-    const spec = actor.skills.find((candidate, index) => index !== healSlot && (actor.cooldownsMs[candidate.id] ?? 0) <= 0 && actor.mp >= candidate.mpCost);
+    // Un área solo hiere dentro de su radio (más el recorrido de la embestida): no se malgasta desde lejos, el aliado se acerca.
+    const reach = (candidate: ArenaActor["skills"][number]) => (candidate.kind === "area" ? Math.min(ALLY_CAST_RANGE, candidate.rangePx + (candidate.dashPx ?? 0) - 10) : ALLY_CAST_RANGE);
+    const spec = actor.skills.find((candidate, index) => index !== healSlot && (actor.cooldownsMs[candidate.id] ?? 0) <= 0 && actor.mp >= candidate.mpCost && Math.abs(foe.x - actor.x) <= reach(candidate));
     const slot = spec ? actor.skills.indexOf(spec) : -1;
     if (spec && Math.abs(foe.x - actor.x) <= ALLY_CAST_RANGE && (actor.cooldownsMs[spec.id] ?? 0) <= 0 && actor.mp >= spec.mpCost) {
       return { ...NO_INPUT, left: foe.x < actor.x, right: foe.x > actor.x, skillSlot: slot as ArenaInput["skillSlot"] };

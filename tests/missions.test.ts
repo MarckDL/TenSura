@@ -25,17 +25,19 @@ beforeEach(() => {
 describe("mission data", () => {
   it("every mission targets a real enemy, an existing stage and real rewards", () => {
     for (const entry of missions) {
-      expect(enemiesById[entry.enemyId], entry.id).toBeDefined();
+      if (entry.goal.type !== "kill") continue;
+      expect(enemiesById[entry.goal.enemyId], entry.id).toBeDefined();
       if (entry.requiresStageId) expect(stages.some((stage) => stage.id === entry.requiresStageId), entry.id).toBe(true);
       if (entry.reward.skillId) expect(skillsById[entry.reward.skillId], entry.id).toBeDefined();
-      expect(entry.count).toBeGreaterThan(0);
+      expect(entry.goal.count).toBeGreaterThan(0);
     }
   });
 
   it("skill missions are demanding: strong ones need a boss stage and 15+ kills", () => {
     const bossStages = stages.filter((stage) => stage.waves.some((wave) => enemiesById[wave.enemyId].kind === "boss")).map((stage) => stage.id);
     for (const entry of missions.filter((candidate) => candidate.reward.skillId)) {
-      expect(entry.count, entry.id).toBeGreaterThanOrEqual(entry.id === "hunt-ifrit" ? 3 : 15);
+      if (entry.goal.type !== "kill") continue;
+      expect(entry.goal.count, entry.id).toBeGreaterThanOrEqual(entry.id === "hunt-ifrit" ? 3 : 15);
     }
     for (const id of ["hunt-orcs", "hunt-envy", "hunt-godly", "hunt-divine", "hunt-chosen", "hunt-ogre-rage"]) {
       expect(bossStages, id).toContain(missions.find((entry) => entry.id === id)!.requiresStageId);
@@ -50,8 +52,9 @@ describe("mission data", () => {
   });
 
   it("every stage a mission needs can actually spawn its target enemy", () => {
-    for (const entry of missions.filter((candidate) => candidate.requiresStageId)) {
-      const reachable = stages.some((stage) => stage.waves.some((wave) => wave.enemyId === entry.enemyId));
+    for (const entry of missions.filter((candidate) => candidate.requiresStageId && candidate.goal.type === "kill")) {
+      const enemyId = (entry.goal as { enemyId: string }).enemyId;
+      const reachable = stages.some((stage) => stage.waves.some((wave) => wave.enemyId === enemyId));
       expect(reachable, entry.id).toBe(true);
     }
   });

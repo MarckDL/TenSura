@@ -7,7 +7,11 @@ export const MAX_ALLIES = 40;
 export const isRecruitable = (enemyId: string): boolean => Boolean(allyDefForEnemy(enemyId)) && enemiesById[enemyId.replace(/-elite$/, "")]?.kind === "common";
 
 // Coste en almas del intento (se paga aunque falle, como el ritual de nombrar).
-export const recruitCost = (enemyId: string): number => 30 + 15 * (enemiesById[enemyId.replace(/-elite$/, "")]?.recommendedLevel ?? 1) + (enemyId.endsWith("-elite") ? 40 : 0);
+// Escala con el rango de la especie: x1 hasta el nivel 10 y +10 % por nivel por encima (nivel 40: x4), porque los reclutas fuertes llegan lejos (antes costaban lo mismo por nivel).
+export const recruitCost = (enemyId: string): number => {
+  const level = enemiesById[enemyId.replace(/-elite$/, "")]?.recommendedLevel ?? 1;
+  return Math.round((30 + 15 * level + (enemyId.endsWith("-elite") ? 40 : 0)) * (1 + Math.max(0, level - 10) / 10));
+};
 
 // Probabilidad: 55 % + 2 % por nivel del jugador por encima del enemigo; entre 25 % y 90 %. Los élite son más esquivos (-10 %).
 export const recruitChance = (enemyId: string, playerLevel: number): number => {

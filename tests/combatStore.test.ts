@@ -71,7 +71,7 @@ describe("combat store and story progression", () => {
     useCombatStore.getState().performAction("attack");
 
     expect(useCombatStore.getState().combat.status).toBe("victory");
-    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(5);
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(7);
     expect(usePlayerStore.getState().player.materials["Gel de Slime"].toNumber()).toBe(1);
     expect(usePlayerStore.getState().player.inventory["slime-gel-charm"]).toBe(1);
     expect(useGameStore.getState().unlockedEnemyIds).toContain("goblin-scout");

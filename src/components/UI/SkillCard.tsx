@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { toActorStats } from "../../arena/sim";
-import { combatSummary } from "../../data/skillHelp";
+import { combatSummary, damageComparison } from "../../data/skillHelp";
 import { namedSynergies } from "../../data/synergies";
 import { rankLabel } from "../../data/skillRanks";
 import { skillsById } from "../../data/skills";
@@ -47,6 +47,7 @@ export function SkillDetail({ skill, rank, player }: { skill: SkillDefinition; r
   return (
     <div className="mt-2 space-y-1.5 rounded-lg bg-slate-950/60 p-2 text-xs">
       <p className="text-slate-300">{skill.description}</p>
+      {damageComparison(skill, rank, toActorStats(player.stats)) && <p className="font-semibold text-amber-200">{damageComparison(skill, rank, toActorStats(player.stats))}</p>}
       <p className="text-emerald-200">En combate: {combatSummary(skill, rank, toActorStats(player.stats))}</p>
       <p className="text-slate-300">Coste <b className="text-white">{formatDecimal(skill.mpCost)} MP</b> · Recarga <b className="text-white">{skill.cooldownTurns}</b></p>
       {synergies.length > 0 && (

@@ -32,9 +32,9 @@ describe("rangos de equipo (escala oficial Normal < Special < Rare < Unique < Le
     expect([...ordered].sort((a, b) => a - b)).toEqual(ordered);
     expect(rankMultiplier.normal).toBe(1);
     expect(itemMultiplier(0, itemsById.excalibur)).toBe(rankMultiplier.god);
-    expect(itemMultiplier(5, itemsById["goblin-short-sword"])).toBeCloseTo(1.4);
+    expect(itemMultiplier(5, itemsById["goblin-short-sword"])).toBeCloseTo(1.25);
     const total = (id: string) => summarizeEquipment({ weapon: id, armor: null, accessory: null }).statBonuses.str.toNumber();
-    expect(total("excalibur")).toBe(Math.floor(180 * 1.5));
+    expect(total("excalibur")).toBe(Math.floor(180 * rankMultiplier.god));
     expect(total("excalibur")).toBeGreaterThan(total("dragon-buster"));
   });
 

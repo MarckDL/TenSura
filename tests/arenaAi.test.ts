@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createActor, createArena, stepArena } from "../src/arena/sim";
 import { applyBossPhases, decideAlly, decideEnemy, stepWithAi } from "../src/arena/ai";
 import { arenaEnemyPower } from "../src/arena/enemyScale";
-import { BOSS_HP_MULT, ENEMY_HP_MULT, arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
+import { NORMAL_HP_EXTRA, BOSS_HP_EXTRA, BOSS_HP_MULT, normalHpMult, arenaEnemyDefs, createEnemyActor } from "../src/data/arenaEnemies";
 import { enemiesById } from "../src/data/enemies";
 import { toActorStats } from "../src/arena/sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "../src/arena/types";
@@ -88,8 +88,22 @@ describe("enemy and ally AI", () => {
   it("createEnemyActor takes hp/def/spd from enemies.ts and sets str and mag from its level", () => {
     const boss = createEnemyActor("leader-wolf", "b", 0);
     const base = toActorStats(enemiesById["leader-wolf"].baseStats);
-    expect(boss.stats).toEqual({ ...base, hp: base.hp * ENEMY_HP_MULT * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) }); // hpScale solo en arena
-    expect(boss.hp).toBe(600 * ENEMY_HP_MULT * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT);
+    expect(boss.stats).toEqual({ ...base, hp: base.hp * BOSS_HP_EXTRA * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT, str: arenaEnemyPower(enemiesById["leader-wolf"]), mag: arenaEnemyPower(enemiesById["leader-wolf"]) }); // hpScale solo en arena
+    expect(boss.hp).toBe(600 * BOSS_HP_EXTRA * arenaEnemyDefs["leader-wolf"].hpScale! * BOSS_HP_MULT);
+  });
+
+  it("3rd difficulty round: normal hp x1.2*1.3, boss hp x1.2*1.4 (literal values, not just the constants)", () => {
+    expect(BOSS_HP_EXTRA).toBeCloseTo(1.68, 10);
+    expect(createEnemyActor("leader-wolf", "b", 0).hp).toBeCloseTo(600 * 1.68 * arenaEnemyDefs["leader-wolf"].hpScale! * 1.5, 6);
+    expect(createEnemyActor("forest-wolf", "g", 0).hp).toBeCloseTo(createEnemyActor("forest-wolf", "g", 0).stats.hp, 6);
+    expect(createEnemyActor("forest-wolf", "g", 0).hp / toActorStats(enemiesById["forest-wolf"].baseStats).hp).toBeCloseTo(1.56 * NORMAL_HP_EXTRA * (arenaEnemyDefs["forest-wolf"]?.hpScale ?? 1) * normalHpMult(enemiesById["forest-wolf"].recommendedLevel), 6);
+  });
+
+  it("6th round: normals (incl. elites) have x1.25 more hp, bosses are untouched", () => {
+    expect(NORMAL_HP_EXTRA).toBe(1.25);
+    const slime = createEnemyActor("common-slime", "s", 0);
+    expect(slime.hp).toBeCloseTo(toActorStats(enemiesById["common-slime"].baseStats).hp * 1.56 * 1.25, 6);
+    expect(createEnemyActor("leader-wolf", "b", 0).hp).toBeCloseTo(600 * 1.68 * arenaEnemyDefs["leader-wolf"].hpScale! * 1.5, 6);
   });
 
   it("an ally walks toward the nearest enemy and attacks when close", () => {

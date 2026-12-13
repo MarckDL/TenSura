@@ -87,6 +87,15 @@ input[type="checkbox"]:checked::after, input[type="radio"]:checked::after { opac
 input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled) { border-color: #bae6fd; }
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
 
+/* Deslizadores (volumen): pista fina y pulgar cian, a juego con casillas y radios. */
+input[type="range"] { appearance: none; height: 1.25rem; margin: 0; background: transparent; cursor: pointer; accent-color: #67e8f9; }
+input[type="range"]::-webkit-slider-runnable-track { height: 0.3rem; border-radius: 9999px; background: linear-gradient(to right, #67e8f9 var(--fill, 0%), rgba(51, 65, 85, 0.9) var(--fill, 0%)); }
+input[type="range"]::-moz-range-track { height: 0.3rem; border-radius: 9999px; background: rgba(51, 65, 85, 0.9); }
+input[type="range"]::-moz-range-progress { height: 0.3rem; border-radius: 9999px; background: #67e8f9; }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 1.1rem; height: 1.1rem; margin-top: -0.4rem; border-radius: 9999px; border: 1.5px solid #bae6fd; background: #0b1020; box-shadow: 0 0 8px rgba(34, 211, 238, 0.5); }
+input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-radius: 9999px; border: 1.5px solid #bae6fd; background: #0b1020; box-shadow: 0 0 8px rgba(34, 211, 238, 0.5); }
+input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+
 /* Foco visible para teclado en todos los controles (antes solo algunos paneles lo definían). */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid #38bdf8;

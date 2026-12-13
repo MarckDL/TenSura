@@ -101,14 +101,14 @@ describe("kite limits", () => {
 });
 
 describe("barrera de Uriel", () => {
-  it("devuelve el 30 % del daño al atacante mientras dura, también a los aliados, y deja de hacerlo al expirar", () => {
+  it("devuelve el 60 % del daño al atacante mientras dura, también a los aliados, y deja de hacerlo al expirar", () => {
     const spec = toArenaSkill(skillsById.uriel)!;
-    expect(spec.reflect).toBe(0.3);
+    expect(spec.reflect).toBe(0.6);
     const caster = hero({ skills: [spec], mp: 500 });
     const ally = createActor({ id: "a1", side: "ally", defId: "x", stats, x: 150 });
     const foe = createActor({ id: "e", side: "enemy", defId: "x", stats: { ...stats, str: 100 }, x: 300 });
     const up = stepArena(world(3000, caster, ally, foe), { p: { ...none, skillSlot: 0 } }, 16);
-    for (const id of ["p", "a1"]) expect(up.actors.find((a) => a.id === id)!.buffs.some((b) => b.reflect === 0.3), id).toBe(true);
+    for (const id of ["p", "a1"]) expect(up.actors.find((a) => a.id === id)!.buffs.some((b) => b.reflect === 0.6), id).toBe(true);
     const hitBy = (state: ArenaState, targetId: string) => {
       const attacker = { ...state.actors.find((a) => a.id === "e")!, hp: 100000, maxHp: 100000 };
       const target = { ...state.actors.find((a) => a.id === targetId)!, hp: 100000, maxHp: 100000 };
@@ -117,7 +117,7 @@ describe("barrera de Uriel", () => {
       return { amount: events[0].amount!, reflected: 100000 - attacker.hp };
     };
     const during = hitBy(up, "a1");
-    expect(during.reflected).toBe(Math.floor(during.amount * 0.3));
+    expect(during.reflected).toBe(Math.floor(during.amount * 0.6));
     const expired = { ...up, actors: up.actors.map((a) => ({ ...a, buffs: [] })) };
     expect(hitBy(expired, "a1").reflected).toBe(0);
   });

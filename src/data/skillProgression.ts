@@ -2,6 +2,7 @@ import type { SkillEvolutionDefinition, SkillFusionRecipe } from "../types/game"
 import { decimal } from "../utils/decimal";
 import { chainEvolutionDefinitions } from "./skillChains";
 import { skillsById } from "./skills";
+import { hardenEvolution } from "./ultimateGates";
 
 export const practiceSkillsByEnemyId: Record<string, string[]> = {
   "common-slime": ["absorb-dissolve", "hunger", "regenerative-body", "sloth"],
@@ -21,6 +22,16 @@ export const practiceSkillsByEnemyId: Record<string, string[]> = {
   "lizardman-warrior": ["severer", "reflector"],
   "orc-officer": ["guardian", "wrath"],
   ifrit: ["ifrit-summon"],
+  // Fuentes aseguradas [A] (sin azar): habilidades base de cadenas a definitiva que antes solo salían del cuestionario o de un robo.
+  // Un enemigo distinto por habilidad, de caps. 3-12 (rejugables), con más práctica cuanto más tardío (ver assuredPractice).
+  "orc-archer": ["predator"], "dwargon-ruffian": ["cook"], "ogre-shaman": ["healer"], "dwarf-royal-guard": ["creator"],
+  "tear-clown": ["degenerate"], "guild-ranger": ["analyst"], "ramiris-warden": ["researcher"], "falmuth-mage": ["mathematician"],
+  "clayman-sorcerer": ["fusionist"], "clayman-puppet": ["tuner"], "edward-sage": ["great-sage"], "carrillon-talon": ["musician"],
+};
+
+// Práctica necesaria de las fuentes aseguradas: crece con el capítulo del enemigo (30 en el cap. 5 hasta 66 en el 12).
+const assuredPractice: Record<string, number> = {
+  predator: 30, cook: 30, healer: 36, creator: 40, degenerate: 44, analyst: 48, researcher: 52, mathematician: 56, fusionist: 60, tuner: 60, "great-sage": 64, musician: 66,
 };
 
 // Devorar un enemigo da 1 de práctica a cada habilidad de su lista (Depredador de rango alto puede dar +1).
@@ -38,6 +49,8 @@ for (const list of Object.values(practiceSkillsByEnemyId)) {
   });
 }
 
+for (const [skillId, required] of Object.entries(assuredPractice)) practiceRequiredProgress[skillId] = required;
+
 export const skillFusionRecipes: SkillFusionRecipe[] = [
   { id: "fusion-battle-master", name: "Maestría de Batalla", description: "Fusiona Fighter y Martial Master.", requiredSkillIds: ["fighter", "martial-master"], outputSkillId: "battle-master", requiredFragments: { fighter: 2, "martial-master": 2 }, soulCost: decimal(250), requiredLabSkillId: "fusionist" },
   { id: "fusion-flame-immunity", name: "Núcleo de Inmunidad Ígnea", description: "Fusiona resistencia y cuerpo elemental.", requiredSkillIds: ["fire-resistance", "elemental-body"], outputSkillId: "flame-immunity", requiredFragments: { "fire-resistance": 2, "elemental-body": 2 }, soulCost: decimal(400), requiredLabSkillId: "fusionist" },
@@ -51,7 +64,7 @@ export const skillFusionRecipes: SkillFusionRecipe[] = [
   { id: "fusion-iron-fortress", name: "Fortaleza de Hierro", description: "Fusiona Guardian y Armadura Corporal.", requiredSkillIds: ["guardian", "body-armor"], outputSkillId: "iron-fortress", requiredFragments: { guardian: 2, "body-armor": 2 }, soulCost: decimal(300), requiredLabSkillId: "fusionist" },
 ];
 
-export const skillEvolutionDefinitions: SkillEvolutionDefinition[] = [
+const baseEvolutionDefinitions: SkillEvolutionDefinition[] = [
   { id: "evolve-predator-gluttony", fromSkillId: "predator", toSkillId: "gluttony", name: "Depredador Devorador", description: "Eleva Depredador a Gluttony y aumenta la captura.", requiredLevel: 8, soulCost: decimal(1000), materialCosts: { "Gel de Slime": 5, "Núcleo Ígneo": 1 } },
   { id: "evolve-gluttony-beelzebuth", fromSkillId: "gluttony", toSkillId: "beelzebuth", name: "Gula Absoluta", description: "Eleva Gluttony a Beelzebuth.", requiredLevel: 20, soulCost: decimal(5000), materialCosts: { "Gel de Slime": 10, "Colmillo de Lobo": 5 } },
   { id: "evolve-great-sage-raphael", fromSkillId: "great-sage", toSkillId: "raphael", name: "Gran Sabio Evolucionado", description: "Convierte Gran Sabio en Raphael.", requiredLevel: 12, soulCost: decimal(2000), materialCosts: { "Núcleo Ígneo": 3, "Núcleo de Orc Lord": 1 } },
@@ -71,6 +84,28 @@ export const skillEvolutionDefinitions: SkillEvolutionDefinition[] = [
   { id: "evolve-reaper-soul-reaper", fromSkillId: "reaper", toSkillId: "soul-reaper", name: "Segador de Almas", description: "Eleva Reaper a Segador de Almas.", requiredLevel: 15, soulCost: decimal(3000), materialCosts: { "Colmillo de Lobo": 5, "Núcleo Ígneo": 2 } },
   ...chainEvolutionDefinitions,
 ];
+
+// Línea secreta de los Manas [A]: en la novela Raphael recibe el nombre «Ciel» y despierta como Manas (voluntad propia).
+// Aquí exige las definitivas base, a Leon (cap. 14) y se revela al presenciar a Veldora en el Laberinto (cap. 13).
+const manasEvolution: SkillEvolutionDefinition = {
+  id: "evolve-raphael-ciel-manas", fromSkillId: "raphael", toSkillId: "ciel-manas", name: "Despertar del Manas",
+  description: "Raphael despierta voluntad propia y se convierte en Ciel, Manas de la Sabiduría.", requiredLevel: 52, soulCost: decimal(800000),
+  materialCosts: { "Bala Demoníaca": 4, "Sello Sagrado": 4, "Corona Dorada": 2, "Cetro de Luminus": 2, "Núcleo de Zegion": 4 },
+  requiredStageIds: ["leon-throne"], requiredSkillIds: ["beelzebuth", "uriel", "veldora-storm"], secret: { revealStageId: "labyrinth-veldora" },
+};
+
+// Más Manas [A]. Fuentes: Manas = habilidad con ego propio (Wikipedia/fandom sobre Ciel); «Manas: Michael» (Michael, habilidad definitiva de Lucia/Veldanava) aparece en fuentes secundarias y no lo verifiqué en la novela;
+// Lucifer y Logos son invención del juego. Cada uno consume su definitiva (distinta de las que exige Ciel, para no bloquearse entre sí), pide un jefe de cap. <= 14 y se revela en otro hito.
+const extraManas: SkillEvolutionDefinition[] = [
+  { id: "evolve-raguel-michael-manas", fromSkillId: "raguel", toSkillId: "michael-manas", name: "Despertar del Manas de la Justicia", description: "Raguel despierta voluntad propia y se convierte en Michael, Manas de la Justicia.", requiredLevel: 50, soulCost: decimal(600000),
+    materialCosts: { "Corona Dorada": 3, "Esencia de Luna Sagrada": 3, "Sello Sagrado": 6, "Núcleo de Zegion": 3 }, requiredStageIds: ["leon-throne"], requiredSkillIds: ["uriel"], secret: { revealStageId: "leon-throne" } },
+  { id: "evolve-lucifer-lucifer-manas", fromSkillId: "lucifer", toSkillId: "lucifer-manas", name: "Despertar del Manas del Orgullo", description: "Lucifer despierta voluntad propia y se convierte en el Manas del Orgullo.", requiredLevel: 53, soulCost: decimal(700000),
+    materialCosts: { "Corazón de Milim": 2, "Escama Carmesí": 6, "Núcleo de Zegion": 3, "Bala Demoníaca": 3 }, requiredStageIds: ["labyrinth-veldora"], requiredSkillIds: ["samael"], secret: { revealStageId: "walpurgis-milim" } },
+  { id: "evolve-logos-calculator-logos-manas", fromSkillId: "logos-calculator", toSkillId: "logos-manas", name: "Despertar del Manas del Cálculo", description: "Logos despierta voluntad propia y se convierte en el Manas del Cálculo.", requiredLevel: 54, soulCost: decimal(750000),
+    materialCosts: { "Hebilla Dorada": 4, "Núcleo de Zegion": 6, "Bala Demoníaca": 5, "Corona Dorada": 2 }, requiredStageIds: ["leon-throne"], requiredSkillIds: ["absolute-inversion"], secret: { revealStageId: "council-hall" } },
+];
+
+export const skillEvolutionDefinitions: SkillEvolutionDefinition[] = [...baseEvolutionDefinitions.map(hardenEvolution), manasEvolution, ...extraManas];
 
 export const skillFusionRecipesById = Object.fromEntries(skillFusionRecipes.map((recipe) => [recipe.id, recipe])) as Record<string, SkillFusionRecipe>;
 export const skillEvolutionDefinitionsById = Object.fromEntries(skillEvolutionDefinitions.map((definition) => [definition.id, definition])) as Record<string, SkillEvolutionDefinition>;

@@ -51,8 +51,8 @@ describe("mochila", () => {
     render(<InventoryPanel />);
     fireEvent.click(screen.getByRole("button", { name: /Daga de Colmillo de Lobo/ }));
     const diff = within(screen.getByLabelText("Detalle del objeto")).getByLabelText("Comparación con lo equipado");
-    expect(diff).toHaveTextContent("STR +2");
-    expect(diff).toHaveTextContent("SPD +2");
+    expect(diff).toHaveTextContent("STR +8");
+    expect(diff).toHaveTextContent("SPD +6");
     fireEvent.click(screen.getByRole("button", { name: "Equipar" }));
     expect(usePlayerStore.getState().player.equippedItemIds.weapon).toBe("wolf-fang-dagger");
     expect(within(screen.getByLabelText("Equipado")).getByText("Daga de Colmillo de Lobo")).toBeInTheDocument();

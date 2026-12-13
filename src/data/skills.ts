@@ -2,6 +2,7 @@ import type { SkillDefinition } from "../types/game";
 import { decimal } from "../utils/decimal";
 import { skillEffectPatches } from "./skillEffects";
 import { chainPatches, chainSkills } from "./skillChains";
+import { mechanicPatches } from "./skillMechanics";
 
 type SkillOptions = Partial<Pick<SkillDefinition, "actionType" | "mpCost" | "cooldownTurns" | "power" | "element" | "combatEffect" | "runtimeEffectId" | "effectDescription" | "acquisitionDescription" | "testScenario">>;
 type SkillInput = Omit<SkillDefinition, "epBonus" | keyof SkillOptions> & SkillOptions & { epBonus?: number };
@@ -229,7 +230,7 @@ export const skills: SkillDefinition[] = [
   const defaults: Partial<SkillDefinition> = definition.actionType === "active"
     ? { mpCost: decimal(10), cooldownTurns: 2, power: decimal(20), element: definition.compatibilityTags.includes("fire") ? "fire" : definition.compatibilityTags.includes("dark") || definition.compatibilityTags.includes("shadow") ? "dark" : definition.compatibilityTags.includes("magic") || definition.compatibilityTags.includes("spirit") ? "magic" : "physical" }
     : {};
-  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(skillEffectPatches[definition.id] ?? chainPatches[definition.id] ?? {}), ...(configured[definition.id] ?? {}) };
+  return { ...definition, implemented: true, runtimeEffectId: definition.id, ...defaults, ...(skillEffectPatches[definition.id] ?? chainPatches[definition.id] ?? {}), ...(configured[definition.id] ?? {}), ...(mechanicPatches[definition.id] ?? {}) };
 });
 
 export const skillsById = Object.fromEntries(

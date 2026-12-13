@@ -2,12 +2,15 @@ import { useState } from "react";
 import { toActorStats } from "../../arena/sim";
 import { combatSummary } from "../../data/skillHelp";
 import { rankLabel } from "../../data/skillRanks";
-import { skillEvolutionRequirements } from "../../utils/skillEvolutionStatus";
+import { evolutionRevealed, skillEvolutionRequirements, stageSource } from "../../utils/skillEvolutionStatus";
 import { FusionPanel } from "./FusionPanel";
 import { skillFusionRecipes, skillEvolutionDefinitions, evolutionRoutes } from "../../data/skillProgression";
 import { skillsById } from "../../data/skills";
+import { chainBaseSkillIds, hiddenRouteHint } from "../../data/skillSources";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { useGameStore } from "../../store/useGameStore";
+import { useMissionStore } from "../../store/useMissionStore";
+import { ORIGIN_MANAS_ID, originManasRequirements, originManasRevealed } from "../../data/originManas";
 import { CrownIcon, FlaskFuseIcon, UpArrowIcon } from "../icons/NavIcons";
 import { SkillIcon } from "../icons/SkillIcons";
 import { Banner, Chip, ChipList, Empty, fmt } from "./PanelParts";
@@ -16,6 +19,28 @@ import { Tabs } from "./Tabs";
 type Tab = "fusion" | "routes" | "evolutions";
 const cardBase = "flex flex-col rounded-lg border p-3";
 const actionButton = "mt-auto w-full rounded-md px-3 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed";
+
+// Manas del Origen: línea secreta universal. «???» hasta tener una definitiva Trascendida; después muestra la prueba y los requisitos.
+function OriginManasCard() {
+  const player = usePlayerStore((state) => state.player);
+  const awaken = usePlayerStore((state) => state.awakenOriginManas);
+  const cleared = useGameStore((state) => state.clearedStageIds);
+  const runs = useMissionStore((state) => state.runs);
+  if (player.skillIds.includes(ORIGIN_MANAS_ID)) return null;
+  if (!originManasRevealed(player)) return <div className={`${cardBase} border-dashed border-fuchsia-400/50 bg-slate-950/60`}><p className="font-semibold text-fuchsia-100">??? · Línea secreta</p><p className="mt-1 text-xs text-slate-300">Solo quien domine por completo una habilidad definitiva podrá oír su llamada.</p></div>;
+  const requirements = originManasRequirements(player, cleared, runs);
+  const ready = requirements.every((requirement) => requirement.ok);
+  const seed = skillsById[ORIGIN_MANAS_ID];
+  return <div className={`${cardBase} border-amber-300 bg-slate-950/60`}>
+    <div className="flex items-start gap-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-amber-300/60 bg-slate-900 text-amber-200"><SkillIcon skill={seed} size={30} /></span>
+      <div className="min-w-0"><p className="font-semibold text-white">{seed.name}</p><p className="text-xs font-semibold text-amber-200">Línea secreta universal · Manas</p></div>
+    </div>
+    <p className="mt-2 text-xs text-slate-200">{seed.description} No consume tus definitivas. La Semilla de Voluntad la sueltan Veldora (cap. 13) y Leon (cap. 14) con poca probabilidad: tras 15 derrotas seguidas sin ella cae segura.</p>
+    <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${seed.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>
+    <button type="button" disabled={!ready} aria-label={`Despertar ${seed.name}`} onClick={() => awaken()} className={`${actionButton} ${ready ? "bg-amber-300 text-slate-950 hover:bg-amber-200" : "bg-slate-800 text-slate-300"}`}>Despertar</button>
+  </div>;
+}
 
 export function SkillLabPanel() {
   const [tab, setTab] = useState<Tab>("fusion");
@@ -28,9 +53,11 @@ export function SkillLabPanel() {
   const owns = (id: string) => player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id);
   const game = { evolutionUnlockIds, clearedStageIds: cleared };
 
-  const allRoutes = [...new Set([...player.skillIds, ...player.intrinsicSkillIds])].flatMap((id) => evolutionRoutes(id).map((route) => ({ id, route })));
+  const allRoutes = [...new Set([...player.skillIds, ...player.intrinsicSkillIds])].flatMap((id) => evolutionRoutes(id).map((route) => ({ id, route }))).filter(({ route }) => route.every((step) => evolutionRevealed(step, cleared)));
   // Una ruta que es el tramo final de otra (mismo destino) se descarta: se muestra solo la más larga.
   const routes = allRoutes.filter((entry) => !allRoutes.some((other) => other !== entry && other.route.length > entry.route.length && other.route[other.route.length - 1].id === entry.route[entry.route.length - 1].id));
+  // Solo se muestran rutas cuya habilidad de partida posees; el resto se resume en un contador.
+  const hiddenRoutes = new Set(skillEvolutionDefinitions.filter((evolution) => skillsById[evolution.toSkillId]?.category === "ultimate" && !evolution.secret).map((evolution) => evolution.id)).size - new Set(routes.map((entry) => entry.route[entry.route.length - 1].id)).size;
   const fusionStatus = (recipe: (typeof skillFusionRecipes)[number]) => {
     const lab = owns(recipe.requiredLabSkillId) || owns("degenerate");
     const skills = recipe.requiredSkillIds.map((id) => ({ id, ok: owns(id) }));
@@ -42,7 +69,8 @@ export function SkillLabPanel() {
   const availableCount = statuses.filter((entry) => entry.status.available).length;
   const stats = toActorStats(player.stats);
   // Primero las que puedes evolver ya, luego las de habilidades que posees y al final el resto.
-  const sortedEvolutions = skillEvolutionDefinitions.map((evolution) => {
+  const secretTeasers = skillEvolutionDefinitions.filter((evolution) => !evolutionRevealed(evolution, cleared) && owns(evolution.fromSkillId));
+  const sortedEvolutions = skillEvolutionDefinitions.filter((evolution) => evolutionRevealed(evolution, cleared)).map((evolution) => {
     const requirements = skillEvolutionRequirements(player, game, evolution);
     return { evolution, requirements, available: requirements.every((requirement) => requirement.ok), owned: owns(evolution.fromSkillId) };
   }).sort((a, b) => Number(b.available) - Number(a.available) || Number(b.owned) - Number(a.owned));
@@ -82,21 +110,23 @@ export function SkillLabPanel() {
 
       {tab === "routes" && <div className="space-y-3">
         <Banner icon={<CrownIcon size={18} />} tone="border-amber-400/30 bg-amber-400/5 text-slate-200">Rutas hacia la habilidad definitiva (opcionales): cada paso pide sus propios requisitos.</Banner>
-        {routes.length === 0 && <Empty>Aún no tienes habilidades con una ruta hacia una definitiva.</Empty>}
+        {routes.length === 0 && <Empty>Aún no tienes habilidades con ruta definitiva: consigue la habilidad base de una cadena para ver su ruta.</Empty>}
         <div className="grid gap-3 md:grid-cols-2">
           {routes.map(({ id, route }) => {
             const last = route[route.length - 1];
-            const steps = route.map((step) => ({ step, requirements: skillEvolutionRequirements(player, game, step).filter((requirement) => requirement.key !== "owns" && requirement.key !== "new") }));
+            const steps = route.map((step) => ({ step, requirements: skillEvolutionRequirements(player, game, step).filter((requirement) => requirement.key !== "new") }));
             const ready = steps.every((entry) => entry.requirements.every((requirement) => requirement.ok));
             return <div key={`${id}-${last.id}`} className={`${cardBase} border-amber-300/60 bg-slate-950/60`}>
               <div className="flex items-start gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-amber-300/50 bg-slate-900 text-amber-200"><SkillIcon skill={skillsById[last.toSkillId]} size={30} /></span>
                 <div className="min-w-0"><p className="font-semibold text-white">{[id, ...route.map((step) => step.toSkillId)].map((skillId) => skillsById[skillId]?.name ?? skillId).join(" → ")}</p><p className="text-xs font-semibold text-amber-200">Ruta definitiva · {ready ? "Lista para avanzar" : `${steps.filter((entry) => entry.requirements.every((requirement) => requirement.ok)).length}/${steps.length} pasos listos`}</p></div>
               </div>
-              {steps.map(({ step, requirements }) => <div key={step.id} className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-100">{skillsById[step.toSkillId]?.name}</p><ChipList label={`Requisitos de ${skillsById[step.toSkillId]?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>)}
+              {steps.map(({ step, requirements }) => <div key={step.id} className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-100">{skillsById[step.toSkillId]?.name}</p><ChipList label={`Requisitos de ${skillsById[step.toSkillId]?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList>{stageSource(step.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(step.requiredStageIds)}</p>}</div>)}
             </div>;
           })}
         </div>
+        {hiddenRoutes > 0 && <p className="text-xs text-slate-300">{hiddenRoutes} rutas ocultas hasta que obtengas su habilidad base.</p>}
+        <ul aria-label="Cómo conseguir las habilidades base" className="space-y-1 text-xs text-slate-300">{chainBaseSkillIds.filter((id) => !owns(id) && hiddenRouteHint(id)).map((id) => <li key={id}>{hiddenRouteHint(id)}</li>)}</ul>
       </div>}
 
       {tab === "evolutions" && <div className="space-y-3">
@@ -112,23 +142,25 @@ export function SkillLabPanel() {
             return <div key={evolution.id} className={`${cardBase} ${tone}`}>
               <div className="flex items-start gap-3">
                 <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-md border bg-slate-900 ${ultimate ? "border-amber-300/60 text-amber-200" : "border-violet-400/40 text-violet-200"}`}><SkillIcon skill={to} size={30} /></span>
-                <div className="min-w-0"><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {to?.name}</p>{ultimate && <p className="text-xs font-semibold text-amber-200">Definitiva</p>}{!owns(evolution.fromSkillId) && <p className="text-xs text-slate-300">Aún no posees {from?.name}</p>}</div>
+                <div className="min-w-0"><p className="font-semibold text-white">{rankLabel(from?.name ?? evolution.fromSkillId, rank)} → {to?.name}</p>{ultimate && <p className="text-xs font-semibold text-amber-200">{evolution.secret ? "Línea secreta · Manas" : "Definitiva"}</p>}{!owns(evolution.fromSkillId) && <p className="text-xs text-slate-300">Aún no posees {from?.name}</p>}</div>
               </div>
               <div className="mt-2 space-y-1 text-xs">
                 <p className="line-clamp-4 text-slate-200" title={combatSummary(from, rank, stats)}><span className="font-bold text-sky-300">Antes:</span> {combatSummary(from, rank, stats)}</p>
                 <p className="line-clamp-4 text-slate-200" title={combatSummary(to, 0, stats)}><span className="font-bold text-emerald-300">Después:</span> {combatSummary(to, 0, stats)}</p>
                 {rank > 0 && owns(evolution.fromSkillId) && <p className="text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}
               </div>
-              <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${to?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>
+              <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${to?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList>{stageSource(evolution.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(evolution.requiredStageIds)}</p>}</div>
               <button type="button" disabled={!available} aria-label={`Evolucionar ${to?.name}`} onClick={() => evolveSkill(evolution.id)} className={`${actionButton} ${available ? "bg-violet-300 text-slate-950 hover:bg-violet-200" : "bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-600"}`}>{available ? "Evolucionar" : "Faltan requisitos"}</button>
             </div>;
           };
           const mine = sortedEvolutions.filter((entry) => entry.available || entry.owned);
           const others = sortedEvolutions.filter((entry) => !(entry.available || entry.owned));
           return <>
-            {mine.length === 0 && <Empty>Aún no posees habilidades que puedan evolucionar. Abajo ves todos los caminos posibles.</Empty>}
+            <OriginManasCard />
+            {secretTeasers.map((evolution) => <div key={evolution.id} className={`${cardBase} border-dashed border-fuchsia-400/50 bg-slate-950/60`}><p className="font-semibold text-fuchsia-100">??? · Línea secreta</p><p className="mt-1 text-xs text-slate-300">Algo despierta en lo más profundo de tu sabiduría. Avanza en la historia para descubrirlo.</p></div>)}
+            {mine.length === 0 && secretTeasers.length === 0 && <Empty>Aún no posees habilidades que puedan evolucionar.</Empty>}
             <div className="grid gap-3 md:grid-cols-2">{mine.map(card)}</div>
-            {others.length > 0 && <details className="rounded-lg border border-slate-700/70 p-2" open={mine.length === 0}><summary className="cursor-pointer text-xs font-semibold text-slate-200">Otras evoluciones: habilidades que aún no posees ({others.length})</summary><div className="mt-3 grid gap-3 md:grid-cols-2">{others.map(card)}</div></details>}
+            {others.length > 0 && <p className="text-xs text-slate-300">{others.length} evoluciones ocultas hasta que obtengas su habilidad de partida.</p>}
           </>;
         })()}
       </div>}

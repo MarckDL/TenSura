@@ -41,7 +41,7 @@ describe("roster and growth", () => {
     expect(allyXpToNext(20)).toBe(1050);
     expect(allyXpToNext(21)).toBe(1200);
     expect(allyPowerFactor(20)).toBeCloseTo(2.52);
-    expect(allyPowerFactor(60)).toBeCloseTo(2.52 + 0.05 * 40);
+    expect(allyPowerFactor(60)).toBeCloseTo(2.52 + 0.08 * 40);
     expect(addAllyXp({ level: 59, xp: 0 }, 1e9)).toEqual({ level: 60, xp: 0 });
   });
   it("every def is coherent: stats, <=4 skills, valid join/evolution/materials, canon unique", () => {
@@ -71,6 +71,8 @@ describe("naming canon allies and slots", () => {
   it("a canon ally unlocks with its stage, has a fixed name and is unique", () => {
     expect(ally().nameAlly("benimaru", "x")).toBe(false);
     useGameStore.setState({ clearedStageIds: ["jura-ogre-village"] });
+    expect(ally().nameAlly("benimaru", "Otro")).toBe(false); // ahora también cuesta almas (600)
+    usePlayerStore.getState().grantCombatRewards({ souls: 600, experience: 0, materials: [], skillIds: [] });
     expect(ally().nameAlly("benimaru", "Otro")).toBe(true);
     expect(ally().allies[0].name).toBe("Benimaru");
     expect(ally().nameAlly("benimaru", "Otro")).toBe(false);
@@ -214,5 +216,55 @@ describe("combat HUD helpers", () => {
     fireEvent.change(screen.getByLabelText(/Escala del HUD/), { target: { value: "1.3" } });
     fireEvent.click(screen.getByLabelText(/Ocultar la ayuda/));
     expect(useHudSettings.getState()).toMatchObject({ scale: 1.3, showHelp: false });
+  });
+});
+
+describe("evoluciones de aliados canon", () => {
+  const chains: Record<string, string[]> = { benimaru: ["benimaru-kijin", "benimaru-oni"], shion: ["shion-kijin", "shion-oni"], shuna: ["shuna-kijin", "shuna-oni"], souei: ["souei-kijin", "souei-oni"], hakurou: ["hakurou-kijin", "hakurou-oni"], kurobe: ["kurobe-kijin", "kurobe-oni"], gobta: ["gobta-hobgoblin", "gobta-champion"], ranga: ["ranga-star", "ranga-divine"], rigur: ["rigur-dragonewt"], gabil: ["gabil-dragonoid"], diablo: ["diablo-noir"], testarossa: ["testarossa-primal"], ultima: ["ultima-primal"], carrera: ["carrera-primal"], hinata: ["hinata-ascended"] };
+  it("todo personaje canon tiene cadena de evolución con etapa real (cap. 5-15) y salto x1,6-x2,7 por paso", () => {
+    const stageById = Object.fromEntries(stages.map((stage) => [stage.id, stage]));
+    for (const [base, ids] of Object.entries(chains)) {
+      let prev = allyDefsById[base];
+      for (const id of ids) {
+        const evo = prev.evolvesTo!;
+        expect(evo.defId, base).toBe(id);
+        const chapter = stageById[evo.stageId!].chapter;
+        expect(chapter, id).toBeGreaterThanOrEqual(5);
+        expect(chapter, id).toBeLessThanOrEqual(15);
+        const next = allyDefsById[id];
+        expect(next.evolvedOnly && next.canonName === prev.canonName).toBe(true);
+        for (const key of ["hp", "str", "mag", "def"] as const) {
+          const ratio = allyStats(id, 30)[key] / allyStats(prev.id, 30)[key];
+          expect(ratio, `${id} ${key}`).toBeGreaterThanOrEqual(1.6);
+          expect(ratio, `${id} ${key}`).toBeLessThanOrEqual(2.7);
+        }
+        prev = next;
+      }
+      expect(prev.evolvesTo).toBeUndefined();
+    }
+  });
+  it("evoluciona solo con etapa ganada, escala en combate y no permite renombrar de nuevo al canon", () => {
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "benimaru", name: "Benimaru", level: 20, xp: 0, role: "companion", buildingId: null }] });
+    const before = buildCompanions(ally().allies)[0].maxHp;
+    expect(ally().evolveAlly("ally-1")).toBe(false);
+    useGameStore.setState({ clearedStageIds: ["jura-orc-lord"] });
+    expect(ally().evolveAlly("ally-1")).toBe(false); // faltan almas y materiales
+    usePlayerStore.getState().grantCombatRewards({ souls: 2500, experience: 0, materials: ["Núcleo de Orc Lord", "Núcleo de Orc Lord", "Núcleo de Orc Lord"], skillIds: [] });
+    expect(ally().evolveAlly("ally-1")).toBe(true);
+    expect(useCityStore.getState().magicules).toBe(2500);
+    expect(usePlayerStore.getState().player.souls.toNumber()).toBe(0);
+    expect(usePlayerStore.getState().player.materials["Núcleo de Orc Lord"]).toBeUndefined();
+    expect(ally().allies[0].defId).toBe("benimaru-kijin");
+    expect(buildCompanions(ally().allies)[0].maxHp / before).toBeCloseTo(2.3, 1);
+    expect(ally().unlockedDefIds()).not.toContain("benimaru-kijin");
+    expect(ally().nameAlly("benimaru", "")).toBe(false);
+  });
+  it("la ficha muestra siempre Evolucionar con requisitos ✓/✗ y el evento de la historia", () => {
+    useAllyStore.setState({ allies: [{ id: "ally-1", defId: "shion", name: "Shion", level: 5, xp: 0, role: "idle", buildingId: null }] });
+    render(<AlliesPanel />);
+    expect(screen.getByRole("button", { name: /Evolucionar a Shion, Kijin/ })).toBeDisabled();
+    const list = screen.getByLabelText("Requisitos de evolución");
+    expect(list).toHaveTextContent("✗ Nivel 20");
+    expect(list).toHaveTextContent("Se desbloquea tras: ganar «Campamento del Orc Lord»");
   });
 });

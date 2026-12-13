@@ -2,6 +2,7 @@ import { useState } from "react";
 import { practiceRequiredProgress } from "../../data/skillProgression";
 import { rankLabel } from "../../data/skillRanks";
 import { skills, skillsById } from "../../data/skills";
+import { sourceText } from "../../data/skillSources";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { PlayerState, SkillCategory } from "../../types/game";
 import { formatDecimal } from "../../utils/decimal";
@@ -30,7 +31,7 @@ function LearningCard({ id }: { id: string }) {
       {claimable && <p className="text-xs font-semibold text-amber-100">Listo para reclamar la habilidad</p>}
     </>}
     {fragments > 0 && <p className="mt-1 text-xs text-fuchsia-200">Fragmentos ×{fragments} (para fusión)</p>}
-    <p className="mt-1 text-xs text-slate-300">{skill.acquisitionDescription}</p>
+    <p className="mt-1 text-xs text-slate-300">{sourceText(id) ?? skill.acquisitionDescription}</p>
   </SkillCard>;
 }
 
@@ -56,7 +57,7 @@ export function SkillLearningPanel() {
           </select>
         </>}
       </div>
-      <p className="mt-1 text-xs text-slate-300">Devora enemigos con Depredador para sumar práctica y fragmentos. Al completar la barra puedes reclamar la habilidad.</p>
+      <p className="mt-1 text-xs text-slate-300">Devora enemigos (toda raza puede; Depredador cura más y roba habilidades) para sumar práctica y fragmentos. Al completar la barra puedes reclamar la habilidad.</p>
       {ids.length === 0
         ? <p className="mt-3 rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-400">Aún no practicas nada. Devora enemigos en combate para empezar.</p>
         : shown.length === 0
@@ -101,7 +102,7 @@ function CodexSection() {
                 <p className="text-[11px] text-sky-200">{categoryLabels[skill.category]} · {actionLabels[skill.actionType]} · MP {formatDecimal(skill.mpCost)} · CD {skill.cooldownTurns}</p></div>
                 <span className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-bold ${isOwned ? "bg-emerald-300 text-slate-950" : "border border-slate-600 text-slate-300"}`}>{isOwned ? "Poseída" : "Bloqueada"}</span></div>
               <p className="mt-1 text-xs text-slate-300">{skill.effectDescription}</p>
-              <p className="mt-1 text-xs text-slate-400">Adquisición: {skill.acquisitionDescription}</p>
+              <p className="mt-1 text-xs text-slate-400">Adquisición: {sourceText(skill.id) ?? skill.acquisitionDescription}</p>
             </div>
           </li>;
         })}

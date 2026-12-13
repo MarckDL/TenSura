@@ -88,7 +88,7 @@ describe("pantalla de habilidades", () => {
     render(<SkillsScreen />);
     fireEvent.click(screen.getByRole("tab", { name: /Rangos/ }));
     const card = screen.getByLabelText("Rango de Rayo Negro: Base").closest("li")!;
-    expect(within(screen.getByLabelText("Rango de Rayo Negro: Base")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Base", "Avanzada", "Superior", "Definitiva"]);
+    expect(within(screen.getByLabelText("Rango de Rayo Negro: Base")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Base", "Avanzada", "Superior", "Trascendida"]);
     expect(within(card).getByRole("button", { name: "Mejorar" })).toBeDisabled();
     expect(within(card).getByLabelText("Requisitos")).toHaveTextContent(/Nivel/);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Fusiones y evoluciones: en el Taller de Habilidades (Tempest).");

@@ -1,11 +1,14 @@
 import { FRAGMENT_BASE_CHANCE, practiceSkillsByEnemyId } from "../data/skillProgression";
+import { deliveredSouls } from "../data/soulRewards";
 import type { StageDef } from "../data/stages";
 import { enemiesById } from "../data/enemies";
 import { useAllyStore } from "../store/useAllyStore";
 import { useCityStore } from "../store/useCityStore";
 import { useGameStore } from "../store/useGameStore";
+import { useMissionStore } from "../store/useMissionStore";
 import { usePlayerStore } from "../store/usePlayerStore";
 import type { CombatRewards, DevourEntry } from "../types/game";
+import { SEED_STAGE_IDS, WILL_SEED, rollWillSeed } from "../data/originManas";
 import { ownedPerk } from "../data/skillEffects";
 import { DEVOUR_HEAL_FRACTION, DEVOUR_RANGE } from "./constants";
 import type { ArenaState } from "./types";
@@ -40,10 +43,17 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
     return { rewards: null };
   }
   const killed = state.actors.filter((actor) => actor.side === "enemy" && (actor.hp <= 0 || actor.state === "dead"));
-  const rewards: CombatRewards = { ...sumRewards(killed.map((actor) => actor.defId)), devoured: [...devourLog] };
+  const summed = sumRewards(killed.map((actor) => actor.defId));
+  const rewards: CombatRewards = { ...summed, souls: deliveredSouls(summed.souls), devoured: [...devourLog] }; // x SOUL_REWARD_MULT, única vez
+  if (SEED_STAGE_IDS.includes(stage.id)) { // Semilla de Voluntad: poca probabilidad, con suerte acumulada (cae segura en la derrota 15)
+    const seed = rollWillSeed(usePlayerStore.getState().player.willSeedPity ?? 0, roll(state.timeMs, 0, stage.id, "seed") / 100);
+    if (seed.drop) rewards.materials = [...rewards.materials, WILL_SEED];
+    usePlayerStore.setState((store) => ({ player: { ...store.player, ...(seed.pity > 0 ? { willSeedPity: seed.pity } : { willSeedPity: undefined }) } }));
+  }
   clearDevourLog();
   usePlayerStore.getState().grantCombatRewards(rewards);
   useGameStore.getState().recordStageClear(stage.id);
+  useMissionStore.getState().recordRun(stage.id, state.timeMs, state.actors.find((actor) => actor.id === "player")?.perks.potionsUsed ?? 0); // desafíos del Tablón
   for (const actor of killed) {
     const unlock = enemiesById[actor.defId].rewards.evolutionUnlockId;
     if (unlock) useGameStore.setState((game) => ({ evolutionUnlockIds: [...new Set([...game.evolutionUnlockIds, unlock])] }));
@@ -54,10 +64,10 @@ export const resolveStage = (state: ArenaState, stage: StageDef): { rewards: Com
   return { rewards };
 };
 
-export const canDevour = (): boolean => {
-  const { skillIds } = usePlayerStore.getState().player;
-  return skillIds.includes("predator") || skillIds.includes("gluttony") || skillIds.includes("beelzebuth");
-};
+// Toda raza puede «absorber» para practicar (sin esto, quien no tiene Depredador no podría aprender nada por práctica).
+// Depredador y su línea solo mejoran la absorción (curación completa, robo de habilidades, etc.); sin ellos la curación es la mitad.
+export const canDevour = (): boolean => true;
+const hasPredatorLine = (ids: string[]): boolean => ["predator", "gluttony", "beelzebuth"].some((id) => ids.includes(id));
 
 // Registro de lo absorbido en la etapa en curso (módulo, no store). devourCorpse lo llena; resolveStage lo copia a
 // rewards.devoured y lo vacía, y también se vacía si el reloj de la arena retrocede (etapa nueva tras huir o perder).
@@ -88,7 +98,7 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
   const store = usePlayerStore.getState();
   const ids = [...store.player.skillIds, ...store.player.intrinsicSkillIds];
   const ranks = store.player.skillRanks;
-  const heal = Math.max(DEVOUR_HEAL_FRACTION, ownedPerk("devourHeal", ids, ranks));
+  const heal = Math.max(hasPredatorLine(ids) ? DEVOUR_HEAL_FRACTION : DEVOUR_HEAL_FRACTION / 2, ownedPerk("devourHeal", ids, ranks));
   const mpBack = ownedPerk("devourMp", ids, ranks);
   const entry: DevourEntry = { enemyId: corpse.defId, practice: {}, fragments: {}, healFraction: heal, mpFraction: mpBack };
 

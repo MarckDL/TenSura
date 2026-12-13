@@ -170,6 +170,6 @@ describe("exportar e importar", () => {
     expect(mixed?.city.workerProgress).toEqual({ c: 5 });
     expect(mixed?.allies.allies).toHaveLength(1);
     expect(mixed?.missions).toEqual({ accepted: {}, completed: [] });
-    expect(mixed?.offline.enabled).toBe(false);
+    expect(mixed).not.toHaveProperty("offline");
   });
 });

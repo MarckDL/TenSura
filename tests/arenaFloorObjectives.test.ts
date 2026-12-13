@@ -4,7 +4,7 @@ import { stepWithAi } from "../src/arena/ai";
 import { createStageRun, objectiveLabel, stepStage } from "../src/arena/stage";
 import { enemiesById } from "../src/data/enemies";
 import { createEnemyActor } from "../src/data/arenaEnemies";
-import { biteFraction, enemyDamageFloor, REGEN_HURT_FACTOR } from "../src/arena/enemyScale";
+import { BOSS_DAMAGE_EXTRA, FINAL_BOSS_TUNING, ENEMY_DAMAGE_EXTRA, biteFraction, enemyDamageFloor, REGEN_HURT_FACTOR } from "../src/arena/enemyScale";
 import type { StageDef } from "../src/data/stages";
 import type { ArenaActor, ArenaInput, ArenaState } from "../src/arena/types";
 
@@ -30,16 +30,16 @@ describe("suelo de daño enemigo -> jugador", () => {
     expect(enemyDamageFloor(boss, tank(), "physical")).toBeGreaterThan(enemyDamageFloor(normal, tank(), "physical"));
   });
 
-  it("floor is 35 % of the nominal bite (45 % boss), halved by resistance at most and capped at 25 % of max HP", () => {
+  it("floor is 35 % of the nominal bite x1,2 (45 % x1,6 boss, 3rd difficulty round), halved by resistance at most and capped at 25 % of max HP", () => {
     const berserker = enemiesById["beastman-berserker"];
     const phobio = enemiesById.phobio;
     const foe = createEnemyActor("beastman-berserker", "n", 0, berserker.recommendedLevel);
     const p = tank({ perks: { level: berserker.recommendedLevel } });
     const full = enemyDamageFloor(foe, p, "physical");
-    expect(full).toBeCloseTo(0.35 * biteFraction(berserker, 0) * 340, 5);
+    expect(full).toBeCloseTo(0.35 * biteFraction(berserker, 0) * 340 * ENEMY_DAMAGE_EXTRA, 5);
     expect(enemyDamageFloor(foe, tank({ perks: { level: berserker.recommendedLevel }, resistances: { physical: 0.9 } }), "physical")).toBeCloseTo(full / 2, 5);
     expect(enemyDamageFloor(foe, tank({ perks: { level: berserker.recommendedLevel }, resistances: { physical: 0.2 } }), "physical")).toBeCloseTo(full * 0.8, 5);
-    expect(enemyDamageFloor(createEnemyActor("phobio", "b", 0, phobio.recommendedLevel), tank({ perks: { level: phobio.recommendedLevel } }), "physical")).toBeCloseTo(0.45 * biteFraction(phobio, 0) * 340, 5);
+    expect(enemyDamageFloor(createEnemyActor("phobio", "b", 0, phobio.recommendedLevel), tank({ perks: { level: phobio.recommendedLevel } }), "physical")).toBeCloseTo(0.45 * biteFraction(phobio, 0) * 340 * BOSS_DAMAGE_EXTRA * FINAL_BOSS_TUNING.phobio.damage, 5); // 4.ª ronda: Phobio x1,1 de daño
     expect(enemyDamageFloor({ ...foe, perks: { damage: 0.2, playerLevel: berserker.recommendedLevel } }, p, "physical")).toBeCloseTo(full * 0.45 / 0.35, 5);
     expect(enemyDamageFloor(foe, tank({ perks: { level: berserker.recommendedLevel }, maxHp: 1e6, stats: { hp: 340, mp: 0, str: 0, mag: 0, def: 0, spd: 0 } }), "physical")).toBeLessThanOrEqual(0.25 * 1e6);
     expect(enemyDamageFloor({ defId: "no-existe", perks: {} }, p, "physical")).toBe(0);
@@ -48,7 +48,7 @@ describe("suelo de daño enemigo -> jugador", () => {
   it("stays easy far above level through the level rule, not through DEF", () => {
     const foe = createEnemyActor("common-slime", "s", 0, 25);
     const weak = enemyDamageFloor(foe, tank(), "physical");
-    expect(weak).toBeLessThan(0.4 * 0.35 * 0.1161 * 340); // un par (nivel efectivo 9) pegaría 0,35 x 11,6 % de la vida; aquí menos de 40 % de eso
+    expect(weak).toBeLessThan(0.4 * 0.35 * 0.1161 * 340 * ENEMY_DAMAGE_EXTRA); // un par (nivel efectivo 9) pegaría 0,35 x 11,6 % de la vida; aquí menos de 40 % de eso
     // la DEF no cambia el suelo: solo el nivel
     expect(enemyDamageFloor(foe, tank({ stats: { hp: 340, mp: 0, str: 0, mag: 0, def: 1, spd: 0 } }), "physical")).toBe(weak);
   });

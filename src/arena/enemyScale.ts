@@ -37,6 +37,26 @@ export const arenaEnemyPower = (enemy: Pick<EnemyDefinition, "kind" | "recommend
 export const DAMAGE_FLOOR_NORMAL = 0.35;
 export const DAMAGE_FLOOR_STRONG = 0.45;
 export const DAMAGE_FLOOR_CAP = 0.25;
+// Ajuste de dificultad (3.ª ronda): el daño de los enemigos sube otro x1,2 (normales) o x1,6 (jefes); el suelo de daño sube igual para que no quede por debajo.
+export const ENEMY_DAMAGE_EXTRA = 1.2;
+export const BOSS_DAMAGE_EXTRA = 1.6;
+// 5.ª ronda (definitivas mucho más fuertes, nota 34): hp de los jefes 16-17 y de los de Verdadero Rey Demonio recalculado con el DPS nuevo (definitivas >= 12x), mismos tiempos objetivo.
+// 4.ª ronda: jefes finales de capítulo (killables o no) con vida y daño propios, escalonados por capítulo. Los niveles 13-17 se calibran con la
+// estimación de DPS de tests/finalBosses.test.ts (jugador con las definitivas en rango 3: Verdadero Rey Demonio hasta el cap. 15 y Slime Divino,
+// stats x10 / MP x9, desde el 16): hp = 0,65 x T x DPS / vida actual; el 0,65 es el tiempo útil con esquiva imperfecta. Tabla en 23-Ajuste-de-dificultad.md.
+// hp multiplica la vida (además de hpScale); damage multiplica el daño de jefe (BOSS_DAMAGE_EXTRA); el suelo de daño sigue topado al 25 % de la vida (x cap en estos jefes) y ENEMY_HIT_CAP al 90 %.
+export const FINAL_BOSS_TUNING: Record<string, { hp: number; damage: number; cap?: number }> = {
+  ifrit: { hp: 1.2, damage: 1.05 }, geld: { hp: 1.25, damage: 1.08 }, phobio: { hp: 1.3, damage: 1.1 },
+  "falmuth-commander": { hp: 1.35, damage: 1.1 }, clayman: { hp: 1.4, damage: 1.12 }, masayuki: { hp: 1.5, damage: 1.15 },
+  zegion: { hp: 240, damage: 1.5, cap: 1.2 }, "veldora-guardian": { hp: 116, damage: 1.5, cap: 1.2 }, leon: { hp: 456, damage: 1.8, cap: 1.4 },
+  velgrynd: { hp: 196, damage: 2.0, cap: 1.5 }, "ludora-marshal": { hp: 1020, damage: 2.2, cap: 1.6 },
+  "guy-crimson": { hp: 2830, damage: 1.8, cap: 1.5 }, velzard: { hp: 2975, damage: 2.3, cap: 1.8 }, milim: { hp: 2975, damage: 2.0, cap: 1.6 }, ivarage: { hp: 5120, damage: 2.0, cap: 1.6 },
+};
+// cap (opcional) multiplica el tope por golpe del suelo/zona (DAMAGE_FLOOR_CAP): sin él el daño de jefe satura en el 25 % de la vida y la regeneración del jugador lo anula.
+export const floorCapOf = (defId: string): number => DAMAGE_FLOOR_CAP * (FINAL_BOSS_TUNING[defId]?.cap ?? 1);
+export const finalBossHp = (defId: string): number => FINAL_BOSS_TUNING[defId]?.hp ?? 1;
+export const damageExtra = (defId: string): number =>
+  enemiesById[defId]?.kind === "boss" ? BOSS_DAMAGE_EXTRA * (FINAL_BOSS_TUNING[defId]?.damage ?? 1) : ENEMY_DAMAGE_EXTRA;
 export const effectiveEnemyLevel = (defId: string, playerLevel?: number): number | undefined => {
   const enemy = enemiesById[defId];
   return enemy ? enemy.recommendedLevel + levelBonus(enemy.recommendedLevel, playerLevel) : undefined;
@@ -54,7 +74,7 @@ export const enemyDamageFloor = (
   const strength = enemy.kind === "boss" || (attacker.perks.damage ?? 0) > 0 ? DAMAGE_FLOOR_STRONG : DAMAGE_FLOOR_NORMAL;
   const resist = 1 - Math.min(0.5, Math.max(0, target.resistances[element] ?? 0));
   const floor = strength * biteFraction(enemy, bonus) * target.maxHp * resist * Math.max(0.25, 1 - 0.04 * over);
-  return Math.min(floor, DAMAGE_FLOOR_CAP * target.maxHp);
+  return Math.min(floor * damageExtra(attacker.defId), floorCapOf(attacker.defId) * target.maxHp);
 };
 
 // Curación pasiva del jugador (regeneración, robo de vida) según el enemigo más fuerte vivo: contra enemigos de bajo nivel cura menos (mín. 50 %).

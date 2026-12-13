@@ -3,7 +3,7 @@ import { activeSynergies } from "../../arena/synergy";
 import { MAX_ACTIVE_SKILLS, MAX_PASSIVE_SKILLS } from "../../utils/combatEngine";
 import { skillsById } from "../../data/skills";
 import { namedSynergies } from "../../data/synergies";
-import { clampRank, RANK_NAMES } from "../../data/skillRanks";
+import { clampRank, RANK_NAMES, rankPowerMult } from "../../data/skillRanks";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { kindTheme, SkillBadge, skillKind } from "../icons/SkillIcons";
 import { categoryAccent } from "./SkillCard";
@@ -61,7 +61,7 @@ export function SkillLoadoutPanel() {
                 {skill ? <SkillBadge kind={skillKind(skill)} size={40} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-dashed border-slate-600 text-slate-500" aria-hidden="true">+</span>}
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate ${name ? "font-semibold text-white" : "text-slate-400"}`}>{name ?? "Vacío"}</span>
-                  {id && <span className="text-[11px] text-slate-300">{rankName(id)}</span>}
+                  {id && <span className="text-[11px] text-slate-300">{rankName(id)} <span className="rounded-full bg-amber-300/15 px-1.5 font-semibold text-amber-200" title="Multiplicador de poder por rango">×{rankPowerMult(player.skillRanks[id])}</span></span>}
                 </span>
               </div>
               {name && (

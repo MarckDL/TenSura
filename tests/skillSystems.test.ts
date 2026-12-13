@@ -58,10 +58,11 @@ describe("Sprint 12 ecosistema de habilidades", () => {
   });
 
   describe("Gluttony -> Beelzebuth", () => {
-    const materials = [...Array(10).fill("Gel de Slime"), ...Array(5).fill("Colmillo de Lobo")];
+    const materials = [...Array(10).fill("Gel de Slime"), ...Array(5).fill("Colmillo de Lobo"), ...Array(6).fill("Cristal Maldito"), "Corona de Clayman", ...Array(3).fill("Núcleo de Orc Lord")];
     const prepare = (skillIds: string[]) => {
       useGameStore.getState().recordVictory("geld", { souls: 0, experience: 0, materials: [], skillIds: [], evolutionUnlockId: "base-evolution-route" });
-      usePlayerStore.getState().grantCombatRewards({ souls: 5000, experience: 1_000_000, materials, skillIds });
+      useGameStore.getState().recordStageClear("walpurgis-clayman");
+      usePlayerStore.getState().grantCombatRewards({ souls: 40000, experience: 1_000_000, materials, skillIds });
     };
 
     it("beelzebuth exists as an ultimate skill", () => {
@@ -70,7 +71,7 @@ describe("Sprint 12 ecosistema de habilidades", () => {
 
     it("evolves Gluttony into Beelzebuth when level, souls and materials suffice", () => {
       prepare(["gluttony"]);
-      expect(usePlayerStore.getState().player.level).toBeGreaterThanOrEqual(20);
+      usePlayerStore.setState((state) => ({ player: { ...state.player, level: 40 } })); // el nivel mínimo (34) lo fija la puerta tardía
       usePlayerStore.getState().evolveSkill("evolve-gluttony-beelzebuth");
       const player = usePlayerStore.getState().player;
       expect(player.skillIds).toContain("beelzebuth");
@@ -82,7 +83,7 @@ describe("Sprint 12 ecosistema de habilidades", () => {
       prepare(["predator"]);
       usePlayerStore.getState().evolveSkill("evolve-gluttony-beelzebuth");
       expect(usePlayerStore.getState().player.skillIds).not.toContain("beelzebuth");
-      expect(usePlayerStore.getState().player.souls.toString()).toBe("5000");
+      expect(usePlayerStore.getState().player.souls.toString()).toBe("40000");
     });
   });
 });

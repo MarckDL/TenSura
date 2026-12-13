@@ -31,12 +31,13 @@ const playStage = (stageId: string, experience: number) => {
 describe("demo balance (bot playthrough)", () => {
   beforeEach(() => usePlayerStore.getState().resetPlayer());
 
-  it("a fresh level 1 character can clear the cave", () => {
-    expect(playStage("jura-cave", 0)).toEqual({ status: "won", level: 1 });
+  // 3.ª ronda (normales vida x1,3 y daño x1,2; jefes vida x1,4 y daño x1,6): el bot simple (no esquiva) necesita 2 niveles en la cueva, 6 en el bosque y 26 con la araña.
+  it("the cave is clearable by the plain bot at level 2 (level 1 loses after the 3rd difficulty round; a real player dodges)", () => {
+    expect(playStage("jura-cave", xpToReach(2))).toEqual({ status: "won", level: 2 });
   });
 
-  it("the forest is clearable at level 4 (the plain bot lost at 3 after the 2nd difficulty round: enemy hp x1.2, damage x1.44)", () => {
-    expect(playStage("jura-forest", xpToReach(4))).toEqual({ status: "won", level: 4 });
+  it("the forest is clearable at level 10 (the plain bot lost at 6-9 after the 6th difficulty round: normal hp x1.25 more)", () => {
+    expect(playStage("jura-forest", xpToReach(10))).toEqual({ status: "won", level: 10 });
   });
 
   it("the leader wolf needs more than a plain bot: it loses at levels 3, 6 and even 8 (the competent bot in balanceBot.test.ts wins at 8)", () => {
@@ -46,8 +47,8 @@ describe("demo balance (bot playthrough)", () => {
     expect(playStage("jura-wolf-lair", xpToReach(8))).toEqual({ status: "lost", level: 8 });
   });
 
-  it("the giant black spider (level 4) is too strong for level 3 but beatable by the plain bot at level 22 (hpScale 2.2 restored) (it does not dodge; deterministic)", () => {
+  it("the giant black spider (level 4) is too strong for level 3 but beatable by the plain bot at level 27 (hpScale 2.2 restored) (it does not dodge; deterministic)", () => {
     expect(playStage("jura-spider-boss", xpToReach(3))).toEqual({ status: "lost", level: 3 });
-    expect(playStage("jura-spider-boss", xpToReach(22))).toEqual({ status: "won", level: 22 });
+    expect(playStage("jura-spider-boss", xpToReach(27))).toEqual({ status: "won", level: 27 });
   });
 });

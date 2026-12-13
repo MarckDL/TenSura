@@ -2,6 +2,7 @@ import type { EnemyDefinition } from "../types/game";
 import { createStats } from "../utils/stats";
 import { endgameEnemies } from "./endgameEnemies";
 import { buildCampaignEnemies } from "./campaignEnemies";
+import { hardBossSouls, normalSouls } from "./soulRewards";
 import { eliteBaseIds, lateEnemies, makeElite } from "./lateEnemies";
 
 export const enemies: EnemyDefinition[] = [
@@ -445,6 +446,8 @@ const stealableSkillsByEnemyId: Record<string, { skillId: string; rank: number }
   "orc-general": [{ skillId: "pain-nullification", rank: 2 }],
 };
 
+for (const enemy of enemies) enemy.rewards.souls = hardBossSouls(enemy.id, enemy.rewards.souls); // jefes difíciles: más almas (soulRewards.ts)
+for (const enemy of enemies) enemy.rewards.souls = normalSouls(enemy.kind, enemy.rewards.souls); // no jefes: x1,3 almas
 for (const enemy of enemies) enemy.stealableSkillIds = stealableSkillIdsByEnemyId[enemy.id] ?? [];
 for (const enemy of enemies) enemy.stealableSkills = stealableSkillsByEnemyId[enemy.id] ?? [];
 

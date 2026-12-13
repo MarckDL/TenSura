@@ -57,6 +57,7 @@ describe("mission board", () => {
 
   it("a recruiting mission says which species it unlocks", () => {
     render(<MissionBoard />);
+    fireEvent.click(screen.getByRole("tab", { name: /2\. Bosque de Jura/ }));
     expect(card("Reclutar al Clan Goblin")).toHaveTextContent("Permite reclutar: Clan Goblin");
   });
 });
