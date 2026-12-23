@@ -8,6 +8,8 @@ export type ArenaInput = {
   dodge: boolean;
   skillSlot: 0 | 1 | 2 | 3 | null;
   devour: boolean;
+  moveX?: number; // solo 3D: dirección analógica en el plano (manda sobre left/right)
+  moveZ?: number;
   potionHp?: boolean; // Q
   potionMp?: boolean; // E
   potionCure?: boolean; // R (antídoto)
@@ -99,6 +101,10 @@ export type ArenaActor = {
   skills: ArenaSkillSpec[];
   regenPctPerSec: number;
   lifetimeMs?: number;
+  z?: number; // profundidad: solo en 3D (su presencia activa apuntado y avisos en el plano)
+  vz?: number;
+  faceX?: number; // 3D: vector hacia donde mira (`facing` es el signo de faceX)
+  faceZ?: number;
 };
 
 export type Projectile = {
@@ -118,6 +124,8 @@ export type Projectile = {
   blastPx?: number;
   blastMult?: number;
   drain?: number;
+  z?: number;
+  vz?: number;
 };
 
 // Campo persistente en el suelo (o aura que sigue a su dueño): daña cada tickMs a los rivales en rangePx.
@@ -134,9 +142,10 @@ export type Field = {
   follow?: boolean;
   debuff?: Debuff;
   drain?: number;
+  z?: number;
 };
 
-export type Corpse = { id: string; defId: string; x: number };
+export type Corpse = { id: string; defId: string; x: number; z?: number };
 
 export type ArenaEvent = {
   type: "hit" | "kill" | "cast" | "corpse" | "howl" | "summon" | "devour" | "potion";
@@ -161,4 +170,6 @@ export type ArenaState = {
   corpses: Corpse[];
   events: ArenaEvent[];
   status: ArenaStatus;
+  depth?: number; // 3D: semiancho del plano (z en [-depth, depth])
+  maxX?: number; // 3D: barrera de oleada
 };

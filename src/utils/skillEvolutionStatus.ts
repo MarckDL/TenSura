@@ -13,7 +13,7 @@ export const stageSource = (stageIds: string[] = []): string | undefined => {
 // Una línea secreta no se muestra hasta superar su etapa de revelación.
 export const evolutionRevealed = (evolution: SkillEvolutionDefinition, clearedStageIds: string[]): boolean => !evolution.secret || clearedStageIds.includes(evolution.secret.revealStageId);
 
-export type EvolutionRequirement = { key: string; label: string; ok: boolean };
+export type EvolutionRequirement = { key: string; label: string; ok: boolean; material?: string };
 
 // Fuente única de requisitos de una evolución de habilidad: el panel los muestra todos y evolveSkill exige exactamente los mismos.
 export const skillEvolutionRequirements = (
@@ -30,7 +30,7 @@ export const skillEvolutionRequirements = (
     { key: "level", label: `Nivel ${player.level}/${evolution.requiredLevel}`, ok: player.level >= evolution.requiredLevel },
     ...(evolution.requiredSkillIds ?? []).map((id) => ({ key: `skill-${id}`, label: `Posees ${skillsById[id]?.name ?? id}`, ok: player.skillIds.includes(id) || player.intrinsicSkillIds.includes(id) })),
     ...(evolution.requiredStageIds ?? []).map((id) => ({ key: `stage-${id}`, label: `Requiere derrotar: ${stages.find((stage) => stage.id === id)?.name ?? id}`, ok: game.clearedStageIds.includes(id) })),
-    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${fmt(line.have)}/${fmt(line.need)}`, ok: line.ok })),
+    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${fmt(line.have)}/${fmt(line.need)}`, ok: line.ok, material: line.material })),
   ];
 };
 

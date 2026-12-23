@@ -1,10 +1,11 @@
 import type { CombatElement } from "../types/game";
 import { potionsById } from "../data/potions";
+import { skillVisuals } from "./skillVisuals";
 import { ATTACK_MS } from "./constants";
 import type { ArenaActor, ArenaEvent, ArenaPart, ArenaState } from "./types";
 
 // Efectos visuales de habilidades. Esta parte es pura (datos); ArenaScene los dibuja con el tiempo de la escena.
-export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex" | "bubbles" | "cone" | "beam"; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
+export type Vfx = { kind: "ring" | "burst" | "column" | "aura" | "vortex" | "bubbles" | "cone" | "beam" | "signature"; skillId?: string; x: number; y: number; color: number; radius: number; durationMs: number; tx?: number; ty?: number };
 
 const COLORS: Record<string, number> = { fire: 0xf97316, dark: 0x8b5cf6, magic: 0x60a5fa, physical: 0xe2e8f0, ice: 0x67e8f9, lightning: 0xfde047, holy: 0xfef08a };
 export const elementColor = (element: CombatElement | string | undefined): number => COLORS[element ?? "physical"] ?? 0xa78bfa;
@@ -59,6 +60,11 @@ export const vfxForEvents = (state: ArenaState, events: ArenaEvent[]): Vfx[] => 
       else if (spec.kind === "buff") out.push({ kind: "aura", x: actor.x, y, color: BUFF_COLOR, radius: 44, durationMs: 600 });
       else if (spec.kind === "summon") out.push({ kind: "ring", x: actor.x - actor.facing * 40, y, color: SUMMON_COLOR, radius: 60, durationMs: 500 });
       for (const extra of spec.extra ?? []) out.push(...(extra.kind === "heal" ? healVfx(extra, actor, y) : partVfx(extra, actor, state, y)));
+      const visual = skillVisuals[spec.id];
+      if (visual) {
+        const ahead = spec.field?.aheadPx ?? (spec.dashPx ? -spec.dashPx / 2 : spec.arc === "front" ? spec.rangePx / 2 : spec.kind === "projectile" ? 60 : 0);
+        out.push({ kind: "signature", skillId: spec.id, x: actor.x + actor.facing * ahead, y, color: visual.colors[0], radius: visual.size, durationMs: visual.durationMs, tx: actor.facing });
+      }
     } else if (event.type === "hit" && event.targetId && event.combo !== undefined) {
       const target = state.actors.find((candidate) => candidate.id === event.targetId);
       if (target) out.push({ kind: "burst", x: target.x, y: target.y - 36, color: event.combo === 2 ? 0xfb923c : 0xffffff, radius: event.combo === 2 ? 30 : 16, durationMs: event.combo === 2 ? 200 : 140 });

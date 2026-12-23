@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useUpdates } from "../../store/useUpdates";
 import { CombatScreen } from "../City/CombatScreen";
 import { TempestScreen } from "../City/TempestScreen";
 import { BookIcon, BustIcon, GearIcon, HouseIcon, SwordsIcon } from "../icons/NavIcons";
@@ -17,6 +18,11 @@ const views = [
 
 export function GameScreen() {
   const [viewId, setViewId] = useState<(typeof views)[number]["id"]>("tempest");
+  const updateAvailable = useUpdates((s) => s.status === "available");
+  useEffect(() => {
+    const { autoCheck, check } = useUpdates.getState();
+    if (autoCheck) void check();
+  }, []);
   const Screen = views.find((view) => view.id === viewId)!.screen;
 
   return (
@@ -42,6 +48,9 @@ export function GameScreen() {
               );
             })}
           </nav>
+          {updateAvailable && (
+            <button type="button" onClick={() => setViewId("settings")} className="rounded-full border border-amber-300/60 bg-amber-300/10 px-2.5 py-0.5 text-xs font-semibold text-amber-200 hover:bg-amber-300/20">Nueva versión</button>
+          )}
           <div className="ml-auto"><ResourceBar /></div>
         </div>
       </header>

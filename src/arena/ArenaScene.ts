@@ -8,6 +8,8 @@ import { readKeyboard } from "./input";
 import type { ArenaRunner } from "./runner";
 import { objectiveLabel } from "./stage";
 import { summonShapeByDefId } from "./summons";
+import { drawSkillFx, drawTrail } from "./drawSkillFx";
+import { skillVisuals, visualOfProjectile } from "./skillVisuals";
 import { elementColor, slashFor, slashPoints, vfxForEvents, type Vfx } from "./vfx";
 import { ArenaAudio } from "../audio/arenaAudio";
 import { allyShape, playerShape } from "./actorShapes";
@@ -35,6 +37,8 @@ const hudBars = (hp: number, maxHp: number, mp: number, maxMp: number) => ({ hpR
 const toColor = (css: string): number => Number.parseInt(css.replace("#", ""), 16);
 const mono11 = { fontFamily: "monospace", fontSize: "11px", color: "#e2e8f0", stroke: "#0f172a", strokeThickness: 3 };
 const COMBO_PIP_COLORS: Record<string, number> = { hit: 0xfbbf24, shot: 0x38bdf8, sweep: 0xef4444, charge: 0xf97316, leap: 0xa78bfa };
+
+const prefersReducedMotion = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 export class ArenaScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
@@ -175,6 +179,8 @@ export class ArenaScene extends Phaser.Scene {
       const dir = projectile.vx >= 0 ? -1 : 1;
       for (let i = 3; i >= 1; i--) g.fillStyle(color, 0.18 * (4 - i)).fillCircle(projectile.x + dir * i * 12, projectile.y - 28, 9 - i * 1.5);
       g.fillStyle(0xffffff, 0.9).fillCircle(projectile.x, projectile.y - 28, 4).fillStyle(color, 0.8).fillCircle(projectile.x, projectile.y - 28, 9);
+      const visual = visualOfProjectile(projectile.id);
+      if (visual && !prefersReducedMotion()) drawTrail(g, visual, projectile.x, projectile.y - 28, -dir);
     }
     for (const field of state.fields ?? []) {
       // Campo persistente o aura: elipse pulsante en el suelo que dura lo que el campo.
@@ -182,7 +188,11 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(elementColor(field.element), pulse).fillEllipse(field.x, state.floorY - 4, field.rangePx * 2, 26);
       g.lineStyle(2, elementColor(field.element), 0.6).strokeEllipse(field.x, state.floorY - 4, field.rangePx * 2, 26);
     }
-    for (const effect of vfxForEvents(state, events)) this.effects.push({ ...effect, t0: this.time.now });
+    for (const effect of vfxForEvents(state, events)) {
+      this.effects.push({ ...effect, t0: this.time.now });
+      const visual = effect.skillId ? skillVisuals[effect.skillId] : undefined;
+      if (visual?.shake && !prefersReducedMotion()) this.cameras.main.shake(visual.durationMs / 3, visual.shake);
+    }
     this.effects = this.effects.filter((effect) => this.time.now - effect.t0 < effect.durationMs);
     for (const effect of this.effects) this.drawEffect(effect, g);
 
@@ -191,7 +201,7 @@ export class ArenaScene extends Phaser.Scene {
       const color = popupColor(popup);
       const text = this.add.text(popup.x, popup.y, popup.text, { fontFamily: "monospace", fontSize: popup.kind === "finisher" ? "24px" : "16px", color, stroke: "#0f172a", strokeThickness: 3 }).setOrigin(0.5).setDepth(11);
       this.tweens.add({ targets: text, y: popup.y - 36, alpha: 0, duration: 650, ease: "Cubic.easeOut", onComplete: () => text.destroy() });
-      if (popup.shake) this.cameras.main.shake(popup.kind === "hurt" ? 120 : 70, popup.kind === "hurt" ? 0.006 : 0.003);
+      if (popup.shake && !prefersReducedMotion()) this.cameras.main.shake(popup.kind === "hurt" ? 120 : 70, popup.kind === "hurt" ? 0.006 : 0.003);
     }
 
     const labels = analysisLabels(state);
@@ -303,6 +313,11 @@ export class ArenaScene extends Phaser.Scene {
   private drawEffect(effect: Vfx & { t0: number }, g: Phaser.GameObjects.Graphics): void {
     const p = Math.min(1, (this.time.now - effect.t0) / effect.durationMs);
     const alpha = 1 - p;
+    if (effect.kind === "signature") {
+      const visual = skillVisuals[effect.skillId ?? ""];
+      if (visual) drawSkillFx(g, visual, effect.x, effect.y, effect.tx ?? 1, p, prefersReducedMotion());
+      return;
+    }
     if (effect.kind === "vortex") {
       // Depredador: un agujero negro se traga los restos y una estela de energía vuelve hacia ti.
       const shrink = 1 - p * 0.8;

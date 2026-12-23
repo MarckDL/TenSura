@@ -11,9 +11,13 @@ import { costStatus } from "../../utils/costStatus";
 import { kindTheme, SkillBadge, skillKind } from "../icons/SkillIcons";
 import { categoryAccent } from "./SkillCard";
 import "./skills.css";
+import { MaterialTip } from "./MaterialTip";
 
-const Req = ({ ok, children }: { ok: boolean; children: string }) =>
-  <li className={`rounded-full border px-2 py-0.5 ${ok ? "border-emerald-400/40 text-emerald-300" : "border-rose-400/40 text-rose-300"}`}><span aria-hidden="true">{ok ? "✓" : "✗"} </span><span className="sr-only">{ok ? "Cumple: " : "Falta: "}</span>{children}</li>;
+const Req = ({ ok, children, material }: { ok: boolean; children: string; material?: string }) => {
+  const body = <><span aria-hidden="true">{ok ? "✓" : "✗"} </span><span className="sr-only">{ok ? "Cumple: " : "Falta: "}</span>{children}</>;
+  const className = `rounded-full border px-2 py-0.5 ${ok ? "border-emerald-400/40 text-emerald-300" : "border-rose-400/40 text-rose-300"}`;
+  return material ? <MaterialTip as="li" name={material} className={className}>{body}</MaterialTip> : <li className={className}>{body}</li>;
+};
 
 // Rangos de habilidad: barra de 4 pasos, comparación Ahora/Después, requisitos y botón Mejorar.
 export function RankPanel() {
@@ -49,7 +53,7 @@ export function RankPanel() {
           <p className="mt-2 text-xs text-slate-300">Ahora: {combatSummary(skill, rank, stats)}</p>
           {!maxed && <p className="text-xs text-emerald-200">Después: {combatSummary(skill, rank + 1, stats)}</p>}
           {status && cost && <ul aria-label="Requisitos" className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-            {status.lines.map((line) => <Req key={line.label} ok={line.ok}>{`${line.label} ${line.have}/${line.need}`}</Req>)}
+            {status.lines.map((line) => <Req key={line.label} ok={line.ok} material={line.material}>{`${line.label} ${line.have}/${line.need}`}</Req>)}
             <Req ok={levelOk}>{`Nivel ${player.level}/${cost.requiresLevel}`}</Req>
             {cost.requiresStageId && <Req ok={!locked}>{`Derrotar: ${stages.find((stage) => stage.id === cost.requiresStageId)?.name ?? cost.requiresStageId}`}</Req>}
           </ul>}

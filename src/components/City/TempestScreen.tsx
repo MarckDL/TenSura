@@ -13,6 +13,7 @@ import { buildingArt } from "../icons/BuildingArt";
 import { AnvilIcon, BookIcon, BustIcon, CoinsIcon, FlaskIcon, FlaskFuseIcon, HammerIcon, ScrollIcon } from "../icons/NavIcons";
 import { useAllyStore } from "../../store/useAllyStore";
 import { Banner, fmt } from "../UI/PanelParts";
+import { MaterialTip } from "../UI/MaterialTip";
 import { CornerFrame } from "../UI/CornerFrame";
 import { Tabs } from "../UI/Tabs";
 import { GettingStarted } from "../Game/GettingStarted";
@@ -46,7 +47,9 @@ export function BuildingCard({ building, open, onOpen }: { building: BuildingDef
       {next && status && (
         <ul className="flex flex-wrap gap-1 text-xs" aria-label={`Costo de ${building.name}`}>
           {status.lines.map((line) => (
-            <li key={line.label} className={`rounded px-1.5 py-0.5 ${line.ok ? "bg-emerald-900/70 text-emerald-200" : "bg-rose-900/70 text-rose-200"}`}>{line.label} {fmt(line.have)}/{fmt(line.need)}</li>
+            line.material
+              ? <MaterialTip key={line.label} as="li" name={line.material} className={`rounded px-1.5 py-0.5 ${line.ok ? "bg-emerald-900/70 text-emerald-200" : "bg-rose-900/70 text-rose-200"}`}>{line.label} {fmt(line.have)}/{fmt(line.need)}</MaterialTip>
+              : <li key={line.label} className={`rounded px-1.5 py-0.5 ${line.ok ? "bg-emerald-900/70 text-emerald-200" : "bg-rose-900/70 text-rose-200"}`}>{line.label} {fmt(line.have)}/{fmt(line.need)}</li>
           ))}
         </ul>
       )}

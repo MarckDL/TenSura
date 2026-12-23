@@ -103,7 +103,8 @@ const getPlayerResistance = (state: CombatState, element: "physical" | "fire" | 
   const total = resistanceIds.reduce((sum, skillId) => {
     const skill = skillsById[skillId];
     const effect = skill?.combatEffect;
-    return sum + (hasPassive(state, skillId) && effect?.kind === "resistance" ? effect.percent : 0);
+    const list = effect?.kind === "multi" ? effect.effects : effect ? [effect] : [];
+    return sum + (hasPassive(state, skillId) ? list.reduce((total, part) => total + (part.kind === "resistance" && part.element === element ? part.percent : 0), 0) : 0);
   }, 0);
   return Math.min(0.9, total);
 };

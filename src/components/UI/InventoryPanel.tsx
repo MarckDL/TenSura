@@ -7,6 +7,7 @@ import { potionsById } from "../../data/potions";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { EquipmentSlot } from "../../types/game";
 import { formatDecimal } from "../../utils/decimal";
+import { materialSources } from "../../data/materialSources";
 import { getOwnedItems, getOwnedMaterials } from "../../utils/inventory";
 import { compareWithEquipped, contributionLines, DiffChips, EquippedPanel, slotLabels } from "./EquippedPanel";
 
@@ -85,7 +86,7 @@ export function InventoryPanel() {
       <EquippedPanel compact />
       <section aria-label="Detalle del objeto" className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
         {!selected && <p className="text-sm text-slate-400">Elige un objeto para ver su detalle y compararlo con lo que llevas puesto.</p>}
-        {selected?.kind === "material" && <><h3 className="font-semibold text-white">{selected.name}</h3><p className="mt-1 text-sm text-slate-300">Material · {selected.quantity} en la mochila. Se usa para fabricar, mejorar e intercambiar.</p></>}
+        {selected?.kind === "material" && <><h3 className="font-semibold text-white">{selected.name}</h3><p className="mt-1 text-sm text-slate-300">Material · {selected.quantity} en la mochila. Se usa para fabricar, mejorar e intercambiar.</p><p className="mt-1 text-xs text-cyan-100">Dónde conseguirlo: {materialSources(selected.name)}</p></>}
         {selectedPotion && <><h3 className="font-semibold text-white">{selectedPotion.name} <span className="text-xs text-cyan-200">×{selected?.quantity}</span></h3><p className="mt-1 text-sm text-slate-300">{selectedPotion.description}</p><p className="mt-1 text-xs text-slate-400">Se usa en combate con Q (vida) o E (maná).</p></>}
         {selectedItem && (() => {
           const equipped = isEquipped(selectedItem.id);

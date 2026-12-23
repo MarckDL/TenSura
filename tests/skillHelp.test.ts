@@ -10,11 +10,11 @@ describe("combatSummary", () => {
     expect(combatSummary(skillsById["predator"])).toMatch(/L/);
   });
   it("describes an active projectile skill with its mp and cooldown", () => {
-    expect(combatSummary(skillsById["black-ray"])).toMatch(/proyectil de dark de poder 25, atraviesa a todos/);
+    expect(combatSummary(skillsById["black-ray"])).toMatch(/proyectil de dark de poder 60, atraviesa a todos/);
     expect(combatSummary(skillsById["ultrasonic-waves"])).toMatch(/pierde 40 % de velocidad/);
   });
   it("describes resistance and regeneration passives", () => {
-    expect(combatSummary(skillsById["fire-resistance"])).toMatch(/30 % menos daño fire/i);
+    expect(combatSummary(skillsById["fire-resistance"])).toMatch(/35 % menos daño fire/i);
     expect(combatSummary(skillsById["regenerative-body"])).toMatch(/5 % de la vida por segundo/);
   });
   it("is honest when a skill has no combat effect", () => {

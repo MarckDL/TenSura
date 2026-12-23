@@ -5,6 +5,7 @@ import { materialSellValues } from "../../data/materialEconomy";
 import { useCityStore } from "../../store/useCityStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { CoinsIcon, SoulFlameIcon } from "../icons/NavIcons";
+import { MaterialTip } from "./MaterialTip";
 import { Banner, Empty, fmt } from "./PanelParts";
 
 export function MaterialExchangePanel() {
@@ -28,7 +29,7 @@ export function MaterialExchangePanel() {
           const price = Math.floor(unitPrice * bonus);
           return <div key={material} className="flex items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-slate-950/60 p-3 sm:flex-col sm:items-stretch">
             <div className="min-w-0 sm:flex-1">
-              <p className="font-semibold text-white">{material}</p>
+              <p className="font-semibold text-white"><MaterialTip name={material}>{material}</MaterialTip></p>
               <p className="mt-1 text-xs text-slate-300">Posees <span className="font-semibold tabular-nums text-slate-100">{fmt(materials[material] ?? 0)}</span> · <span className="inline-flex items-center gap-1 text-violet-200"><SoulFlameIcon size={12} />{fmt(price)} Almas c/u</span></p>
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-2 sm:mt-auto">

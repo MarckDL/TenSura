@@ -27,7 +27,7 @@ describe("fusion panel", () => {
     const preview = screen.getByLabelText("Vista previa");
     expect(preview).toHaveTextContent("Rayo Negro + Aliento de Llamas");
     expect(preview).toHaveTextContent("330 almas");
-    expect(preview).toHaveTextContent(/proyectil de fire 24/);
+    expect(preview).toHaveTextContent(/proyectil de fire 40/);
   });
 
   it("explains why a fusion is not possible and disables the button", () => {
@@ -75,9 +75,9 @@ describe("fusion panel · what improves", () => {
     render(<FusionPanel />);
     pick("black-ray", "flame-breath");
     const preview = screen.getByLabelText("Vista previa");
-    expect(preview).toHaveTextContent("Rayo Negro: poder 25");
-    expect(preview).toHaveTextContent("Aliento de Llamas: poder 30");
-    expect(preview).toHaveTextContent("Híbrida: poder total 44");
+    expect(preview).toHaveTextContent("Rayo Negro: poder 60");
+    expect(preview).toHaveTextContent("Aliento de Llamas: poder 50");
+    expect(preview).toHaveTextContent("Híbrida: poder total 88");
     expect(preview).toHaveTextContent(/recarga \d+ s/);
     expect(preview).toHaveTextContent("Cada parte conserva el 80 % de su poder");
   });

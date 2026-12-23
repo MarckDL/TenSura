@@ -57,14 +57,36 @@ const SHAPE: Record<Shape, (p: number, fam: Layer[]) => Layer[]> = {
 };
 
 const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
-const PARTIAL = [1.5, 1.335, 2, 1.26, 1.682, 2.5]; // intervalo del parcial extra: cada habilidad suena distinta aunque comparta familia y forma
+
+// Motivo propio de cada habilidad: ritmo x melodía x ruido de ataque. Código de distancia 2 (dos habilidades cualesquiera difieren en al menos dos de los tres),
+// así se distinguen de oído aunque compartan familia y forma.
+export const RHYTHMS = [[0], [0, 0.08], [0, 0.2], [0, 0.06, 0.12], [0, 0.14, 0.2], [0, 0.05, 0.26], [0, 0.11, 0.22, 0.33], [0, 0.04, 0.08, 0.12], [0, 0.18, 0.24, 0.3], [0, 0.09, 0.3], [0, 0.26, 0.31]];
+export const CONTOURS = [[0, 4, 7, 12], [12, 7, 4, 0], [0, 7, 0, 7], [0, -5, -10, -12], [0, 1, 0, 1], [7, 0, 12, 5], [0, 12, 0, -12], [0, 3, 6, 9], [5, 5, 5, 17], [0, -2, 5, -7], [10, 3, 8, 1]];
+const NOISES: [BiquadFilterType, number][] = [["highpass", 6000], ["highpass", 2500], ["bandpass", 3500], ["bandpass", 1600], ["bandpass", 700], ["lowpass", 3000], ["lowpass", 900], ["lowpass", 300], ["notch", 1200], ["peaking", 2200], ["bandpass", 5200]];
+const WAVES: OscillatorType[] = ["sine", "triangle", "square", "sawtooth"];
+export const motifOf = (id: string): { rhythm: number; contour: number; noise: number } => {
+  const i = Object.keys(SKILL_SFX).indexOf(id);
+  const rhythm = i % 11;
+  const contour = Math.floor(i / 11) % 11;
+  return { rhythm, contour, noise: (rhythm + contour) % 11 };
+};
+const motifLayers = (id: string, pitch: number): Layer[] => {
+  const { rhythm, contour, noise } = motifOf(id);
+  const wave = WAVES[(rhythm + 2 * contour) % WAVES.length];
+  const short = rhythm % 2 === 0;
+  const [type, freq] = NOISES[noise];
+  const root = 330 * Math.min(1.6, Math.max(0.6, pitch));
+  return [
+    ...RHYTHMS[rhythm].map((at, step) => { const f = root * 2 ** (CONTOURS[contour][step] / 12); return t(wave, f, short ? f : f * 1.06, short ? 0.07 : 0.16, wave === "square" || wave === "sawtooth" ? 0.08 : 0.16, at, short ? 0.003 : 0.03); }),
+    n(type, freq, freq * (contour % 2 ? 0.5 : 1.6), 0.05 + 0.012 * noise, 0.16, RHYTHMS[rhythm][RHYTHMS[rhythm].length - 1], 2),
+  ];
+};
 
 export const skillSfxLayers = (id: string, [family, shape, pitch, big]: Row): Layer[] => {
   const h = hash(id);
   const p = pitch * (0.95 + (h % 100) / 1000);
   const base = SHAPE[shape](p, FAMILY[family](p, big ? 1.6 : 1));
-  const color = t("sine", 440 * p * PARTIAL[h % PARTIAL.length], 440 * p * PARTIAL[h % PARTIAL.length] * 0.8, 0.22, 0.05, 0.02);
-  const layers = [...base, color];
+  const layers = [...base, ...motifLayers(id, pitch)];
   if (!big) return layers;
   // Definitivas: capa 1 = carga ascendente; capa 2 = el efecto + impacto grave; cola de ruido a modo de reverb.
   return [t("sine", 100 * p, 520 * p, 0.5, 0.2, 0, 0.3), n("bandpass", 300 * p, 2400 * p, 0.5, 0.14, 0, 2), ...shift(layers, 0.45), t("sine", 90 * p, 30 * p, 0.9, 0.4, 0.5), n("lowpass", 1800, 200, 1.4, 0.1, 0.55, 0.7)];

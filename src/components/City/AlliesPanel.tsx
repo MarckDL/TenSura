@@ -7,6 +7,7 @@ import { buildings, buildingsById } from "../../data/buildings";
 import { missionsById } from "../../data/missions";
 import { AllyPortrait } from "../icons/AllyPortrait";
 import { fmt } from "../UI/PanelParts";
+import { MaterialTip } from "../UI/MaterialTip";
 import { Select } from "../UI/Select";
 import { MagiculeOrbIcon, StatIcon } from "../icons/NavIcons";
 import { ArenaSkillIcon } from "../icons/SkillIcons";
@@ -24,12 +25,15 @@ function PriceChips({ price, label }: { price: AllyPrice; label: string }) {
   const magicules = useCityStore((state) => state.magicules);
   const souls = usePlayerStore((state) => state.player.souls);
   const materials = usePlayerStore((state) => state.player.materials);
-  const rows: [boolean, string][] = [
+  const rows: [boolean, string, string?][] = [
     [magicules >= price.magicules, `${fmt(price.magicules)} magículas`],
     ...(price.souls > 0 ? [[souls.gte(price.souls), `${fmt(price.souls)} almas`] as [boolean, string]] : []),
-    ...Object.entries(price.materials).map(([name, amount]) => [(materials[name]?.toNumber() ?? 0) >= amount, `${amount} × ${name} (tienes ${fmt(materials[name]?.toNumber() ?? 0)})`] as [boolean, string]),
+    ...Object.entries(price.materials).map(([name, amount]) => [(materials[name]?.toNumber() ?? 0) >= amount, `${amount} × ${name} (tienes ${fmt(materials[name]?.toNumber() ?? 0)})`, name] as [boolean, string, string]),
   ];
-  return <ul aria-label={label} className="flex flex-wrap gap-1 text-xs">{rows.map(([ok, text]) => <li key={text} className={`rounded border px-1.5 py-0.5 ${ok ? "border-emerald-400/50 text-emerald-200" : "border-rose-400/50 text-rose-200"}`}>{ok ? "✓" : "✗"} {text}</li>)}</ul>;
+  return <ul aria-label={label} className="flex flex-wrap gap-1 text-xs">{rows.map(([ok, text, material]) => {
+    const className = `rounded border px-1.5 py-0.5 ${ok ? "border-emerald-400/50 text-emerald-200" : "border-rose-400/50 text-rose-200"}`;
+    return material ? <MaterialTip key={text} as="li" name={material} className={className}>{ok ? "✓" : "✗"} {text}</MaterialTip> : <li key={text} className={className}>{ok ? "✓" : "✗"} {text}</li>;
+  })}</ul>;
 }
 
 const workText = (member: AllyInstance) => {

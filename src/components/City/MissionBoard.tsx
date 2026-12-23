@@ -11,17 +11,21 @@ import { useMissionStore } from "../../store/useMissionStore";
 import { rankLabel, rankOf, rankText } from "../../utils/itemRank";
 import { AnvilIcon, BookIcon, BustIcon, FlaskIcon, HammerIcon, MagiculeOrbIcon, SoulFlameIcon, UpArrowIcon } from "../icons/NavIcons";
 import { fmt } from "../UI/PanelParts";
+import { MaterialTip } from "../UI/MaterialTip";
 import { ChapterCarousel } from "../UI/ChapterCarousel";
 
 const chip = "inline-flex items-center gap-1 rounded bg-slate-900/70 px-1.5";
-const Chip = ({ icon, children, tone = "" }: { icon: ReactNode; children: ReactNode; tone?: string }) => <span className={`${chip} ${tone}`}><span aria-hidden="true">{icon}</span>{children}</span>;
+const Chip = ({ icon, children, tone = "", material }: { icon: ReactNode; children: ReactNode; tone?: string; material?: string }) => {
+  const body = <><span aria-hidden="true">{icon}</span>{children}</>;
+  return material ? <MaterialTip name={material} className={`${chip} ${tone}`}>{body}</MaterialTip> : <span className={`${chip} ${tone}`}>{body}</span>;
+};
 
 const Reward = ({ mission }: { mission: MissionDef }) => {
   const { reward } = mission;
   const parts: ReactNode[] = [
     reward.souls ? <span key="s" className="inline-flex items-center gap-1"><SoulFlameIcon size={14} />{fmt(reward.souls)} almas</span> : null,
     reward.magicules ? <span key="m" className="inline-flex items-center gap-1"><MagiculeOrbIcon size={14} />{fmt(reward.magicules)} magículas</span> : null,
-    ...Object.entries(reward.materials ?? {}).map(([name, amount]) => <Chip key={name} icon={<HammerIcon size={12} />}>{amount}× {name}</Chip>),
+    ...Object.entries(reward.materials ?? {}).map(([name, amount]) => <Chip key={name} icon={<HammerIcon size={12} />} material={name}>{amount}× {name}</Chip>),
     ...Object.entries(reward.items ?? {}).map(([id, amount]) => {
       const item = itemsById[id];
       return <Chip key={id} icon={<AnvilIcon size={12} />} tone={item ? rankText[rankOf(item)] : ""}>{amount > 1 ? `${amount}× ` : ""}{item?.name ?? id}{item ? ` · ${rankLabel[rankOf(item)]}` : ""}</Chip>;

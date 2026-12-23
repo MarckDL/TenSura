@@ -5,11 +5,12 @@ import { HUD_SCALES, useHudSettings } from "../../store/useHudSettings";
 import { useAudioSettings } from "../../store/useAudioSettings";
 import { audio } from "../../audio/audioEngine";
 import { PersistencePanel } from "../UI/PersistencePanel";
+import { UpdatesSection } from "../UI/UpdatesSection";
 
 export function SettingsScreen() {
   const resetPlayer = usePlayerStore((state) => state.resetPlayer);
   const wipeAll = usePersistenceStore((state) => state.wipeAll);
-  const { scale, showHelp, setScale, setShowHelp } = useHudSettings();
+  const { scale, showHelp, combat3d, setScale, setShowHelp, setCombat3d } = useHudSettings();
   const sound = useAudioSettings();
   const sliders = [["master", "Volumen general"], ["sfx", "Efectos"], ["music", "Música"]] as const;
   const test = () => {
@@ -20,6 +21,7 @@ export function SettingsScreen() {
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <h2 className="text-xl font-bold text-white">Ajustes</h2>
       <PersistencePanel />
+      <UpdatesSection />
       <section className="rounded-xl border border-slate-700 p-4" aria-label="Interfaz de combate">
         <h3 className="font-semibold text-white">Interfaz de combate</h3>
         <p className="mt-1 text-sm text-slate-400">Tamaño del HUD (barras, habilidades y aliados) y ayuda de teclas. En combate, Esc o P abre el menú de pausa.</p>
@@ -30,6 +32,7 @@ export function SettingsScreen() {
             </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!showHelp} onChange={(event) => setShowHelp(!event.target.checked)} /> Ocultar la ayuda de teclas al empezar</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={combat3d} onChange={(event) => setCombat3d(event.target.checked)} /> Combate 3D (cap. 1–5)</label>
         </div>
       </section>
       <section className="rounded-xl border border-slate-700 p-4" aria-label="Sonido">

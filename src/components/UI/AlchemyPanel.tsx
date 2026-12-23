@@ -4,6 +4,7 @@ import { brewPotion, buyHerb, buyPotion, sellPotion } from "../../store/potionAc
 import { usePlayerStore } from "../../store/usePlayerStore";
 import { FlaskIcon } from "../icons/NavIcons";
 import { Banner, Chip, ChipList, fmt, goldButton } from "./PanelParts";
+import { MaterialTip } from "./MaterialTip";
 
 const card = "flex flex-col rounded-lg border border-lime-400/25 bg-slate-950/60 p-3";
 const sellButton = "rounded-md border border-lime-300/60 px-3 py-2 text-xs font-bold text-lime-100 hover:bg-lime-300/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:text-slate-400";
@@ -33,7 +34,7 @@ export function AlchemyPanel() {
         {Object.entries(herbOffers).map(([name, price]) => {
           const canBuy = player.souls.gte(price);
           return <div key={name} className={card}>
-            <p className="font-semibold text-white">{name} <span className="text-xs font-normal text-slate-300">· Posees {fmt(player.materials[name] ?? 0)}</span></p>
+            <p className="font-semibold text-white"><MaterialTip name={name}>{name}</MaterialTip> <span className="text-xs font-normal text-slate-300">· Posees {fmt(player.materials[name] ?? 0)}</span></p>
             <p className="mt-1 text-xs text-slate-300">Material de alquimia.</p>
             <div className="mt-auto pt-3"><button type="button" disabled={!canBuy} onClick={() => setMessage(buyHerb(name) ? `${name} comprada.` : "Faltan Almas.")} className={goldButton}>{canBuy ? `Comprar · ${fmt(price)} Almas` : `Faltan Almas (${fmt(price)})`}</button></div>
           </div>;
@@ -49,7 +50,7 @@ export function AlchemyPanel() {
             <p className="font-semibold text-white">{potionsById[recipe.potionId].name}</p>
             <div className="mt-2">
               <ChipList label={`Ingredientes de ${potionsById[recipe.potionId].name}`}>
-                {mats.map((entry) => <Chip key={entry.name} ok={entry.ok}>{`${entry.name} ${fmt(entry.have ?? 0)}/${fmt(entry.amount)}`}</Chip>)}
+                {mats.map((entry) => <Chip key={entry.name} ok={entry.ok} material={entry.name}>{`${entry.name} ${fmt(entry.have ?? 0)}/${fmt(entry.amount)}`}</Chip>)}
                 <Chip ok={soulsOk}>{`Almas ${fmt(player.souls)}/${fmt(recipe.souls)}`}</Chip>
               </ChipList>
             </div>

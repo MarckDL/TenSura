@@ -37,14 +37,14 @@ export const rollWillSeed = (pity: number, roll01: number): { drop: boolean; pit
 export const originManasRevealed = (player: Pick<PlayerState, "skillIds" | "intrinsicSkillIds" | "skillRanks">): boolean =>
   [...player.skillIds, ...player.intrinsicSkillIds].some((id) => skillsById[id]?.category === "ultimate" && id !== ORIGIN_MANAS_ID && (player.skillRanks[id] ?? 0) >= MAX_RANK);
 
-export type OriginRequirement = { key: string; label: string; ok: boolean };
+export type OriginRequirement = { key: string; label: string; ok: boolean; material?: string };
 export const originManasRequirements = (player: PlayerState, clearedStageIds: string[], runs: Record<string, StageRun>): OriginRequirement[] => {
   const cost = costStatus({ souls: ORIGIN_SOULS, materials: { [WILL_SEED]: 1 } }, player);
   return [
     { key: "new", label: "Aún no despertado", ok: !player.skillIds.includes(ORIGIN_MANAS_ID) },
     { key: "level", label: `Nivel ${player.level}/${ORIGIN_LEVEL}`, ok: player.level >= ORIGIN_LEVEL },
     ...trialStatus(clearedStageIds, runs).map((step) => ({ key: `trial-${step.stageId}`, label: `Prueba: ${step.label}`, ok: step.ok })),
-    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${line.have}/${line.need}`, ok: line.ok })),
+    ...cost.lines.map((line) => ({ key: `cost-${line.label}`, label: `${line.label} ${line.have}/${line.need}`, ok: line.ok, material: line.material })),
   ];
 };
 

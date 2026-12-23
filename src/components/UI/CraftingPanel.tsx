@@ -12,6 +12,7 @@ import { ItemIcon } from "../icons/ItemIcons";
 import { AnvilIcon } from "../icons/NavIcons";
 import { Banner, Chip, ChipList, Column, Empty, fmt, goldButton, slotLabel } from "./PanelParts";
 import type { EquipmentSlot, ItemDefinition, RecipeDefinition, StatKey } from "../../types/game";
+import { MaterialTip } from "./MaterialTip";
 
 type Filter = "all" | EquipmentSlot;
 const filters: { id: Filter; label: string }[] = [{ id: "all", label: "Todos" }, { id: "weapon", label: "Armas" }, { id: "armor", label: "Armaduras" }, { id: "accessory", label: "Accesorios" }];
@@ -45,7 +46,7 @@ export function RecipeCard({ recipe, onCrafted }: { recipe: RecipeDefinition; on
     <p className="mt-2 text-xs text-slate-300">{recipe.description}</p>
     <div className="mb-3 mt-2 space-y-1">
       <ChipList label={`Materiales de ${recipe.name}`}>
-        {materials.map((entry) => <Chip key={entry.material} ok={entry.ok}>{`${entry.material} ${entry.have}/${fmt(entry.required)}`}</Chip>)}
+        {materials.map((entry) => <Chip key={entry.material} ok={entry.ok} material={entry.material}>{`${entry.material} ${entry.have}/${fmt(entry.required)}`}</Chip>)}
         <Chip ok={enoughSouls}>{`Almas ${fmt(player.souls)}/${fmt(recipe.soulCost)}`}</Chip>
       </ChipList>
       <ChipList label={`Requisitos de ${recipe.name}`}>
@@ -87,7 +88,7 @@ export function UpgradeCard({ item }: { item: ItemDefinition }) {
     {!maxed && <div className="mb-3 mt-2 space-y-1">
       <ChipList label={`Coste de mejorar ${item.name}`}>
         <Chip ok={enoughSouls}>{`Almas ${fmt(player.souls)}/${fmt(cost.souls)}`}</Chip>
-        {materialOk.map((entry) => <Chip key={entry.material} ok={entry.ok}>{`${entry.material} ${fmt(player.materials[entry.material] ?? 0)}/${fmt(entry.required)}`}</Chip>)}
+        {materialOk.map((entry) => <Chip key={entry.material} ok={entry.ok} material={entry.material}>{`${entry.material} ${fmt(player.materials[entry.material] ?? 0)}/${fmt(entry.required)}`}</Chip>)}
       </ChipList>
       <ChipList label={`Requisitos de mejora de ${item.name}`}>
         <Chip ok={levelOk}>{`Nivel ${cost.playerLevel}`}</Chip>

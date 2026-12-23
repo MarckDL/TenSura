@@ -21,9 +21,45 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm ${{ matrix.script }}
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: electron-${{ matrix.os }}
+          path: |
             release/*.AppImage
             release/*.deb
             release/*.exe
+
+  # Tauri publica la release con los nombres que busca el actualizador (-linux.AppImage y -win.exe).
+  # Electron queda solo como artefacto de CI hasta retirarlo.
+  tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: pnpm tauri:build
+      - name: Nombrar artefactos
+        shell: bash
+        run: |
+          mkdir out; v=${GITHUB_REF_NAME#v}; b=src-tauri/target/release/bundle
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp $b/nsis/*.exe "out/TenSura-$v-win.exe"
+          else
+            cp $b/appimage/*.AppImage "out/TenSura-$v-linux.AppImage"
+            cp $b/deb/*.deb "out/TenSura-$v-linux.deb"
+          fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*

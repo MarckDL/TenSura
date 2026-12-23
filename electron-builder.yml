@@ -1,7 +1,7 @@
 appId: com.tensura.incremental
 productName: TenSura
 directories: { output: release }
-files: [dist/**, desktop/main.cjs, desktop/preload.cjs, desktop/icon.png, package.json]
+files: [dist/**, desktop/main.cjs, desktop/preload.cjs, desktop/updater.cjs, desktop/icon.png, package.json]
 extraMetadata: { main: desktop/main.cjs }
 linux:
   target: [AppImage, deb]

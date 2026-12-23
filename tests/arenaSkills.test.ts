@@ -93,7 +93,7 @@ describe("real-time skills", () => {
     };
     const base = Math.floor(75 * ENEMY_DAMAGE_MULT); // el daño enemigo al jugador lleva el multiplicador de dificultad
     expect(damageTaken([])).toBe(base);
-    expect(Math.abs(damageTaken(["fire-resistance"]) - base * 0.7)).toBeLessThanOrEqual(2); // la resistencia se aplica antes del multiplicador y el redondeo admite ±2
+    expect(Math.abs(damageTaken(["fire-resistance"]) - base * 0.65)).toBeLessThanOrEqual(2); // la resistencia se aplica antes del multiplicador y el redondeo admite ±2
   });
 });
 

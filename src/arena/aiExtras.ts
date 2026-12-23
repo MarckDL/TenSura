@@ -2,6 +2,7 @@ import { arenaEnemyDefs, type ArenaEnemyDef } from "../data/arenaEnemies";
 import { enemiesById } from "../data/enemies";
 import { ATTACK_MS, DODGE_MS } from "./constants";
 import { levelBonus } from "./enemyScale";
+import { dist, face, heading, zOf, type Zone } from "./plane";
 import { strikeZone } from "./sim";
 import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 import type { ComboStep, EnemyCombo } from "./aiTypes";
@@ -17,6 +18,25 @@ export const roll = (seed: string): number => {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
   return ((h >>> 0) % 1000) / 1000;
+};
+
+// Entrada de movimiento hacia `to` (o alejándose). En 2D solo left/right; en 3D además el vector del plano,
+// deslizando por el borde si huye contra la pared lateral.
+export const go = (actor: ArenaActor, to: { x: number; z?: number }, away = false, depth?: number): Pick<ArenaInput, "left" | "right" | "moveX" | "moveZ"> => {
+  if (actor.z === undefined) return { left: away ? to.x > actor.x : to.x < actor.x, right: away ? to.x < actor.x : to.x > actor.x };
+  const sign = away ? -1 : 1;
+  const len = dist(actor, to) || 1;
+  let x = (sign * (to.x - actor.x)) / len, z = (sign * (zOf(to) - actor.z)) / len;
+  if (away && depth !== undefined && Math.abs(actor.z) > depth - 40 && z * actor.z > 0) { z = 0; x = x >= 0 ? 1 : -1; }
+  return { left: x < 0, right: x > 0, moveX: x, moveZ: z };
+};
+
+// 3D: persiguiendo desde lejos, cada enemigo abre su propio ángulo para rodear en vez de ir en fila.
+export const circle = (actor: ArenaActor, move: ReturnType<typeof go>, gap: number): ReturnType<typeof go> => {
+  if (move.moveX === undefined) return move;
+  const angle = (roll(`${actor.id}|circle`) - 0.5) * 2 * Math.min(1, gap / 150);
+  const x = move.moveX * Math.cos(angle) - move.moveZ! * Math.sin(angle), z = move.moveX * Math.sin(angle) + move.moveZ! * Math.cos(angle);
+  return { left: x < 0, right: x > 0, moveX: x, moveZ: z };
 };
 
 const cd = (actor: ArenaActor, key: string): number => actor.cooldownsMs[key] ?? 0;
@@ -41,9 +61,9 @@ export const isDebuffed = (target: ArenaActor): boolean => target.buffs.some((bu
 // Objetivo del enemigo: el más cercano; los oportunistas prefieren al herido (el de menos vida) a menos de 1,3 x su alcance.
 export const pickTarget = (actor: ArenaActor, state: ArenaState, def: ArenaEnemyDef | undefined): ArenaActor | undefined => {
   const foes = foesOf(actor, state);
-  const near = foes.reduce<ArenaActor | undefined>((best, foe) => (!best || Math.abs(foe.x - actor.x) < Math.abs(best.x - actor.x) ? foe : best), undefined);
+  const near = foes.reduce<ArenaActor | undefined>((best, foe) => (!best || dist(foe, actor) < dist(best, actor) ? foe : best), undefined);
   if (!def?.opportunist) return near;
-  const weak = foes.filter((foe) => isWounded(foe) && Math.abs(foe.x - actor.x) <= aggroOf(actor, def) * 1.3);
+  const weak = foes.filter((foe) => isWounded(foe) && dist(foe, actor) <= aggroOf(actor, def) * 1.3);
   return weak.reduce<ArenaActor | undefined>((best, foe) => (!best || foe.hp / foe.maxHp < best.hp / best.maxHp ? foe : best), undefined) ?? near;
 };
 
@@ -52,14 +72,20 @@ export const pickTarget = (actor: ArenaActor, state: ArenaState, def: ArenaEnemy
 export const flankInput = (actor: ArenaActor, target: ArenaActor, state: ArenaState, def: ArenaEnemyDef): ArenaInput | null => {
   if (!def.flank) return null;
   const group = state.actors
-    .filter((other) => other.side === actor.side && alive(other) && arenaEnemyDefs[other.defId]?.flank && Math.abs(other.x - target.x) <= aggroOf(other, arenaEnemyDefs[other.defId]))
+    .filter((other) => other.side === actor.side && alive(other) && arenaEnemyDefs[other.defId]?.flank && dist(other, target) <= aggroOf(other, arenaEnemyDefs[other.defId]))
     .sort((a, b) => (a.id < b.id ? -1 : 1));
   const slot = group.findIndex((other) => other.id === actor.id);
   if (group.length < 2 || slot < 0) return null;
+  if (actor.z !== undefined) { // 3D: cada uno a un ángulo del círculo alrededor del objetivo
+    if (dist(actor, target) <= def.attackRange) return null;
+    const angle = Math.PI / 2 + (slot * 2 * Math.PI) / group.length;
+    const spot = { x: target.x + Math.cos(angle) * def.attackRange * 0.85, z: zOf(target) + Math.sin(angle) * def.attackRange * 0.85 };
+    return { ...NO_INPUT, ...go(actor, spot) };
+  }
   const side = slot % 2 === 0 ? -1 : 1;
   const goal = target.x + side * def.attackRange * 0.85;
   const wrongSide = (actor.x - target.x) * side < 0;
-  if (!wrongSide && Math.abs(target.x - actor.x) <= def.attackRange) return null; // ya en su lado y a tiro: ataca
+  if (!wrongSide && dist(target, actor) <= def.attackRange) return null; // ya en su lado y a tiro: ataca
   if (Math.abs(goal - actor.x) <= 6) return null;
   return { ...NO_INPUT, left: goal < actor.x, right: goal > actor.x };
 };
@@ -68,8 +94,9 @@ export const flankInput = (actor: ArenaActor, target: ArenaActor, state: ArenaSt
 export const repositionInput = (actor: ArenaActor, target: ArenaActor, state: ArenaState, def: ArenaEnemyDef): ArenaInput | null => {
   if (!def.reposition || !def.kite || !def.castRangePx) return null;
   const desired = Math.floor(state.timeMs / def.reposition.everyMs) % 2 ? def.kite.minPx * 1.15 : def.castRangePx * 0.85;
-  const gap = Math.abs(target.x - actor.x) - desired;
+  const gap = dist(target, actor) - desired;
   if (Math.abs(gap) <= 15) return NO_INPUT;
+  if (actor.z !== undefined) return { ...NO_INPUT, ...go(actor, target, gap < 0, state.depth) };
   const toward = target.x > actor.x;
   const goRight = gap > 0 ? toward : !toward;
   const cornered = goRight ? actor.x >= state.width - 80 : actor.x <= 80;
@@ -134,11 +161,11 @@ export const advanceCombo = (actor: ArenaActor, target: ArenaActor, def: ArenaEn
   if (actor.flags.gWinding || actor.flags.winding || cd(actor, "cNext") > 0 || actor.state === "attack" || actor.state === "dodge") return;
   const step = def.combos[actor.perks.cIdx]?.steps[actor.perks.cStep];
   if (!step) return endCombo(actor, def);
-  const distance = Math.abs(target.x - actor.x);
+  const distance = dist(target, actor);
   const dir = target.x >= actor.x ? 1 : -1;
   if (step.kind === "hit") {
     if (distance > def.attackRange * 1.6) return endCombo(actor, def); // el objetivo se alejó: el combo se rompe
-    actor.facing = dir;
+    faceTo(actor, target);
     actor.flags.winding = true;
     actor.cooldownsMs.windup = step.telegraphMs ?? 220;
     actor.cooldownsMs.attack = 0;
@@ -149,12 +176,13 @@ export const advanceCombo = (actor: ArenaActor, target: ArenaActor, def: ArenaEn
     actor.cooldownsMs.cNext = step.telegraphMs ?? 250;
   } else if (step.kind === "leap") {
     if (distance > 520) return endCombo(actor, def);
-    startGround(actor, -2, target.x - step.radiusPx, target.x + step.radiusPx, step.telegraphMs, target.x);
+    startGround(actor, -2, target.x - step.radiusPx, target.x + step.radiusPx, step.telegraphMs, target.x, circleZone(actor, target, step.radiusPx), zOf(target));
     actor.perks.gmult = step.damageMult;
   } else {
-    actor.facing = dir;
+    faceTo(actor, target);
     const end = actor.x + dir * step.lengthPx;
-    startGround(actor, -2, Math.min(actor.x, end) - (step.kind === "sweep" ? 0 : 20), Math.max(actor.x, end), step.telegraphMs, step.kind === "charge" ? Math.max(0, end) : undefined);
+    const zone = lineZone(actor, step.lengthPx);
+    startGround(actor, -2, Math.min(actor.x, end) - (step.kind === "sweep" ? 0 : 20), Math.max(actor.x, end), step.telegraphMs, step.kind === "charge" ? Math.max(0, zone?.bx ?? end) : undefined, zone, zone?.bz);
     actor.perks.gmult = step.damageMult;
   }
   actor.perks.cStep += 1;
@@ -163,21 +191,37 @@ export const advanceCombo = (actor: ArenaActor, target: ArenaActor, def: ArenaEn
 // --- Ataques con aviso en el suelo (areaCast del mago y moves de jefe) ---
 // Estado: flags.gWinding + cooldownsMs.gWind (aviso) + perks.gx0/gx1 (zona fijada al empezar) + perks.gmove (índice en def.moves, -1 = areaCast) + perks.gland (salto).
 export const GROUND_GAP_MS = 900; // pausa de ataque normal tras un golpe de zona
-const startGround = (actor: ArenaActor, move: number, x0: number, x1: number, telegraphMs: number, land?: number): void => {
+const startGround = (actor: ArenaActor, move: number, x0: number, x1: number, telegraphMs: number, land?: number, zone?: Zone, landZ?: number): void => {
   actor.flags.gWinding = true;
   actor.cooldownsMs.gWind = telegraphMs;
-  actor.perks = { ...actor.perks, gx0: x0, gx1: x1, gmove: move, gland: land ?? -1 };
+  actor.perks = { ...actor.perks, gx0: x0, gx1: x1, gmove: move, gland: land ?? -1, ...(zone ? { gax: zone.ax, gaz: zone.az, gbx: zone.bx, gbz: zone.bz, gzr: zone.r, glandz: landZ ?? 0 } : {}) };
+};
+
+const LINE_HALF_WIDTH = 55; // px: mitad del ancho de un barrido o carga en 3D
+const circleZone = (actor: ArenaActor, at: ArenaActor, r: number): Zone | undefined =>
+  actor.z === undefined ? undefined : { ax: at.x, az: zOf(at), bx: at.x, bz: zOf(at), r };
+const lineZone = (actor: ArenaActor, length: number): Zone | undefined => {
+  if (actor.z === undefined) return undefined;
+  const dir = heading(actor);
+  return { ax: actor.x, az: actor.z, bx: actor.x + dir.x * length, bz: actor.z + dir.z * length, r: LINE_HALF_WIDTH };
+};
+// Zona de un aviso en curso (solo 3D).
+export const zoneOf = (foe: ArenaActor): Zone | undefined =>
+  foe.perks.gzr === undefined ? undefined : { ax: foe.perks.gax, az: foe.perks.gaz, bx: foe.perks.gbx, bz: foe.perks.gbz, r: foe.perks.gzr };
+const faceTo = (actor: ArenaActor, target: ArenaActor): void => {
+  if (actor.z === undefined) actor.facing = target.x >= actor.x ? 1 : -1;
+  else face(actor, target.x - actor.x || 0.001, zOf(target) - actor.z);
 };
 
 // Decide (con el actor ya clonado) si empieza un ataque de zona. La vida manda: cada movimiento solo se activa por debajo de su hpBelow.
 export const beginGround = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): void => {
   if (actor.flags.gWinding || actor.flags.slam || actor.flags.winding || actor.state === "attack" || actor.state === "dodge") return;
-  const distance = Math.abs(target.x - actor.x);
+  const distance = dist(target, actor);
   const ratio = actor.hp / actor.maxHp;
   const cast = def.areaCast;
   if (cast && cd(actor, "areaCast") <= 0 && distance <= cast.rangePx) {
     actor.cooldownsMs.areaCast = cast.cooldownMs;
-    startGround(actor, -1, target.x - cast.radiusPx, target.x + cast.radiusPx, cast.telegraphMs);
+    startGround(actor, -1, target.x - cast.radiusPx, target.x + cast.radiusPx, cast.telegraphMs, undefined, circleZone(actor, target, cast.radiusPx));
     return;
   }
   const dir = target.x >= actor.x ? 1 : -1;
@@ -190,13 +234,13 @@ export const beginGround = (actor: ArenaActor, target: ArenaActor, def: ArenaEne
     }
     if (move.kind === "sweep" && distance <= move.lengthPx * 0.9) {
       actor.cooldownsMs[`mv${index}`] = move.cooldownMs;
-      actor.facing = dir;
-      startGround(actor, index, dir > 0 ? actor.x - 20 : actor.x - move.lengthPx, dir > 0 ? actor.x + move.lengthPx : actor.x + 20, move.telegraphMs);
+      faceTo(actor, target);
+      startGround(actor, index, dir > 0 ? actor.x - 20 : actor.x - move.lengthPx, dir > 0 ? actor.x + move.lengthPx : actor.x + 20, move.telegraphMs, undefined, lineZone(actor, move.lengthPx));
       return;
     }
     if (move.kind === "leap" && distance >= move.minPx && distance <= move.rangePx) {
       actor.cooldownsMs[`mv${index}`] = move.cooldownMs;
-      startGround(actor, index, target.x - move.radiusPx, target.x + move.radiusPx, move.telegraphMs, target.x);
+      startGround(actor, index, target.x - move.radiusPx, target.x + move.radiusPx, move.telegraphMs, target.x, circleZone(actor, target, move.radiusPx), zOf(target));
       return;
     }
   }
@@ -211,13 +255,14 @@ export const resolveGround = (state: ArenaState): ArenaState => {
     const move = index >= 0 ? def?.moves?.[index] : undefined;
     const hit = index === -2 ? { power: 0, mult: boss.perks.gmult ?? 1, element: "physical" as const }
       : move && move.kind !== "barrier" ? { power: 0, mult: move.damageMult, element: "physical" as const } : def?.areaCast ? { power: def.areaCast.power, mult: 1, element: def.areaCast.element } : null;
-    if (hit) next = strikeZone(next, boss.id, boss.perks.gx0, boss.perks.gx1, hit.power, hit.element, hit.mult);
+    if (hit) next = strikeZone(next, boss.id, boss.perks.gx0, boss.perks.gx1, hit.power, hit.element, hit.mult, zoneOf(boss));
     const land = boss.perks.gland;
     next = {
       ...next,
       actors: next.actors.map((actor) => actor.id !== boss.id ? actor : {
         ...actor,
         x: land >= 0 ? Math.min(next.width, Math.max(0, land)) : actor.x,
+        ...(land >= 0 && actor.z !== undefined ? { z: boss.perks.glandz } : {}),
         flags: { ...actor.flags, gWinding: false },
         cooldownsMs: { ...actor.cooldownsMs, attack: Math.max(actor.cooldownsMs.attack ?? 0, index === -2 ? COMBO_GAP_MS : GROUND_GAP_MS), ...(index === -2 ? { cNext: COMBO_GAP_MS } : {}) },
       }),
@@ -246,12 +291,12 @@ export const patternStep = (actor: ArenaActor, def: ArenaEnemyDef): "fast" | "he
 export const heavySlot = (actor: ArenaActor): number => actor.skills.findIndex((spec) => spec.id.endsWith("-slam"));
 
 const strikeReady = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): boolean =>
-  Math.abs(target.x - actor.x) <= def.attackRange && cd(actor, "attack") <= 0 && actor.state !== "attack";
+  dist(target, actor) <= def.attackRange && cd(actor, "attack") <= 0 && actor.state !== "attack";
 
 // ¿Empieza ahora el ataque cargado en área del jefe? (paso "heavy" del patrón, objetivo a distancia de golpe, sin otro aviso en curso)
 const startsSlam = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): boolean =>
   patternStep(actor, def) === "heavy" && !!def.pattern?.heavy && !actor.flags.slam && cd(actor, "attack") <= 0 && actor.state !== "attack"
-  && Math.abs(target.x - actor.x) <= def.pattern.heavy.radiusPx * 0.85;
+  && dist(target, actor) <= def.pattern.heavy.radiusPx * 0.85;
 
 // ¿Empieza el aviso de un ataque normal? (no en mitad de un combo, ni mientras ya avisa)
 const startsWindup = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef): boolean =>
@@ -260,14 +305,17 @@ const startsWindup = (actor: ArenaActor, target: ArenaActor, def: ArenaEnemyDef)
 const incomingShot = (actor: ArenaActor, state: ArenaState) =>
   state.projectiles.find((shot) => {
     const owner = state.actors.find((candidate) => candidate.id === shot.ownerId);
-    const dx = Math.abs(shot.x - actor.x);
-    return owner && (owner.side === "enemy") !== (actor.side === "enemy") && (shot.vx > 0) === (actor.x > shot.x) && dx <= EVADE_WINDOW_PX && dx >= 30;
+    const gap = dist(shot, actor);
+    const vx = shot.vx, vz = shot.vz ?? 0;
+    const rx = actor.x - shot.x, rz = zOf(actor) - zOf(shot);
+    const approaching = vx * rx + vz * rz > 0 && Math.abs(vx * rz - vz * rx) / (Math.hypot(vx, vz) || 1) <= 40;
+    return owner && (owner.side === "enemy") !== (actor.side === "enemy") && approaching && gap <= EVADE_WINDOW_PX && gap >= 30;
   });
 
 // Decisiones que anulan la persecución normal; null si no hay ninguna (decideEnemy sigue con su lógica de siempre).
 export const behaviorInput = (actor: ArenaActor, target: ArenaActor, state: ArenaState, def: ArenaEnemyDef): ArenaInput | null => {
-  const away = { left: target.x > actor.x, right: target.x < actor.x };
-  const toward = { left: target.x < actor.x, right: target.x > actor.x };
+  const away = go(actor, target, true, state.depth);
+  const toward = go(actor, target);
 
   if (actor.flags.gWinding) return NO_INPUT; // quieto: es el aviso del ataque de zona
   // Entre golpe y golpe de un combo se queda quieto (la pausa deja leer el aviso del siguiente); los disparos sí salen.

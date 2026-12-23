@@ -37,7 +37,7 @@ function OriginManasCard() {
       <div className="min-w-0"><p className="font-semibold text-white">{seed.name}</p><p className="text-xs font-semibold text-amber-200">Línea secreta universal · Manas</p></div>
     </div>
     <p className="mt-2 text-xs text-slate-200">{seed.description} No consume tus definitivas. La Semilla de Voluntad la sueltan Veldora (cap. 13) y Leon (cap. 14) con poca probabilidad: tras 15 derrotas seguidas sin ella cae segura.</p>
-    <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${seed.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList></div>
+    <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${seed.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok} material={requirement.material}>{requirement.label}</Chip>)}</ChipList></div>
     <button type="button" disabled={!ready} aria-label={`Despertar ${seed.name}`} onClick={() => awaken()} className={`${actionButton} ${ready ? "bg-amber-300 text-slate-950 hover:bg-amber-200" : "bg-slate-800 text-slate-300"}`}>Despertar</button>
   </div>;
 }
@@ -121,7 +121,7 @@ export function SkillLabPanel() {
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-amber-300/50 bg-slate-900 text-amber-200"><SkillIcon skill={skillsById[last.toSkillId]} size={30} /></span>
                 <div className="min-w-0"><p className="font-semibold text-white">{[id, ...route.map((step) => step.toSkillId)].map((skillId) => skillsById[skillId]?.name ?? skillId).join(" → ")}</p><p className="text-xs font-semibold text-amber-200">Ruta definitiva · {ready ? "Lista para avanzar" : `${steps.filter((entry) => entry.requirements.every((requirement) => requirement.ok)).length}/${steps.length} pasos listos`}</p></div>
               </div>
-              {steps.map(({ step, requirements }) => <div key={step.id} className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-100">{skillsById[step.toSkillId]?.name}</p><ChipList label={`Requisitos de ${skillsById[step.toSkillId]?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList>{stageSource(step.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(step.requiredStageIds)}</p>}</div>)}
+              {steps.map(({ step, requirements }) => <div key={step.id} className="mt-3"><p className="mb-1 text-xs font-semibold text-slate-100">{skillsById[step.toSkillId]?.name}</p><ChipList label={`Requisitos de ${skillsById[step.toSkillId]?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok} material={requirement.material}>{requirement.label}</Chip>)}</ChipList>{stageSource(step.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(step.requiredStageIds)}</p>}</div>)}
             </div>;
           })}
         </div>
@@ -149,7 +149,7 @@ export function SkillLabPanel() {
                 <p className="line-clamp-4 text-slate-200" title={combatSummary(to, 0, stats)}><span className="font-bold text-emerald-300">Después:</span> {combatSummary(to, 0, stats)}</p>
                 {rank > 0 && owns(evolution.fromSkillId) && <p className="text-amber-200">El rango {rankLabel("", rank).replace(" · ", "")} de {from?.name} se pierde al evolucionar.</p>}
               </div>
-              <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${to?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok}>{requirement.label}</Chip>)}</ChipList>{stageSource(evolution.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(evolution.requiredStageIds)}</p>}</div>
+              <div className="mb-3 mt-2"><ChipList label={`Requisitos de ${to?.name}`}>{requirements.map((requirement) => <Chip key={requirement.key} ok={requirement.ok} material={requirement.material}>{requirement.label}</Chip>)}</ChipList>{stageSource(evolution.requiredStageIds) && <p className="mt-1 text-[11px] text-amber-200">Se consigue tras: {stageSource(evolution.requiredStageIds)}</p>}</div>
               <button type="button" disabled={!available} aria-label={`Evolucionar ${to?.name}`} onClick={() => evolveSkill(evolution.id)} className={`${actionButton} ${available ? "bg-violet-300 text-slate-950 hover:bg-violet-200" : "bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-600"}`}>{available ? "Evolucionar" : "Faltan requisitos"}</button>
             </div>;
           };

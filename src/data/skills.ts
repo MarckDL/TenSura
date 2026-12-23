@@ -1,6 +1,6 @@
 import type { SkillDefinition } from "../types/game";
 import { decimal } from "../utils/decimal";
-import { skillEffectPatches } from "./skillEffects";
+import { multi, resist, skillEffectPatches, stat } from "./skillEffects";
 import { chainPatches, chainSkills } from "./skillChains";
 import { mechanicPatches } from "./skillMechanics";
 
@@ -208,24 +208,24 @@ export const skills: SkillDefinition[] = [
   intrinsic("elemental-body", "Cuerpo Elemental", "Convierte parte del cuerpo en energía elemental.", ["elemental", "spirit"]),
 ].map((definition) => {
   const configured: Record<string, Partial<SkillDefinition>> = {
-    "physical-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.3 } },
-    "fire-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "fire", percent: 0.3 } },
+    "physical-resistance": { implemented: true, combatEffect: resist("physical", 0.3) },
+    "fire-resistance": { implemented: true, combatEffect: resist("fire", 0.35) },
     "regenerative-body": { implemented: true, combatEffect: { kind: "regeneration", percentMaxHp: 0.05 } },
-    "great-sage": { implemented: true, actionType: "passive", combatEffect: { kind: "advisor" } },
-    degenerate: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
-    fusionist: { implemented: true, actionType: "passive", combatEffect: { kind: "utility", utilityId: "fusion" } },
+    "great-sage": { implemented: true, actionType: "passive", combatEffect: multi({ kind: "advisor" }, stat("mag", 0.06), stat("mp", 0.12)), effectDescription: "Gran Sabio: analiza a los enemigos, +6 % de magia y +12 % de MP." },
+    degenerate: { implemented: true, actionType: "passive", combatEffect: multi({ kind: "utility", utilityId: "fusion" }, stat("mag", 0.15)), effectDescription: "Degenerate: fusiona y separa habilidades en el Taller; +15 % de magia." },
+    fusionist: { implemented: true, actionType: "passive", combatEffect: multi({ kind: "utility", utilityId: "fusion" }, stat("mp", 0.25)), effectDescription: "Fusionist: fusiona habilidades en el Taller; +25 % de MP." },
     "predator": { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 2, power: decimal(20), element: "magic", combatEffect: { kind: "analysis" } },
     "black-ray": { implemented: true, actionType: "active", mpCost: decimal(20), cooldownTurns: 2, power: decimal(25), element: "dark" },
     cloning: { implemented: true, actionType: "active", mpCost: decimal(30), cooldownTurns: 5, power: decimal(0), runtimeEffectId: "cloning" },
     "flame-breath": { implemented: true, actionType: "active", mpCost: decimal(10), cooldownTurns: 2, power: decimal(30), element: "fire", runtimeEffectId: "flame-breath" },
-    healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 3, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.2, allies: true }, runtimeEffectId: "healer" },
-    "body-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.15 }, runtimeEffectId: "body-armor" },
-    "scale-armor": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.2 }, runtimeEffectId: "scale-armor" },
+    healer: { implemented: true, actionType: "active", mpCost: decimal(15), cooldownTurns: 5, power: decimal(0), combatEffect: { kind: "heal", percentMaxHp: 0.2, allies: true }, runtimeEffectId: "healer" },
+    "body-armor": { implemented: true, combatEffect: multi(resist("physical", 0.15), stat("def", 0.1)), runtimeEffectId: "body-armor", effectDescription: "Armadura corporal: 15 % menos daño físico y +10 % de defensa." },
+    "scale-armor": { implemented: true, combatEffect: multi(resist("physical", 0.18), resist("fire", 0.1)), runtimeEffectId: "scale-armor", effectDescription: "Escamas: 18 % menos daño físico y 10 % menos de fuego." },
     "magic-resistance": { implemented: true, combatEffect: { kind: "resistance", element: "magic", percent: 0.3 }, runtimeEffectId: "magic-resistance" },
-    "dragon-skin": { implemented: true, combatEffect: { kind: "resistance", element: "physical", percent: 0.5 }, runtimeEffectId: "dragon-skin" },
-    "elemental-body": { implemented: true, combatEffect: { kind: "resistance", element: "fire", percent: 0.2 }, runtimeEffectId: "elemental-body" },
-    "goblin-vitality": { implemented: true, combatEffect: { kind: "stat-buff", stat: "hp", percent: 0.1 }, runtimeEffectId: "goblin-vitality" },
-    "human-adaptability": { implemented: true, runtimeEffectId: "human-adaptability", effectDescription: "Aprendes rápido: ganas un 5 % más de experiencia." },
+    "dragon-skin": { implemented: true, combatEffect: multi(resist("physical", 0.2), resist("dark", 0.1)), runtimeEffectId: "dragon-skin", effectDescription: "Piel de dragón: 20 % menos daño físico y 10 % menos oscuro." },
+    "elemental-body": { implemented: true, combatEffect: multi(resist("fire", 0.2), resist("magic", 0.12)), runtimeEffectId: "elemental-body", effectDescription: "Cuerpo elemental: 20 % menos daño de fuego y 12 % menos mágico." },
+    "goblin-vitality": { implemented: true, combatEffect: { kind: "stat-buff", stat: "hp", percent: 0.2 }, runtimeEffectId: "goblin-vitality" },
+    "human-adaptability": { implemented: true, runtimeEffectId: "human-adaptability", combatEffect: { kind: "stat-buff", stat: "hp", percent: 0.17 }, effectDescription: "Aprendes rápido: ganas un 5 % más de experiencia y tienes +17 % de vida." },
   };
   const defaults: Partial<SkillDefinition> = definition.actionType === "active"
     ? { mpCost: decimal(10), cooldownTurns: 2, power: decimal(20), element: definition.compatibilityTags.includes("fire") ? "fire" : definition.compatibilityTags.includes("dark") || definition.compatibilityTags.includes("shadow") ? "dark" : definition.compatibilityTags.includes("magic") || definition.compatibilityTags.includes("spirit") ? "magic" : "physical" }

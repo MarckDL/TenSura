@@ -93,10 +93,10 @@ const powerNote = (spec: { power: number; element: string }, stats?: { str: numb
 const summarize = (skill: SkillDefinition, rank = 0, stats?: { str: number; mag: number }): string => {
   const m = rankPassiveMult(rank);
   const effect = skill.combatEffect;
-  if (skill.id === "great-sage") return `Análisis: muestra el nombre y la vida de cada enemigo${rank >= 1 ? ", su nivel" : ""}${rank >= 2 ? ", inmunidades y resistencias" : ""}${rank >= 3 ? " y avisa cuando va a atacar" : ""}.`;
+  if (skill.id === "great-sage") return `Análisis: muestra el nombre y la vida de cada enemigo${rank >= 1 ? ", su nivel" : ""}${rank >= 2 ? ", inmunidades y resistencias" : ""}${rank >= 3 ? " y avisa cuando va a atacar" : ""}. Además +${pct(0.06 * m)} de magia y +${pct(0.12 * m)} de MP.`;
   if (skill.id === "predator") return "Pulsa L junto a un cadáver para devorarlo: gana práctica de habilidad y fragmentos.";
 
-  if (skill.id === "degenerate" || skill.id === "fusionist") return "No se equipa ni se lanza: permite fusionar habilidades en el Taller de Habilidades de Tempest.";
+  if (skill.id === "degenerate" || skill.id === "fusionist") return `Permite fusionar habilidades en el Taller de Habilidades de Tempest y, equipada, da +${skill.id === "degenerate" ? `${pct(0.15 * m)} de magia` : `${pct(0.25 * m)} de MP`}.`;
   const tuned = skillMechanics[skill.id];
   const tunedSpec = tuned ? toArenaSkill(skill, rank) : null;
   if (tuned && tunedSpec) return mechanicSummary(tunedSpec, tuned.text, stats);
@@ -120,7 +120,7 @@ const summarize = (skill: SkillDefinition, rank = 0, stats?: { str: number; mag:
     switch (spec.kind) {
       case "area": return `Golpe en área ${spec.element} de poder ${Math.round(spec.power)}${powerNote(spec, stats)} alrededor de ti${debuffText(spec.debuff)} (${cost}).`;
       case "projectile": return `Proyectil de ${spec.element} de poder ${Math.round(spec.power)}${powerNote(spec, stats)}${debuffText(spec.debuff)} (${cost}).`;
-      case "heal": return `${spec.healAllies ? "Cura a ti y a tus aliados cercanos" : "Te cura"} ${pct(spec.power)} de la vida máxima (${cost}).`;
+      case "heal": return `${spec.healAllies ? "Cura a ti y a tus aliados cercanos" : "Te cura"} ${pct(spec.power)} de la vida máxima${spec.buffs ? ` y ${spec.buffs.map((buff) => `${statNames[buff.stat]} +${pct(buff.multiplier - 1)}`).join(", ")} durante ${Math.round((spec.durationMs ?? 0) / 100) / 10} s` : ""} (${cost}).`;
       case "buff": return `Mejora tu ${statNames[spec.buffStat ?? ""] ?? spec.buffStat}${spec.buffMultiplier ? ` ${pct(spec.buffMultiplier - 1)}` : ""} durante ${Math.round((spec.durationMs ?? 0) / 100) / 10} s (${cost}).`;
       default: return `Efecto activo (${cost}).`;
     }

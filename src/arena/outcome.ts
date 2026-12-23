@@ -11,6 +11,7 @@ import type { CombatRewards, DevourEntry } from "../types/game";
 import { SEED_STAGE_IDS, WILL_SEED, rollWillSeed } from "../data/originManas";
 import { ownedPerk } from "../data/skillEffects";
 import { DEVOUR_HEAL_FRACTION, DEVOUR_RANGE } from "./constants";
+import { dist } from "./plane";
 import type { ArenaState } from "./types";
 
 const mergeRecord = (a: Record<string, number> = {}, b: Record<string, number> = {}): Record<string, number> => {
@@ -88,8 +89,8 @@ export const devourCorpse = (state: ArenaState, playerId: string, allowed: boole
   const player = state.actors.find((actor) => actor.id === playerId);
   if (!allowed || !player || player.hp <= 0) return state;
   const reachable = state.corpses
-    .filter((corpse) => anyRange || Math.abs(corpse.x - player.x) <= DEVOUR_RANGE)
-    .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+    .filter((corpse) => anyRange || dist(corpse, player) <= DEVOUR_RANGE)
+    .sort((a, b) => dist(a, player) - dist(b, player));
   const corpse = reachable[0];
   if (!corpse) return state;
 

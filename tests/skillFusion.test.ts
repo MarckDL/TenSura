@@ -33,10 +33,10 @@ describe("planFusion · actives", () => {
     expect(plan.def.actionType).toBe("active");
     expect(plan.def.mpCost.toNumber()).toBe(24); // 20 + 0.4 * 10
     expect(plan.def.combatEffect).toEqual({ kind: "fusion", parts: [
-      { shape: "projectile", element: "fire", power: 24 },
-      { shape: "projectile", element: "dark", power: 20 },
+      { shape: "projectile", element: "dark", power: 48 },
+      { shape: "projectile", element: "fire", power: 40 },
     ] });
-    expect(plan.soulCost).toBe(330); // 6 * (25 + 30)
+    expect(plan.soulCost).toBe(330); // 3 * (60 + 50)
     expect(plan.affordable).toBe(true);
     expect(plan.record).toEqual({ id: plan.def.id, name: plan.def.name, parentIds: ["black-ray", "flame-breath"], generation: 1 });
   });
@@ -49,9 +49,9 @@ describe("planFusion · actives", () => {
     const second = planFusion(owner, first.def.id, "black-ray", 1);
     if (!second.ok) throw new Error(second.reason);
     const dark = (second.def.combatEffect as { parts: { element: string; power: number }[] }).parts.find((part) => part.element === "dark")!;
-    expect(dark.power).toBeCloseTo((20 + 25) * 0.8);
+    expect(dark.power).toBeCloseTo((48 + 60) * 0.8);
     expect(second.record.generation).toBe(2);
-    expect(second.soulCost).toBe(Math.round(6 * (44 + 25) * 1.5));
+    expect(second.soulCost).toBe(Math.round(3 * (88 + 60) * 1.5));
   });
 
   it("reports unaffordable instead of failing, so the preview can show the cost", () => {
@@ -72,7 +72,7 @@ describe("planFusion · passives", () => {
     if (!plan.ok) throw new Error(plan.reason);
     expect(plan.def.actionType).toBe("passive");
     expect(plan.def.combatEffect).toEqual({ kind: "multi", effects: [
-      { kind: "resistance", element: "fire", percent: 0.3 },
+      { kind: "resistance", element: "fire", percent: 0.35 },
       { kind: "regeneration", percentMaxHp: 0.05 },
     ] });
   });

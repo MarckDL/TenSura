@@ -7,6 +7,12 @@ import type { ArenaActor, ArenaInput, ArenaState } from "./types";
 
 export type StageRun = { arena: ArenaState; stage: StageDef; waveIndex: number; playerLevel?: number };
 
+// Mapa 3D: semiancho del plano (~1,85x el ancho de la demo), largo de cada tramo de oleada y factor de las etapas de huida.
+export const ARENA3D_DEPTH = 480;
+export const SEGMENT_PX = 800;
+const ESCAPE_STRETCH = 1.8;
+const isEscape = (stage: StageDef): boolean => stage.objective?.type === "escape";
+
 const SPAWN_START_OFFSET = 500; // px a la derecha del jugador
 const SPAWN_SPACING = 130;
 
@@ -14,17 +20,30 @@ export const spawnWave = (state: ArenaState, stage: StageDef, waveIndex: number,
   const wave = stage.waves[waveIndex];
   const player = state.actors.find((actor) => actor.side === "player");
   const startX = (player?.x ?? 0) + SPAWN_START_OFFSET;
+  const depth = state.depth;
+  // 3D: la barrera avanza un tramo por oleada (una sola oleada o huida: sin barrera intermedia).
+  const maxX = depth === undefined || isEscape(stage) ? state.maxX : stage.waves.length === 1 ? state.width : (waveIndex + 1) * SEGMENT_PX;
+  const farX = Math.min((maxX ?? state.width) - 60, startX + 20);
   const spawned = Array.from({ length: wave.count }, (_, index) => {
-    const actor = createEnemyActor(wave.enemyId, `${stage.id}-w${waveIndex}-${index}`, Math.min(state.width, startX + index * SPAWN_SPACING), playerLevel);
-    return { ...actor, y: state.floorY };
+    const x = depth === undefined ? Math.min(state.width, startX + index * SPAWN_SPACING) : farX - (index % 2) * SPAWN_SPACING;
+    const actor = createEnemyActor(wave.enemyId, `${stage.id}-w${waveIndex}-${index}`, x, playerLevel);
+    return { ...actor, y: state.floorY, ...(depth === undefined ? {} : { z: ((index + 0.5) / wave.count - 0.5) * depth * 1.4, faceX: -1, faceZ: 0 }) };
   });
-  return { ...state, actors: [...state.actors, ...spawned] };
+  return { ...state, ...(maxX === undefined ? {} : { maxX }), actors: [...state.actors, ...spawned] };
 };
 
 // playerLevel: por defecto el que lleva el actor del jugador (perks.level, ver fromPlayer.ts); sin él, no hay escalado.
-export const createStageRun = (stage: StageDef, player: ArenaActor, companions: ArenaActor[] = [], playerLevel: number | undefined = player.perks.level): StageRun => {
-  const arena = createArena({ width: stage.width, floorY: FLOOR_Y, player: { ...player, y: FLOOR_Y } });
-  return { stage, waveIndex: 0, playerLevel, arena: spawnWave({ ...arena, actors: [...arena.actors, ...companions] }, stage, 0, playerLevel) };
+// three: mapa en plano (3D). La etapa guardada en el run ya trae el ancho (y la salida) ampliados.
+export const createStageRun = (stage: StageDef, player: ArenaActor, companions: ArenaActor[] = [], playerLevel: number | undefined = player.perks.level, three = false): StageRun => {
+  const big: StageDef = !three ? stage : {
+    ...stage,
+    width: isEscape(stage) ? Math.round(stage.width * ESCAPE_STRETCH) : Math.max(2, stage.waves.length) * SEGMENT_PX,
+    ...(stage.objective?.type === "escape" ? { objective: { type: "escape" as const, exitX: Math.round(stage.objective.exitX * ESCAPE_STRETCH) } } : {}),
+  };
+  const planar = (actor: ArenaActor, z: number): ArenaActor => (three ? { ...actor, z, faceX: 1, faceZ: 0 } : actor);
+  const arena = { ...createArena({ width: big.width, floorY: FLOOR_Y, player: planar({ ...player, y: FLOOR_Y }, 0) }), ...(three ? { depth: ARENA3D_DEPTH } : {}) };
+  const actors = [...arena.actors, ...companions.map((actor, index) => planar(actor, (index % 2 ? -1 : 1) * 60 * (1 + Math.floor(index / 2))))];
+  return { stage: big, waveIndex: 0, playerLevel, arena: spawnWave({ ...arena, actors }, big, 0, playerLevel) };
 };
 
 // Texto del objetivo para el HUD (esquina superior derecha); "" si es el objetivo normal de derrotar a todos.

@@ -211,11 +211,13 @@ describe("combat HUD helpers", () => {
     expect(lines).toEqual([`Absorbiste: ${enemiesById["goblin-scout"].name}`, "Usaste una poción"]);
   });
   it("hud settings are sanitized and shown in settings", () => {
-    expect(sanitizeHud({ scale: 9, showHelp: "x" })).toEqual({ scale: 1, showHelp: true });
+    expect(sanitizeHud({ scale: 9, showHelp: "x" })).toEqual({ scale: 1, showHelp: true, combat3d: true });
     render(<SettingsScreen />);
     fireEvent.change(screen.getByLabelText(/Escala del HUD/), { target: { value: "1.3" } });
     fireEvent.click(screen.getByLabelText(/Ocultar la ayuda/));
-    expect(useHudSettings.getState()).toMatchObject({ scale: 1.3, showHelp: false });
+    expect(useHudSettings.getState()).toMatchObject({ scale: 1.3, showHelp: false, combat3d: true });
+    fireEvent.click(screen.getByLabelText(/Combate 3D/));
+    expect(useHudSettings.getState().combat3d).toBe(false);
   });
 });
 

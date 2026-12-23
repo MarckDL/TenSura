@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { DecimalSource } from "break_eternity.js";
 import type { EquipmentSlot } from "../../types/game";
 import { decimal } from "../../utils/decimal";
+import { MaterialTip } from "./MaterialTip";
 
 // Número con separador de miles (es-ES); desde 100 000 se abrevia (1,2 M) para que los chips no se desborden.
 const grouped = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" as unknown as boolean });
@@ -16,9 +17,12 @@ export const fmt = (value: DecimalSource): string => {
 export const slotLabel: Record<EquipmentSlot, string> = { weapon: "Arma", armor: "Armadura", accessory: "Accesorio" };
 
 // Chip de requisito/coste: ✓ verde si se cumple, ✗ rojo si no (el texto va en un solo nodo para lectores de pantalla).
-export const Chip = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
-  <span className={`inline-flex items-center rounded border px-2 py-0.5 text-xs leading-5 ${ok ? "border-emerald-500/40 bg-emerald-950/70 text-emerald-200" : "border-rose-500/40 bg-rose-950/70 text-rose-200"}`}>{ok ? "✓" : "✗"}&nbsp;{children}</span>
-);
+// material: nombre del material del chip; añade el globo «dónde conseguirlo» (MaterialTip) sin cambiar el texto.
+export const Chip = ({ ok, children, material }: { ok: boolean; children: ReactNode; material?: string }) => {
+  const className = `inline-flex items-center rounded border px-2 py-0.5 text-xs leading-5 ${ok ? "border-emerald-500/40 bg-emerald-950/70 text-emerald-200" : "border-rose-500/40 bg-rose-950/70 text-rose-200"}`;
+  const body = <>{ok ? "✓" : "✗"}&nbsp;{children}</>;
+  return material ? <MaterialTip name={material} className={className}>{body}</MaterialTip> : <span className={className}>{body}</span>;
+};
 
 export const ChipList = ({ label, children }: { label: string; children: ReactNode }) => <div role="group" aria-label={label} className="flex flex-wrap gap-1">{children}</div>;
 

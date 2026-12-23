@@ -34,7 +34,7 @@ export const skillValue = (spec: ArenaSkillSpec, stats: ScoreStats): { damage: n
     if (part.debuff) utility += Math.abs(part.debuff.multiplier - 1) * sec(part.debuff.durationMs) * DEBUFF_WEIGHT + sec(part.debuff.stunMs) * STUN_WEIGHT;
   }
   const group = spec.buffAllies ? 1.5 : 1;
-  if (spec.kind === "buff") {
+  if (spec.kind === "buff" || spec.buffs) {
     const gains = (spec.buffs ?? (spec.buffStat ? [{ stat: spec.buffStat, multiplier: spec.buffMultiplier ?? 1 }] : [])).reduce((sum, buff) => sum + Math.abs(buff.multiplier - 1), 0);
     utility += (gains * BUFF_WEIGHT + (spec.reflect ?? 0) * REFLECT_WEIGHT) * sec(spec.durationMs) * group;
   }

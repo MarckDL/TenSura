@@ -9,12 +9,13 @@ import type { EvolutionDefinition, StatKey } from "../../types/game";
 import { evolutionPowerGainPercent } from "../../utils/evolutionPower";
 import { costStatus } from "../../utils/costStatus";
 import { formatDecimal } from "../../utils/decimal";
+import { MaterialTip } from "./MaterialTip";
 
 const statKeys: StatKey[] = ["hp", "mp", "str", "mag", "def", "spd"];
 const skillName = (id: string) => skillsById[id]?.name ?? id;
-const Mark = ({ ok, children }: { ok: boolean; children: string }) => (
-  <li className={ok ? "text-emerald-300" : "text-rose-300"}>{ok ? "✓" : "✗"} {children}</li>
-);
+const Mark = ({ ok, children, material }: { ok: boolean; children: string; material?: string }) => material
+  ? <MaterialTip as="li" name={material} className={`block ${ok ? "text-emerald-300" : "text-rose-300"}`}>{ok ? "✓" : "✗"} {children}</MaterialTip>
+  : <li className={ok ? "text-emerald-300" : "text-rose-300"}>{ok ? "✓" : "✗"} {children}</li>;
 
 function EvolutionOption({ evolution }: { evolution: EvolutionDefinition }) {
   const player = usePlayerStore((state) => state.player);
@@ -47,7 +48,7 @@ function EvolutionOption({ evolution }: { evolution: EvolutionDefinition }) {
         <Mark ok={routeOk}>{routeOk ? "Ruta de evolución desbloqueada" : "Ruta de evolución bloqueada: derrota a Geld, el Orc Lord"}</Mark>
         <Mark ok={levelOk}>{`Nivel ${player.level} / ${evolution.requiredLevel}`}</Mark>
         {stageLines.map((line) => <Mark key={line.id} ok={line.ok}>{line.ok ? `Has superado ${line.name}` : `Supera la etapa «${line.name}»`}</Mark>)}
-        {cost.lines.map((line) => <Mark key={line.label} ok={line.ok}>{`${line.label}: ${line.have} / ${line.need}`}</Mark>)}
+        {cost.lines.map((line) => <Mark key={line.label} ok={line.ok} material={line.material}>{`${line.label}: ${line.have} / ${line.need}`}</Mark>)}
       </ul>
       {!confirming ? (
         <button type="button" disabled={!ready} onClick={() => setConfirming(true)} className="mt-3 rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Evolucionar</button>

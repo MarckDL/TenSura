@@ -6,7 +6,7 @@ import { decimal } from "./decimal";
 // Reglas de la fusión libre (Degenerate / Fusionist). Documentadas en Obsidian: 09-Propuesta…
 export const FUSION_VALUE_FACTOR = 0.8; // poder de cada parte al fusionar
 export const FUSION_MP_SECONDARY = 0.4; // el MP de la híbrida = el mayor + 40 % del menor (no se suma entero: el MP del jugador no crece como el poder)
-export const FUSION_SOUL_RATE = 6; // almas por punto de poder combinado
+export const FUSION_SOUL_RATE = 3; // almas por punto de poder combinado
 export const FUSION_GENERATION_COST = 1.5; // multiplicador por generación de híbrida
 export const FUSION_MAX_PARTS = 4; // efectos distintos en una híbrida activa
 export const FUSION_MAX_PASSIVE_EFFECTS = 6;

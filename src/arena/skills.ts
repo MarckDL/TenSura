@@ -127,7 +127,7 @@ const baseArenaSkill = (def: SkillDefinition): ArenaSkillSpec | null => {
       return { ...base, ...toPart(first), extra: rest.map(toPart) };
     }
     case "heal":
-      return { ...base, kind: "heal", power: effect.percentMaxHp, ...(effect.allies ? { healAllies: true } : {}) };
+      return { ...base, kind: "heal", power: effect.percentMaxHp, ...(effect.allies ? { healAllies: true } : {}), ...(effect.buffs ? { buffs: effect.buffs.map((buff) => ({ stat: buff.stat, multiplier: 1 + buff.percent })), buffAllies: effect.allies, durationMs: (effect.durationTurns ?? 4) * TURN_MS } : {}) };
     case "buffs":
       return { ...base, kind: "buff", buffs: effect.buffs.map((buff) => ({ stat: buff.stat, multiplier: 1 + buff.percent })), buffAllies: effect.allies, durationMs: effect.durationTurns * TURN_MS, ...(def.id === "uriel" ? { reflect: URIEL_REFLECT } : {}), ...(def.id === "uriel" ? { burst: URIEL_BURST } : {}) };
     case "stat-buff":
@@ -170,6 +170,10 @@ export const applyPassives = (actor: ArenaActor, passiveSkillIds: string[], rank
         if (single.stat === "hp") {
           next.maxHp *= gain;
           next.hp *= gain;
+        }
+        if (single.stat === "mp") {
+          next.maxMp *= gain;
+          next.mp *= gain;
         }
       }
     }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-downloaded-update"
+description = "Enables the show_downloaded_update command without any pre-configured scope."
+commands.allow = ["show_downloaded_update"]
+
+[[permission]]
+identifier = "deny-show-downloaded-update"
+description = "Denies the show_downloaded_update command without any pre-configured scope."
+commands.deny = ["show_downloaded_update"]

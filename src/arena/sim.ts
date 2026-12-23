@@ -1,5 +1,5 @@
 import type Decimal from "break_eternity.js";
-import type { CombatElement, Stats } from "../types/game";
+import type { CombatElement, StatKey, Stats } from "../types/game";
 import { calculateDamage } from "../utils/combatEngine";
 import { decimal } from "../utils/decimal";
 import { createStats } from "../utils/stats";
@@ -33,10 +33,12 @@ import {
   moveSpeed,
 } from "./constants";
 import { floorCapOf, BOSS_DAMAGE_EXTRA, ENEMY_DAMAGE_EXTRA, damageExtra, enemyDamageFloor, effectiveEnemyLevel, healScale, LIFESTEAL_CAP, REGEN_HURT_FACTOR, REGEN_HURT_MS } from "./enemyScale";
+import { dist, face, heading, inZone, segDist, zOf, type Zone } from "./plane";
 import { summonDefs } from "./summons";
 import type {
   Debuff,
   ArenaPart,
+  ArenaSkillSpec,
   ActorStats,
   ArenaActor,
   ArenaEvent,
@@ -126,34 +128,64 @@ const cloneActor = (actor: ArenaActor): ArenaActor => ({
 export const effectiveStats = (actor: ArenaActor): ActorStats =>
   actor.buffs.reduce((stats, buff) => ({ ...stats, [buff.stat]: stats[buff.stat] * buff.multiplier }), actor.stats);
 
+const AIM_RANGE = 450; // px: apuntado automático (solo 3D)
+const SEPARATION = 46; // px: en 3D los actores del mismo bando no se apilan
+const BODY_GAP = 36; // px: ni los enemigos se meten dentro del jugador (dentro del alcance del golpe)
+
+// 3D: al atacar o lanzar, mira al rival vivo más cercano.
+const autoAim = (actor: ArenaActor, actors: ArenaActor[]): void => {
+  if (actor.z === undefined) return;
+  let best: ArenaActor | undefined;
+  for (const other of actors) if (opposing(actor, other) && !isDead(other) && dist(actor, other) <= AIM_RANGE && (!best || dist(actor, other) < dist(actor, best))) best = other;
+  if (best) face(actor, best.x - actor.x, zOf(best) - actor.z);
+};
+
 const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number, ctx: StepContext): void => {
   const grounded = actor.y >= state.floorY;
+  const planar = actor.z !== undefined;
 
   if (actor.state === "attack") {
     actor.vx = 0;
+    if (planar) actor.vz = 0;
   } else if (actor.state !== "dodge") {
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    actor.vx = dir * moveSpeed(effectiveStats(actor).spd);
-    if (dir !== 0) actor.facing = dir > 0 ? 1 : -1;
+    let dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    let dirZ = 0;
+    if (planar && (input.moveX !== undefined || input.moveZ !== undefined)) {
+      dir = input.moveX ?? 0;
+      dirZ = input.moveZ ?? 0;
+      const len = Math.hypot(dir, dirZ);
+      if (len > 1) { dir /= len; dirZ /= len; }
+    }
+    const moving = dir !== 0 || dirZ !== 0;
+    const speed = moveSpeed(effectiveStats(actor).spd);
+    actor.vx = dir * speed;
+    if (planar) actor.vz = dirZ * speed;
+    face(actor, dir, dirZ);
 
     if (input.dodge && (actor.cooldownsMs.dodge ?? 0) <= 0) {
       actor.state = "dodge";
       actor.stateMs = 0;
       actor.invulnMs = DODGE_INVULN_MS;
-      actor.vx = actor.facing * DODGE_SPEED;
+      const towards = heading(actor);
+      actor.vx = towards.x * DODGE_SPEED;
+      if (planar) actor.vz = towards.z * DODGE_SPEED;
       actor.cooldownsMs.dodge = DODGE_COOLDOWN_MS;
-    } else if (input.skillSlot !== null && tryCast(actor, input.skillSlot, ctx)) {
-      actor.state = dir !== 0 ? "run" : "idle";
-    } else if (input.attack && actor.flags.magicBasic && tryBolt(actor, ctx)) {
-      actor.state = dir !== 0 ? "run" : "idle";
-    } else if (input.attack) {
-      actor.comboStep = actor.comboMs > 0 ? (actor.comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
-      actor.comboMs = 0;
-      actor.state = "attack";
-      actor.stateMs = 0;
-      actor.vx = 0;
     } else {
-      actor.state = dir !== 0 ? "run" : "idle";
+      if (input.attack || input.skillSlot !== null) autoAim(actor, ctx.actors);
+      if (input.skillSlot !== null && tryCast(actor, input.skillSlot, ctx)) {
+        actor.state = moving ? "run" : "idle";
+      } else if (input.attack && actor.flags.magicBasic && tryBolt(actor, ctx)) {
+        actor.state = moving ? "run" : "idle";
+      } else if (input.attack) {
+        actor.comboStep = actor.comboMs > 0 ? (actor.comboStep + 1) % COMBO_MULTIPLIERS.length : 0;
+        actor.comboMs = 0;
+        actor.state = "attack";
+        actor.stateMs = 0;
+        actor.vx = 0;
+        if (planar) actor.vz = 0;
+      } else {
+        actor.state = moving ? "run" : "idle";
+      }
     }
     if (input.jump && grounded) actor.vy = JUMP_VELOCITY;
   }
@@ -165,7 +197,29 @@ const act = (actor: ArenaActor, input: ArenaInput, state: ArenaState, dt: number
     actor.y = state.floorY;
     actor.vy = 0;
   }
-  actor.x = Math.min(state.width, Math.max(0, actor.x + actor.vx * seconds));
+  actor.x = Math.min(state.maxX ?? state.width, Math.max(0, actor.x + actor.vx * seconds));
+  if (planar) actor.z = clampZ(state, actor.z! + (actor.vz ?? 0) * seconds);
+};
+
+const clampZ = (state: ArenaState, z: number): number => Math.max(-(state.depth ?? 0), Math.min(state.depth ?? 0, z));
+
+const separate = (state: ArenaState, actors: ArenaActor[]): void => {
+  for (let i = 0; i < actors.length; i++) {
+    for (let j = i + 1; j < actors.length; j++) {
+      const a = actors[i], b = actors[j];
+      if (isDead(a) || isDead(b) || a.z === undefined || b.z === undefined) continue;
+      const rivals = opposing(a, b);
+      if (rivals && (a.state === "dodge" || b.state === "dodge")) continue; // la voltereta atraviesa
+      const min = rivals ? BODY_GAP : SEPARATION;
+      const gap = dist(a, b);
+      if (gap >= min) continue;
+      const push = (min - gap) / 4;
+      const nx = gap > 0.01 ? (b.x - a.x) / gap : 0, nz = gap > 0.01 ? (b.z - a.z) / gap : 1;
+      // entre rivales solo se aparta el enemigo: nadie empuja al jugador ni a sus aliados
+      if (!rivals || a.side === "enemy") { a.x = Math.max(0, a.x - nx * push); a.z = clampZ(state, a.z - nz * push); }
+      if (!rivals || b.side === "enemy") { b.x = Math.min(state.maxX ?? state.width, b.x + nx * push); b.z = clampZ(state, b.z + nz * push); }
+    }
+  }
 };
 
 const opposing = (a: ArenaActor, b: ArenaActor): boolean => (a.side === "enemy") !== (b.side === "enemy");
@@ -185,6 +239,8 @@ type StepContext = {
   corpses: Corpse[];
   spawned: ArenaActor[];
   timeMs: number;
+  depth?: number; // 3D: límites para embestidas
+  maxX?: number;
 };
 
 // Camino único de daño: golpes, proyectiles y áreas generan los mismos eventos de impacto y muerte.
@@ -233,21 +289,21 @@ export const dealDamage = (
     target.state = "dead";
     ctx.events.push({ type: "kill", actorId: attacker.id, targetId: target.id });
     if (target.side === "enemy") {
-      ctx.corpses.push({ id: `corpse-${target.id}`, defId: target.defId, x: target.x });
+      ctx.corpses.push({ id: `corpse-${target.id}`, defId: target.defId, x: target.x, ...(target.z ? { z: target.z } : {}) });
       ctx.events.push({ type: "corpse", actorId: target.id });
     }
   }
 };
 
-// Golpe en zona del suelo (ataques con aviso de la IA): daña a los rivales del atacante con x en [x0, x1] que estén a ras de suelo (saltar lo evita).
+// Golpe en zona del suelo (ataques con aviso de la IA): daña a los rivales del atacante con x en [x0, x1] (en 3D, dentro de `zone`) que estén a ras de suelo (saltar lo evita).
 // Ningún golpe de zona pasa del 25 % de la vida máx. del objetivo (DAMAGE_FLOOR_CAP; floorCapOf lo sube en los jefes finales de 4.ª ronda).
-export const strikeZone = (state: ArenaState, attackerId: string, x0: number, x1: number, power: number, element: CombatElement, multiplier = 1): ArenaState => {
+export const strikeZone = (state: ArenaState, attackerId: string, x0: number, x1: number, power: number, element: CombatElement, multiplier = 1, zone?: Zone): ArenaState => {
   const actors = state.actors.map(cloneActor);
   const attacker = actors.find((actor) => actor.id === attackerId);
   if (!attacker || isDead(attacker)) return state;
   const ctx: StepContext = { actors, projectiles: [], events: [], corpses: [...state.corpses], spawned: [], timeMs: state.timeMs };
   for (const target of actors) {
-    if (canHit(attacker, target) && target.x >= x0 && target.x <= x1 && Math.abs(target.y - state.floorY) <= ATTACK_REACH_Y) {
+    if (canHit(attacker, target) && (zone ? inZone(target, zone) : target.x >= x0 && target.x <= x1) && Math.abs(target.y - state.floorY) <= ATTACK_REACH_Y) {
       dealDamage(attacker, target, power, element, ctx, multiplier, undefined, undefined, floorCapOf(attacker.defId));
     }
   }
@@ -255,10 +311,12 @@ export const strikeZone = (state: ArenaState, attackerId: string, x0: number, x1
 };
 
 const resolveMelee = (attacker: ArenaActor, ctx: StepContext): void => {
+  const dir = heading(attacker);
   for (const target of ctx.actors) {
     if (!canHit(attacker, target)) continue;
-    const ahead = (target.x - attacker.x) * attacker.facing;
-    if (ahead < 0 || ahead > ATTACK_RANGE || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
+    const ahead = (target.x - attacker.x) * dir.x + (zOf(target) - zOf(attacker)) * dir.z;
+    const gap = dist(attacker, target);
+    if (ahead < 0 || gap > ATTACK_RANGE || ahead < gap * 0.34 || Math.abs(target.y - attacker.y) > ATTACK_REACH_Y) continue;
     dealDamage(attacker, target, 0, "physical", ctx, COMBO_MULTIPLIERS[attacker.comboStep] ?? 1, attacker.comboStep);
   }
 };
@@ -293,15 +351,20 @@ const hitWith = (actor: ArenaActor, target: ArenaActor, power: number, part: { e
 
 const reachable = (actor: ArenaActor, target: ArenaActor, y = actor.y): boolean => canHit(actor, target) && Math.abs(target.y - y) <= ATTACK_REACH_Y;
 
+// Salida de un proyectil hacia donde mira el lanzador.
+const launch = (actor: ArenaActor, speed: number): { x: number; vx: number; z?: number; vz?: number } => {
+  const dir = heading(actor);
+  return { x: actor.x + dir.x * 20, vx: dir.x * speed, ...(actor.z === undefined ? {} : { z: actor.z + dir.z * 20, vz: dir.z * speed }) };
+};
+
 const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepContext): void => {
   if (part.kind === "projectile") {
     for (let i = 0; i < (part.count ?? 1); i += 1) {
       ctx.projectiles.push({
         id: `${actor.id}-${tag}-${ctx.timeMs}${i ? `-${i}` : ""}`, // el bot esquiva según un hash del id: el primero conserva el id de siempre
         ownerId: actor.id,
-        x: actor.x + actor.facing * 20,
         y: actor.y,
-        vx: actor.facing * PROJECTILE_SPEED * (1 - 0.07 * i), // la ráfaga llega escalonada
+        ...launch(actor, PROJECTILE_SPEED * (1 - 0.07 * i)), // la ráfaga llega escalonada
         damage: skillPower(actor, part.power, part.element),
         element: part.element,
         ttlMs: PROJECTILE_TTL_MS,
@@ -316,33 +379,36 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
     const power = skillPower(actor, part.power, part.element);
     if (part.field) {
       (ctx.fields ??= []).push({
-        id: `${actor.id}-${tag}-${ctx.timeMs}`, ownerId: actor.id, x: part.field.follow ? actor.x : actor.x + actor.facing * (part.field.aheadPx ?? 0),
+        id: `${actor.id}-${tag}-${ctx.timeMs}`, ownerId: actor.id, x: part.field.follow ? actor.x : actor.x + heading(actor).x * (part.field.aheadPx ?? 0),
+        ...(actor.z === undefined ? {} : { z: part.field.follow ? actor.z : actor.z + heading(actor).z * (part.field.aheadPx ?? 0) }),
         rangePx: part.rangePx, power, element: part.element, tickMs: part.field.tickMs, nextTickMs: 0, remainingMs: part.field.durationMs,
         follow: part.field.follow, debuff: part.debuff, drain: part.drain,
       });
     } else if (part.chain !== undefined) {
       // Cadena: golpea al más cercano y salta al más próximo aún sin golpear, con un 80 % del daño en cada salto.
-      const nearestTo = (x: number, within: number, skip: ArenaActor[]) => ctx.actors
-        .filter((t) => reachable(actor, t) && !skip.includes(t) && Math.abs(t.x - x) <= within)
-        .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+      const nearestTo = (from: ArenaActor, within: number, skip: ArenaActor[]) => ctx.actors
+        .filter((t) => reachable(actor, t) && !skip.includes(t) && dist(t, from) <= within)
+        .sort((a, b) => dist(a, from) - dist(b, from))[0];
       const hit: ArenaActor[] = [];
-      let current = nearestTo(actor.x, part.rangePx, hit);
+      let current = nearestTo(actor, part.rangePx, hit);
       for (let jump = 0; current && jump <= part.chain; jump += 1) {
         hitWith(actor, current, power, part, ctx, jump === 0 ? 1 : 0.8 ** jump);
         hit.push(current);
-        current = nearestTo(current.x, part.chainRangePx ?? 160, hit);
+        current = nearestTo(current, part.chainRangePx ?? 160, hit);
       }
     } else if (part.dashPx) {
-      const from = actor.x;
-      actor.x = Math.max(0, actor.x + actor.facing * part.dashPx);
+      const from = actor.x, fromZ = zOf(actor);
+      const dir = heading(actor);
+      actor.x = Math.max(0, actor.x + dir.x * part.dashPx);
+      if (actor.z !== undefined) { actor.x = Math.min(actor.x, ctx.maxX!); actor.z = Math.max(-ctx.depth!, Math.min(ctx.depth!, actor.z + dir.z * part.dashPx)); }
       actor.invulnMs = Math.max(actor.invulnMs, 250);
-      const lo = Math.min(from, actor.x) - part.rangePx;
-      const hi = Math.max(from, actor.x) + part.rangePx;
-      for (const target of ctx.actors) if (reachable(actor, target) && target.x >= lo && target.x <= hi) hitWith(actor, target, power, part, ctx);
+      for (const target of ctx.actors) if (reachable(actor, target) && segDist(target, from, fromZ, actor.x, zOf(actor)) <= part.rangePx) hitWith(actor, target, power, part, ctx);
     } else {
       for (const target of ctx.actors) {
-        const ahead = (target.x - actor.x) * actor.facing;
-        const inside = part.arc === "front" ? ahead >= -20 && ahead <= part.rangePx : Math.abs(target.x - actor.x) <= part.rangePx;
+        const dir = heading(actor);
+        const ahead = (target.x - actor.x) * dir.x + (zOf(target) - zOf(actor)) * dir.z;
+        const gap = dist(actor, target);
+        const inside = part.arc === "front" ? ahead >= -20 && gap <= part.rangePx && (gap <= 30 || ahead >= gap * 0.5) : gap <= part.rangePx;
         if (inside && reachable(actor, target)) hitWith(actor, target, power, part, ctx);
       }
     }
@@ -351,7 +417,7 @@ const applyPart = (actor: ArenaActor, part: ArenaPart, tag: string, ctx: StepCon
     const factor = part.power * (1 + Math.min(0.5, actor.stats.mag * 0.002));
     const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
     const targets = part.healAllies
-      ? ctx.actors.filter((other) => other === actor || (sameCamp(other) && !isDead(other) && Math.abs(other.x - actor.x) <= Math.max(HEAL_ALLY_RANGE, part.healRangePx ?? 0)))
+      ? ctx.actors.filter((other) => other === actor || (sameCamp(other) && !isDead(other) && dist(other, actor) <= Math.max(HEAL_ALLY_RANGE, part.healRangePx ?? 0)))
       : [actor];
     for (const target of targets) target.hp = Math.min(target.maxHp, target.hp + target.maxHp * factor);
   }
@@ -369,15 +435,22 @@ const tryBolt = (actor: ArenaActor, ctx: StepContext): boolean => {
   ctx.projectiles.push({
     id: `${actor.id}-bolt-${ctx.timeMs}`,
     ownerId: actor.id,
-    x: actor.x + actor.facing * 20,
     y: actor.y,
-    vx: actor.facing * PROJECTILE_SPEED,
+    ...launch(actor, PROJECTILE_SPEED),
     damage: BOLT_POWER,
     element: "magic",
     ttlMs: PROJECTILE_TTL_MS,
     ...(actor.comboStep === 2 ? { multiplier: BOLT_CHARGED_MULT } : {}),
   });
   return true;
+};
+
+const applyBuffs = (actor: ArenaActor, spec: ArenaSkillSpec, list: { stat: StatKey; multiplier: number }[], ctx: StepContext): void => {
+  const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
+  for (const target of spec.buffAllies ? ctx.actors.filter((other) => sameCamp(other) && !isDead(other)) : [actor]) {
+    for (const buff of list) target.buffs.push({ stat: buff.stat, multiplier: buff.multiplier, remainingMs: spec.durationMs ?? 5000 });
+    if (spec.reflect || spec.burst) target.buffs.push({ stat: "def", multiplier: 1, remainingMs: spec.durationMs ?? 5000, ...(spec.reflect ? { reflect: spec.reflect } : {}), ...(spec.burst ? { burst: { ...spec.burst, power: skillPower(actor, spec.burst.power, spec.burst.element) } } : {}) });
+  }
 };
 
 const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => {
@@ -391,13 +464,10 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
   if (spec.kind === "projectile" || spec.kind === "area" || spec.kind === "heal") {
     applyPart(actor, spec as ArenaPart, `${spec.id}-0`, ctx);
     (spec.extra ?? []).forEach((part, index) => applyPart(actor, part, `${spec.id}-${index + 1}`, ctx));
+    if (spec.kind === "heal" && spec.buffs) applyBuffs(actor, spec, spec.buffs, ctx);
   } else if (spec.kind === "buff" && (spec.buffs || spec.buffStat)) {
     const list = spec.buffs ?? [{ stat: spec.buffStat!, multiplier: spec.buffMultiplier ?? 1 }];
-    const sameCamp = (other: ArenaActor) => (other.side === "enemy") === (actor.side === "enemy");
-    for (const target of spec.buffAllies ? ctx.actors.filter((other) => sameCamp(other) && !isDead(other)) : [actor]) {
-      for (const buff of list) target.buffs.push({ stat: buff.stat, multiplier: buff.multiplier, remainingMs: spec.durationMs ?? 5000 });
-      if (spec.reflect || spec.burst) target.buffs.push({ stat: "def", multiplier: 1, remainingMs: spec.durationMs ?? 5000, ...(spec.reflect ? { reflect: spec.reflect } : {}), ...(spec.burst ? { burst: { ...spec.burst, power: skillPower(actor, spec.burst.power, spec.burst.element) } } : {}) });
-    }
+    applyBuffs(actor, spec, list, ctx);
   } else if (spec.kind === "summon") {
     const summon = summonDefs[spec.summonId ?? "clone"] ?? summonDefs.clone;
     const stats = scaleStats(actor.stats, summon.statFactor);
@@ -408,7 +478,8 @@ const tryCast = (actor: ArenaActor, slot: number, ctx: StepContext): boolean => 
         defId: summon.defId,
         stats: summon.skills ? { ...stats, mp: Math.max(stats.mp, 100) } : stats,
         skills: summon.skills ?? [],
-        x: actor.x - actor.facing * (40 + 30 * i),
+        x: actor.x - heading(actor).x * (40 + 30 * i),
+        ...(actor.z === undefined ? {} : { z: actor.z - heading(actor).z * (40 + 30 * i) + (i % 2 ? 30 : -30) }),
         lifetimeMs: spec.durationMs ?? 10000,
       }));
     }
@@ -431,11 +502,13 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
   const actors = state.actors.map(cloneActor);
   const ctx: StepContext = {
     actors, projectiles: [], events: [], corpses: [...state.corpses], spawned: [], timeMs: state.timeMs,
+    depth: state.depth, maxX: state.maxX ?? state.width,
   };
 
   for (const actor of actors) {
     if (!isDead(actor)) act(actor, (actor.cooldownsMs.stun ?? 0) > 0 ? NO_INPUT : inputs[actor.id] ?? NO_INPUT, state, dt, ctx);
   }
+  if (state.depth !== undefined) separate(state, actors);
 
   for (const actor of actors) {
     const hits = actor.stateMs < ATTACK_HIT_AT_MS && actor.stateMs + dt >= ATTACK_HIT_AT_MS;
@@ -446,23 +519,23 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
   for (const projectile of [...state.projectiles, ...ctx.projectiles]) {
     const owner = actors.find((actor) => actor.id === projectile.ownerId);
     const to = projectile.x + (projectile.vx * dt) / 1000;
-    const lo = Math.min(projectile.x, to);
-    const hi = Math.max(projectile.x, to);
+    const fromZ = zOf(projectile);
+    const toZ = fromZ + ((projectile.vz ?? 0) * dt) / 1000;
     const hitX = projectile.hitPx ?? PROJECTILE_HIT_X;
     const victims = owner ? actors.filter((target) =>
-      canHit(owner, target) && lo <= target.x + hitX && hi >= target.x - hitX
+      canHit(owner, target) && segDist(target, projectile.x, fromZ, to, toZ) <= hitX
       && Math.abs(target.y - projectile.y) <= ATTACK_REACH_Y && !projectile.hit?.includes(target.id)) : [];
     let pierce = projectile.pierce ?? 0;
     const hit = [...(projectile.hit ?? [])];
     let spent = false;
     if (owner && victims.length > 0) {
-      const ordered = pierce > 0 ? victims.sort((a, b) => Math.abs(a.x - projectile.x) - Math.abs(b.x - projectile.x)) : victims.slice(0, 1);
+      const ordered = pierce > 0 ? victims.sort((a, b) => dist(a, projectile) - dist(b, projectile)) : victims.slice(0, 1);
       for (const victim of ordered) {
         hitWith(owner, victim, projectile.damage, projectile, ctx, projectile.multiplier ?? 1);
         hit.push(victim.id);
         if (projectile.blastPx) {
           for (const other of actors) {
-            if (other !== victim && canHit(owner, other) && Math.abs(other.x - victim.x) <= projectile.blastPx && Math.abs(other.y - victim.y) <= ATTACK_REACH_Y) {
+            if (other !== victim && canHit(owner, other) && dist(other, victim) <= projectile.blastPx && Math.abs(other.y - victim.y) <= ATTACK_REACH_Y) {
               dealDamage(owner, other, projectile.damage, projectile.element, ctx, projectile.blastMult ?? 0.5);
             }
           }
@@ -473,7 +546,7 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
     }
     if (spent) continue;
     const ttlMs = projectile.ttlMs - dt;
-    if (ttlMs > 0 && to >= 0 && to <= state.width) projectiles.push({ ...projectile, x: to, ttlMs, ...(projectile.pierce ? { pierce, hit } : {}) });
+    if (ttlMs > 0 && to >= 0 && to <= state.width && Math.abs(toZ) <= (state.depth ?? 0)) projectiles.push({ ...projectile, x: to, ...(projectile.z === undefined ? {} : { z: toZ }), ttlMs, ...(projectile.pierce ? { pierce, hit } : {}) });
   }
 
   // Campos persistentes y auras: pulsan cada tickMs sobre los rivales dentro de su radio.
@@ -482,13 +555,14 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
     const owner = actors.find((actor) => actor.id === field.ownerId);
     if (!owner || (field.follow && isDead(owner))) continue;
     const x = field.follow ? owner.x : field.x;
+    const z = field.follow ? owner.z : field.z;
     let next = field.nextTickMs;
     while (next <= 0 && field.remainingMs > 0) {
-      for (const target of actors) if (canHit(owner, target) && Math.abs(target.x - x) <= field.rangePx && Math.abs(target.y - owner.y) <= ATTACK_REACH_Y) hitWith(owner, target, field.power, field, ctx);
+      for (const target of actors) if (canHit(owner, target) && dist(target, { x, z }) <= field.rangePx && Math.abs(target.y - owner.y) <= ATTACK_REACH_Y) hitWith(owner, target, field.power, field, ctx);
       next += field.tickMs;
     }
     const remainingMs = field.remainingMs - dt;
-    if (remainingMs > 0) fields.push({ ...field, x, nextTickMs: next - dt, remainingMs });
+    if (remainingMs > 0) fields.push({ ...field, x, ...(z === undefined ? {} : { z }), nextTickMs: next - dt, remainingMs });
   }
 
   for (const actor of actors) {
@@ -503,7 +577,7 @@ export const stepArena = (state: ArenaState, inputs: Record<string, ArenaInput>,
       .filter((buff) => {
         if (buff.remainingMs > 0) return true;
         // La barrera se rompe: estalla en un área sagrada alrededor de quien la llevaba.
-        if (buff.burst && !isDead(actor)) for (const target of actors) if (reachable(actor, target) && Math.abs(target.x - actor.x) <= buff.burst.rangePx) hitWith(actor, target, buff.burst.power, { element: buff.burst.element }, ctx);
+        if (buff.burst && !isDead(actor)) for (const target of actors) if (reachable(actor, target) && dist(target, actor) <= buff.burst.rangePx) hitWith(actor, target, buff.burst.power, { element: buff.burst.element }, ctx);
         return false;
       });
     if (!isDead(actor)) {
