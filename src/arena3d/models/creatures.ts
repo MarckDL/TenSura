@@ -58,11 +58,15 @@ export const spider = ({ body, mark, eye, scale = 1, spikes = 0 }: SpiderOpts): 
 
 type SnakeOpts = { skin: number; belly: number; eye: number; scale?: number; hood?: boolean };
 export const snake = ({ skin, belly, eye, scale = 1, hood }: SnakeOpts): Design => {
-  const segs: Part[] = [];
-  for (let i = 0; i < 9; i++) {
-    const r = 0.23 - i * 0.018;
-    segs.push(part("seg", [[egg(r, r * 0.9, 0.24), i % 2 ? skin : shade(skin, 1.4)], [egg(r * 0.7, r * 0.3, 0.2), belly, 0, -r * 0.65, 0]], [Math.sin(i * 0.8) * 0.24, r * 0.9, 0.12 - i * 0.2], i * 0.8));
-  }
+  // 4 mallas de 2 tramos cada una (menos draw calls, misma silueta).
+  const at = (i: number): [number, number, number] => [Math.sin(i * 0.8) * 0.24, (0.23 - i * 0.02) * 0.9, 0.12 - i * 0.22];
+  const segs = Array.from({ length: 4 }, (_, j) => {
+    const base = at(j * 2);
+    return part("seg", [0, 1].flatMap((n) => {
+      const i = j * 2 + n, r = 0.23 - i * 0.02, [x, y, z] = at(i).map((v, k) => v - base[k]);
+      return [[egg(r, r * 0.9, 0.24), i % 2 ? skin : shade(skin, 1.4), x, y, z] as Piece, [egg(r * 0.7, r * 0.3, 0.2), belly, x, y - r * 0.65, z] as Piece];
+    }), base, j * 1.6);
+  });
   return design("snake", [
     part("body", [
       [cyl(0.15, 0.2, 0.45), skin, 0, 0.38, 0.18, 0.45], [cyl(0.14, 0.15, 0.45), skin, 0, 0.72, 0.24, -0.15],

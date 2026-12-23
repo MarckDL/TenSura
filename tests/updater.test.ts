@@ -69,7 +69,7 @@ describe("downloadAsset", () => {
     const r = await downloadAsset({ fetch: async () => new Response("hello"), url, name, size: 5, dir, onProgress, platform: "linux" });
     expect(r).toEqual({ ok: true, path: join(dir, name) });
     expect(readFileSync(r.path, "utf8")).toBe("hello");
-    expect(statSync(r.path).mode & 0o100).toBeTruthy();
+    if (process.platform !== "win32") expect(statSync(r.path).mode & 0o100).toBeTruthy(); // Windows no tiene permiso de ejecución
     expect(onProgress).toHaveBeenLastCalledWith({ received: 5, total: 5 });
     expect(existsSync(r.path + ".part")).toBe(false);
     rmSync(dir, { recursive: true });

@@ -41,6 +41,11 @@ describe("plano 3D", () => {
     expect(me(after).faceZ).toBeCloseTo(1);
   });
 
+  it("apunta también a quien dispara desde lejos (hasta 650 px, el alcance enemigo más largo)", () => {
+    const after = run(arena(hero({ skills: [shot] }), foe(500 + 200, 580)), { ...idle, skillSlot: 0 }, 20);
+    expect(after.projectiles[0].vz).toBeGreaterThan(400);
+  });
+
   it("el golpe no alcanza fuera de rango en profundidad", () => {
     expect(hp(run(arena(hero(), foe(500, 120)), { ...idle, attack: true }, 200), "foe")).toBe(1000);
   });
@@ -139,14 +144,15 @@ describe("etapa 3D", () => {
   });
 });
 
-// Sin bloqueos en 3D: un autopiloto inmortal (camina hacia el enemigo más cercano y pega) termina todas las etapas 1-5.
-describe("capítulos 1-5 en 3D se pueden terminar", () => {
-  it.each(stages.filter((candidate) => candidate.chapter <= 5).map((candidate) => candidate.id))("%s", (id) => {
-    const strong = createActor({ id: "player", side: "player", defId: "slime", x: 100, stats: { hp: 1e8, mp: 100, str: 3000, mag: 10, def: 1000, spd: 40 }, perks: { level: 30 } });
-    let current = createStageRun(stages.find((candidate) => candidate.id === id)!, strong, [], 30, true);
+// Sin bloqueos en 3D: un autopiloto inmortal (camina hacia el enemigo más cercano y pega) termina las 112 etapas.
+describe("las 112 etapas en 3D se pueden terminar", () => {
+  it.each(stages.map((candidate) => candidate.id))("%s", (id) => {
+    const strong = createActor({ id: "player", side: "player", defId: "slime", x: 100, stats: { hp: 1e8, mp: 100, str: 1e7, mag: 10, def: 1000, spd: 40 }, perks: { level: 60 } });
+    let current = createStageRun(stages.find((candidate) => candidate.id === id)!, strong, [], 60, true);
     for (let frame = 0; frame < 60 * 240 && current.arena.status === "running"; frame++) {
       const state = current.arena;
       const player = state.actors[0];
+      player.hp = player.maxHp; // inmortal: el tope del 90 % por golpe lo mataría en dos golpes en los capítulos altos
       const target = state.actors.filter((actor) => actor.side === "enemy" && actor.hp > 0)
         .sort((a, b) => Math.hypot(a.x - player.x, a.z! - player.z!) - Math.hypot(b.x - player.x, b.z! - player.z!))[0];
       const escape = current.stage.objective?.type === "escape";

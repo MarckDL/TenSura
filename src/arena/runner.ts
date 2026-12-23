@@ -13,6 +13,7 @@ const MAX_FRAME_MS = MAX_DT_MS * 3; // tope de recuperación: un tirón largo se
 export class ArenaRunner {
   events: ArenaEvent[] = [];
   private accumulatorMs = 0;
+  private before?: ArenaState;
   private finished = false;
   private devourHeld = false;
   private potionHeld = { hp: false, mp: false, cure: false };
@@ -45,6 +46,15 @@ export class ArenaRunner {
     return this.run.arena;
   }
 
+  // Para dibujar entre pasos fijos: el estado anterior al último paso y la fracción del siguiente (no afecta a la simulación).
+  get previous(): ArenaState {
+    return this.before ?? this.run.arena;
+  }
+
+  get alpha(): number {
+    return this.run.arena.status === "running" ? this.accumulatorMs / STEP_MS : 1;
+  }
+
   tick(frameMs: number, input: ArenaInput): ArenaState {
     this.accumulatorMs += Math.min(Math.max(frameMs, 0), MAX_FRAME_MS);
     this.events = [];
@@ -60,6 +70,7 @@ export class ArenaRunner {
       this.potionHeld[kind] = pressed;
     }
     while (this.accumulatorMs >= STEP_MS && this.run.arena.status === "running") {
+      this.before = this.run.arena;
       this.run = stepStage(this.run, input, STEP_MS);
       this.events.push(...this.run.arena.events);
       this.accumulatorMs -= STEP_MS;

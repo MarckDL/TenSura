@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { allyDefs } from "../../data/allies";
+import { enemies } from "../../data/enemies";
 import { allRaces } from "../../data/allRaces";
 import { stages } from "../../data/stages";
 import { summonDefs } from "../../arena/summons";
 import { buildModel, cacheSize, hasModel, type ModelState } from "./index";
 
 const STATES: ModelState[] = ["idle", "walk", "attack", "cast", "hurt", "die", "dodge"];
-const enemyIds = [...new Set(stages.filter((s) => s.chapter <= 5).flatMap((s) => s.waves.map((w) => w.enemyId)))];
+// Etapas, todo el catálogo (incluye invocados por jefes y los que no salen en etapas) y sus élites.
+const enemyIds = [...new Set([...stages.flatMap((s) => s.waves.map((w) => w.enemyId)), ...enemies.map((e) => e.id)])];
 const allIds = [
   ...enemyIds,
   ...allRaces.map((r) => `hero:${r.id}`),
@@ -17,8 +19,8 @@ const allIds = [
 const meshes = (group: THREE.Group) => { const out: THREE.Mesh[] = []; group.traverse((o) => { if (o instanceof THREE.Mesh) out.push(o); }); return out; };
 
 describe("modelos 3D", () => {
-  it("cada enemigo y jefe de los capítulos 1-5 tiene diseño propio", () => {
-    expect(enemyIds.length).toBeGreaterThan(20);
+  it("ningún enemigo ni jefe de ninguna etapa cae en el modelo genérico", () => {
+    expect(enemyIds.length).toBeGreaterThan(100);
     expect(enemyIds.filter((id) => !hasModel(id))).toEqual([]);
   });
 
@@ -40,15 +42,17 @@ describe("modelos 3D", () => {
       for (const m of meshes(model.group)) if (m.visible) box.expandByObject(m, true);
       expect(box.min.y, id).toBeGreaterThan(-0.2);
       expect(model.height, id).toBeGreaterThan(0.5);
-      expect(meshes(model.group).length, id).toBeLessThanOrEqual(20);
+      // Presupuesto para portátiles modestos: draw calls (mallas) y triángulos por modelo.
+      expect(meshes(model.group).length, id).toBeLessThanOrEqual(10);
+      expect(meshes(model.group).reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0), id).toBeLessThanOrEqual(2500);
       model.dispose();
     }
     expect(cacheSize()).toBe(0);
-  });
+  }, 60_000);
 
   it("los jefes son notablemente más grandes que los enemigos corrientes", () => {
     const h = (id: string) => { const m = buildModel(id); const { height } = m; m.dispose(); return height; };
-    for (const [boss, common] of [["giant-black-spider", "black-spider"], ["leader-wolf", "forest-wolf"], ["ifrit", "flame-wisp"]]) expect(h(boss)).toBeGreaterThan(h(common) * 1.6);
+    for (const [boss, common] of [["giant-black-spider", "black-spider"], ["leader-wolf", "forest-wolf"], ["ifrit", "flame-wisp"], ["geld", "orc-soldier"], ["charybdis", "megalodon"]]) expect(h(boss)).toBeGreaterThan(h(common) * 1.6);
   });
 
   it("comparte geometría y dispose la libera solo con la última instancia", () => {

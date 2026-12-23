@@ -10,6 +10,22 @@ export type Style = "biped" | "quad" | "blob" | "fly" | "snake" | "spider" | "fl
 export type Design = { style: Style; scale: number; parts: Part[] };
 
 export const part = (role: Role, pieces: Piece[], at: [number, number, number] = [0, 0, 0], ph = 0, glow = false): Part => ({ role, at, pieces, ph, glow });
+/** Funde las partes que se mueven igual (cuerpo, órbitas y patas de araña del mismo lado y fase): una draw call por grupo. */
+export const compact = ({ style, parts }: Design): Part[] => {
+  const groups = new Map<string, Part[]>();
+  parts.forEach((p, i) => {
+    const key = p.role === "body" ? `body${p.glow}` : p.role === "spin" ? `spin${p.glow}${p.ph}${p.at}`
+      : p.role === "leg" && style === "spider" ? `leg${p.glow}${p.ph}${Math.sign(p.at[0])}` : `${i}`;
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  });
+  return [...groups.values()].map((list) => {
+    if (list.length === 1) return list[0];
+    const at = [0, 1, 2].map((k) => list.reduce((sum, p) => sum + p.at[k], 0) / list.length) as Part["at"];
+    const pieces = list.flatMap((p) => p.pieces.map(([g, c, x = 0, y = 0, z = 0, rx, ry, rz]): Piece => [g, c, x + p.at[0] - at[0], y + p.at[1] - at[1], z + p.at[2] - at[2], rx, ry, rz]));
+    return { ...list[0], at, pieces };
+  });
+};
+
 export const design = (style: Style, parts: Part[], scale = 1): Design => ({ style, parts, scale });
 
 export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -17,7 +33,7 @@ export const ball = (r: number, detail = 0) => new THREE.IcosahedronGeometry(r, 
 export const cone = (r: number, h: number, s = 6) => new THREE.ConeGeometry(r, h, s);
 export const cyl = (a: number, b: number, h: number, s = 7) => new THREE.CylinderGeometry(a, b, h, s);
 export const dome = (r: number, cover = 0.52, s = 10) => new THREE.SphereGeometry(r, s, 6, 0, Math.PI * 2, 0, Math.PI * cover);
-export const ring = (r: number, t: number) => new THREE.TorusGeometry(r, t, 5, 16);
+export const ring = (r: number, t: number) => new THREE.TorusGeometry(r, t, 4, 12);
 /** Elipsoide facetado. */
 export const egg = (sx: number, sy: number, sz: number, detail = 1) => new THREE.IcosahedronGeometry(1, detail).scale(sx, sy, sz);
 /** Membrana/aleta plana de dos caras a partir de puntos [x, y] (abanico desde el primero). */

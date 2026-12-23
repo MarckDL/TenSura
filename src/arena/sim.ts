@@ -128,7 +128,7 @@ const cloneActor = (actor: ArenaActor): ArenaActor => ({
 export const effectiveStats = (actor: ArenaActor): ActorStats =>
   actor.buffs.reduce((stats, buff) => ({ ...stats, [buff.stat]: stats[buff.stat] * buff.multiplier }), actor.stats);
 
-const AIM_RANGE = 450; // px: apuntado automático (solo 3D)
+const AIM_RANGE = 650; // px: apuntado automático (solo 3D); cubre al enemigo que dispara desde más lejos
 const SEPARATION = 46; // px: en 3D los actores del mismo bando no se apilan
 const BODY_GAP = 36; // px: ni los enemigos se meten dentro del jugador (dentro del alcance del golpe)
 

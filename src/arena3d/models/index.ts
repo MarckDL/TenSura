@@ -2,10 +2,11 @@
 import * as THREE from "three";
 import { allyDesign, summonDesigns } from "./allies";
 import { pose, type Joint, type ModelPose } from "./animate";
+import { campaignDesigns } from "./campaign";
 import { generic } from "./creatures";
 import { enemyDesigns } from "./enemies";
 import { heroDesign } from "./heroes";
-import { merge, type Design, type Part } from "./kit";
+import { compact, merge, type Design, type Part } from "./kit";
 
 export type { ModelPose, ModelState } from "./animate";
 export type Model = { group: THREE.Group; animate(pose: ModelPose): void; height: number; dispose(): void };
@@ -22,6 +23,7 @@ const cache = new Map<string, Built>();
 export const cacheSize = (): number => cache.size;
 
 const ELITE = 0xffd166;
+const designs: Record<string, () => Design> = { ...enemyDesigns, ...campaignDesigns };
 
 const designFor = (id: string): Design | undefined => {
   const [kind, rest] = id.includes(":") ? [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)] : ["", id];
@@ -29,11 +31,11 @@ const designFor = (id: string): Design | undefined => {
   if (kind === "ally") return allyDesign(rest);
   if (kind === "summon") return Object.hasOwn(summonDesigns, rest) ? summonDesigns[rest]() : undefined;
   if (kind) return undefined;
-  if (Object.hasOwn(enemyDesigns, id)) return enemyDesigns[id]();
+  if (Object.hasOwn(designs, id)) return designs[id]();
   const base = id.replace(/-elite$/, "");
-  if (base !== id && Object.hasOwn(enemyDesigns, base)) {
+  if (base !== id && Object.hasOwn(designs, base)) {
     // Élite sin diseño propio: el de su especie, más grande y con estrellas doradas girando.
-    const d = enemyDesigns[base]();
+    const d = designs[base]();
     const stars: Part = { role: "spin", at: [0, 2.6, 0], ph: 0, glow: true, pieces: [0, 1, 2].map((i) => [new THREE.OctahedronGeometry(0.11), ELITE, Math.cos(i * 2.094) * 0.55, 0, Math.sin(i * 2.094) * 0.55]) };
     return { ...d, scale: d.scale * 1.18, parts: [...d.parts, stars] };
   }
@@ -49,7 +51,7 @@ export const hasModel = (id: string): boolean => {
 
 const build = (id: string, color?: number): Built => {
   const design = designFor(id) ?? generic(color ?? 0x8d8fa3);
-  const meshes = design.parts.map((def) => ({ def, geo: merge(def.pieces) }));
+  const meshes = compact(design).map((def) => ({ def, geo: merge(def.pieces) }));
   const bounds = new THREE.Box3();
   for (const { def, geo } of meshes) {
     if (def.role === "alt") continue;

@@ -1,17 +1,30 @@
-// Decorado por capítulo y etapa (1-5): suelo, cielo y piezas instanciadas (una draw call por tipo de pieza).
+// Decorado por etapa: suelo, cielo y piezas instanciadas (una draw call por tipo de pieza). Los capítulos 6 a 17 están en themesLate.ts.
 import * as THREE from "three";
-import { merge, rnd, type Part } from "./kit";
+import { merge, rnd } from "./kit";
+import { PROPS, type Kind } from "./props";
+import { LATE_THEMES } from "./themesLate";
 
-type Kind = "pine" | "tree" | "giant" | "rock" | "cliff" | "stalagmite" | "crystal" | "violet" | "mushroom" | "tuft" | "flower" | "pebble" | "hut" | "tent" | "banner" | "torii" | "lantern" | "web" | "barrel" | "pillar" | "ruin" | "fire" | "bone" | "stump" | "house";
-type Band = "out" | "edge" | "in"; // fuera del camino, en el borde o sueltas por dentro (decoración baja)
-type Theme = { sky: number; ground: [number, number]; path: [number, number]; light: [number, number, number]; props: [Kind, number, Band][]; strip?: number; seal?: boolean };
+// fuera del camino, en el borde, sueltas por dentro (decoración baja) o en fila regular a ambos lados (muros y gradas)
+type Band = "out" | "edge" | "in" | "wall";
+export type Theme = {
+  sky: number; ground: [number, number]; path: [number, number]; light: [number, number, number]; props: [Kind, number, Band][];
+  strip?: number; // río, foso o lava a ambos lados
+  seal?: boolean | number; // círculos mágicos al fondo (number: su color)
+  tile?: boolean; // suelo de baldosas (salones y plazas)
+  carpet?: number; // alfombra central
+  sun?: number; // color de la luz direccional
+  fog?: [number, number];
+  motes?: [color: number, speed: number]; // nieve, pétalos, ascuas...: speed > 0 sube, < 0 cae
+  landmark?: [Kind, number]; // pieza grande al fondo del mapa (con su escala)
+};
 
 const cave: Theme = { sky: 0x14121f, ground: [0x3b3650, 0x4a4463], path: [0x5a5272, 0x4d4666], light: [0xd9d4ff, 0x241d3a, 2.2], props: [["cliff", 90, "out"], ["stalagmite", 110, "edge"], ["crystal", 46, "edge"], ["pebble", 200, "in"], ["mushroom", 40, "in"]] };
 const forest: Theme = { sky: 0x9fd8d0, ground: [0x3f8f3a, 0x58a83f], path: [0xb98a4e, 0xa17440], light: [0xfff8e8, 0x39603a, 1.9], props: [["pine", 240, "out"], ["rock", 50, "edge"], ["tuft", 380, "in"], ["mushroom", 40, "in"], ["stump", 20, "edge"]] };
 const dusk: Theme = { sky: 0x3a3760, ground: [0x2c5a4a, 0x376b50], path: [0x7b6450, 0x6b5542], light: [0xc7d2fe, 0x1e2a3a, 1.9], props: [["pine", 240, "out"], ["rock", 60, "edge"], ["tuft", 260, "in"], ["bone", 30, "in"]] };
 const village: [Kind, number, Band][] = [["pine", 150, "out"], ["hut", 22, "edge"], ["lantern", 24, "edge"], ["tuft", 260, "in"]];
 
-const THEMES: Record<string, Theme> = {
+export const THEMES: Record<string, Theme> = {
+  ...LATE_THEMES,
   "jura-cave": cave,
   "jura-bat-nest": { ...cave, sky: 0x0f1620, ground: [0x2f3a4a, 0x3c4a5c], path: [0x46566a, 0x3a485a] },
   "jura-spider-den": { ...cave, props: [["cliff", 90, "out"], ["web", 50, "edge"], ["stalagmite", 80, "edge"], ["pebble", 200, "in"]] },
@@ -42,54 +55,33 @@ const THEMES: Record<string, Theme> = {
   "jura-treyni-grove": { ...forest, sky: 0xb8efd8, ground: [0x35955a, 0x4fb56a], light: [0xf4fff0, 0x2a6a4a, 2], props: [["giant", 46, "out"], ["tree", 90, "out"], ["flower", 280, "in"], ["mushroom", 70, "edge"], ["banner", 8, "edge"]] },
 };
 
-const cone = (r: number, h: number, s = 7) => new THREE.ConeGeometry(r, h, s);
-const cyl = (a: number, b: number, h: number, s = 7) => new THREE.CylinderGeometry(a, b, h, s);
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const gem = (r: number) => new THREE.IcosahedronGeometry(r, 0);
+const themeOf = (stageId: string): Theme => THEMES[stageId] ?? forest;
 
-const PROPS: Record<Kind, () => Part[]> = {
-  pine: () => [[cyl(0.22, 0.32, 1.2, 6), 0x6b4a2b, 0, 0.6], [cone(1.5, 1.8), 0x1f6b3a, 0, 1.9], [cone(1.2, 1.7), 0x2a8044, 0, 2.8], [cone(0.8, 1.4), 0x379550, 0, 3.6]],
-  tree: () => [[cyl(0.2, 0.35, 1.8, 6), 0x7a5636, 0, 0.9], [gem(1.3), 0x4aa04a, 0, 2.6], [gem(0.9), 0x63bb52, 0.7, 3.3], [gem(0.8), 0x3d8a44, -0.8, 2.9]],
-  giant: () => [[cyl(0.7, 1.2, 4, 8), 0x6d4c30, 0, 2], [gem(3), 0x2f9a58, 0, 5.4], [gem(2), 0x52c06a, 1.8, 6.4], [gem(1.8), 0x7fd882, -1.8, 5]],
-  rock: () => [[gem(0.6), 0x6f7580, 0, 0.25]],
-  cliff: () => [[gem(2.2), 0x2c2838, 0, 0.8], [gem(1.5), 0x38334a, 0.6, 2.6], [gem(1), 0x453e58, -0.4, 3.9]],
-  stalagmite: () => [[cone(0.55, 2.2, 6), 0x565070, 0, 1.1], [cone(0.3, 1.2, 6), 0x6a6388, 0.55, 0.6, 0.2]],
-  crystal: () => [[cone(0.22, 1.3, 5), 0x5ff0ff, 0, 0.65], [cone(0.15, 0.85, 5), 0x9ff8ff, 0.3, 0.4, 0.1, 0, 0, -0.5], [gem(0.35), 0x2c2838, 0, 0.05]],
-  violet: () => [[cone(0.3, 1.8, 5), 0xb78bff, 0, 0.9], [cone(0.18, 1.1, 5), 0xe0c8ff, 0.35, 0.5, 0.1, 0, 0, -0.5], [cone(0.16, 0.9, 5), 0x8b5cf6, -0.32, 0.4, 0, 0, 0, 0.5]],
-  mushroom: () => [[cyl(0.06, 0.08, 0.3, 5), 0xf1e7d0, 0, 0.15], [cone(0.24, 0.22), 0x8b5cf6, 0, 0.4]],
-  tuft: () => [0, 1, 2, 3, 4].map((i): Part => [cone(0.09, 0.6, 4), 0x74bd45, Math.cos(i * 1.3) * 0.18, 0.25, Math.sin(i * 1.3) * 0.18, Math.sin(i) * 0.4, 0, Math.cos(i) * 0.4]),
-  flower: () => [[cyl(0.02, 0.02, 0.3, 4), 0x3d8a44, 0, 0.15], [gem(0.1), 0xffc4e1, 0, 0.34], [gem(0.05), 0xffe45c, 0, 0.42]],
-  pebble: () => [[gem(0.16), 0x77708c, 0, 0.05], [gem(0.1), 0x605a74, 0.22, 0.03, 0.1]],
-  hut: () => [[cyl(1.3, 1.4, 1.4, 8), 0xb08a58, 0, 0.7], [cone(1.9, 1.4, 8), 0x8a5a30, 0, 2.1], [box(0.6, 0.9, 0.2), 0x3a2414, 0, 0.45, 1.35]],
-  house: () => [[box(2.4, 1.6, 2), 0xd8c3a0, 0, 0.8], [cone(2.2, 1.2, 4), 0x7a2f2a, 0, 2.2, 0, 0, Math.PI / 4], [box(0.6, 1, 0.1), 0x3a2414, 0, 0.5, 1.02], [box(0.4, 0.4, 0.1), 0xffd27a, 0.7, 1, 1.02]],
-  tent: () => [[cone(1.5, 1.9, 4), 0x7d6a45, 0, 0.95, 0, 0, Math.PI / 4], [box(0.1, 0.6, 0.1), 0x3a2414, 0, 2.1]],
-  banner: () => [[cyl(0.06, 0.08, 2.8, 5), 0x4a3320, 0, 1.4], [box(0.9, 1.2, 0.05), 0x9a2f2a, 0.48, 2.1], [box(0.35, 0.35, 0.08), 0x1f1a14, 0.48, 2.1, 0, 0, 0, Math.PI / 4]],
-  torii: () => [[cyl(0.14, 0.18, 2.6, 6), 0xc0392b, -1, 1.3], [cyl(0.14, 0.18, 2.6, 6), 0xc0392b, 1, 1.3], [box(3, 0.22, 0.3), 0xc0392b, 0, 2.65], [box(2.4, 0.16, 0.2), 0x8a241c, 0, 2.2]],
-  lantern: () => [[cyl(0.07, 0.09, 1.3, 5), 0x5a5a60, 0, 0.65], [box(0.35, 0.35, 0.35), 0xffd27a, 0, 1.45], [cone(0.34, 0.25, 4), 0x44444a, 0, 1.75, 0, 0, Math.PI / 4]],
-  web: () => [0, 1, 2, 3].map((i): Part => [box(2.4, 0.035, 0.035), 0xdcdce8, 0, 1.3, 0, 0, 0, (i * Math.PI) / 4]).concat([0.45, 0.9].map((r): Part => [new THREE.TorusGeometry(r, 0.018, 3, 8), 0xc8c8da, 0, 1.3])),
-  barrel: () => [[cyl(0.38, 0.38, 0.9, 9), 0x8a5a30, 0, 0.45], [cyl(0.41, 0.41, 0.08, 9), 0x3a3a40, 0, 0.2], [cyl(0.41, 0.41, 0.08, 9), 0x3a3a40, 0, 0.7]],
-  pillar: () => [[cyl(0.32, 0.4, 3, 8), 0x8d8798, 0, 1.5], [box(0.95, 0.25, 0.95), 0xa29cb0, 0, 3.05], [box(1, 0.3, 1), 0x6f6a7c, 0, 0.15]],
-  ruin: () => [[box(1.6, 1.4, 0.4), 0x5b4a42, 0, 0.7], [box(0.5, 2.6, 0.5), 0x6a564c, -0.8, 1.3], [box(0.7, 0.4, 0.5), 0x4a3b34, 0.9, 0.2, 0.4, 0, 0.5]],
-  fire: () => [[box(0.8, 0.14, 0.18), 0x2a1a10, 0, 0.1, 0, 0, 0.8], [box(0.8, 0.14, 0.18), 0x2a1a10, 0, 0.1, 0, 0, -0.8], [cone(0.3, 0.9, 5), 0xff6a14, 0, 0.55], [cone(0.18, 0.6, 5), 0xffd23f, 0.12, 0.45, 0.1], [cone(0.14, 0.45, 5), 0xffb020, -0.18, 0.4, -0.05]],
-  bone: () => [[cyl(0.05, 0.05, 0.7, 5), 0xe8e0cc, 0, 0.06, 0, 0, 0, Math.PI / 2], [gem(0.09), 0xe8e0cc, 0.35, 0.07], [gem(0.09), 0xe8e0cc, -0.35, 0.07], [gem(0.18), 0xddd3bc, 0.2, 0.14, 0.35]],
-  stump: () => [[cyl(0.45, 0.55, 0.55, 8), 0x5a3e28, 0, 0.27], [cyl(0.44, 0.44, 0.04, 8), 0xc9a06c, 0, 0.56]],
-};
+const GLOW = new Set<Kind>(["beam", "ward", "orb"]); // luz: translúcida, sin iluminación
 
-export const themeOf = (stageId: string): Theme => THEMES[stageId] ?? forest;
-
-/** Suelo y decorado de un mapa de `length` x `2*half` unidades; el jugador avanza hacia -z. `lit` = material con color por vértice. */
-export const buildScenery = (scene: THREE.Scene, stageId: string, length: number, half: number, lit: THREE.Material): Theme => {
+/**
+ * Suelo y decorado de un mapa de `length` x `2*half` unidades; el jugador avanza hacia -z. `lit` = material con color por vértice.
+ * `tick` mueve las partículas de ambiente; `setLow` (calidad baja) las oculta y quita la mitad del decorado suelto.
+ */
+export const buildScenery = (scene: THREE.Scene, stageId: string, length: number, half: number, lit: THREE.Material) => {
   const theme = themeOf(stageId);
   const sides = 14, len = length + 44, width = (half + sides) * 2;
-  const ground = new THREE.PlaneGeometry(width, len, Math.ceil(width), Math.ceil(len));
+  let ground: THREE.BufferGeometry = new THREE.PlaneGeometry(width, len, Math.ceil(width), Math.ceil(len));
   ground.rotateX(-Math.PI / 2); ground.translate(0, 0, -len / 2 + 22);
+  const flat = theme.tile || theme.carpet !== undefined; // baldosas y alfombra: color por cara, sin difuminar
+  if (flat) ground = ground.toNonIndexed();
   const pos = ground.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color(), road = new THREE.Color();
-  const [g1, g2] = theme.ground.map((v) => new THREE.Color(v)), [p1, p2] = theme.path.map((v) => new THREE.Color(v));
+  const [g1, g2] = theme.ground.map((v) => new THREE.Color(v)), [p1, p2] = theme.path.map((v) => new THREE.Color(v)), carpet = new THREE.Color(theme.carpet ?? 0);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    const n = 0.5 + 0.25 * Math.sin(x * 0.7 + z * 0.23) * Math.cos(z * 0.41) + 0.25 * (rnd(i) - 0.5);
-    const inside = THREE.MathUtils.clamp((half + Math.sin(z * 0.19) * 0.7 - Math.abs(x)) / 2.2, 0, 1);
-    c.copy(g1).lerp(g2, n).lerp(road.copy(p1).lerp(p2, n), inside);
+    let x = pos.getX(i), z = pos.getZ(i), seed = i;
+    if (flat) { // centro de la celda (6 vértices por cara)
+      const j = i - (i % 6);
+      x = (pos.getX(j) + pos.getX(j + 1)) / 2; z = (pos.getZ(j) + pos.getZ(j + 1)) / 2; seed = j;
+    }
+    const n = 0.5 + 0.25 * Math.sin(x * 0.7 + z * 0.23) * Math.cos(z * 0.41) + 0.25 * (rnd(seed) - 0.5);
+    const inside = THREE.MathUtils.clamp((half + (theme.tile ? 0 : Math.sin(z * 0.19) * 0.7) - Math.abs(x)) / 2.2, 0, 1);
+    c.copy(g1).lerp(g2, n).lerp(road.copy(p1).lerp(p2, theme.tile ? (Math.floor(x / 2) + Math.floor(z / 2)) & 1 : n), theme.tile ? Math.ceil(inside) : inside);
+    if (theme.carpet !== undefined && Math.abs(x) < 2.6) c.copy(carpet).multiplyScalar(Math.abs(x) > 2 ? 1.5 : 1);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   ground.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -97,20 +89,31 @@ export const buildScenery = (scene: THREE.Scene, stageId: string, length: number
   scene.add(new THREE.Mesh(ground, lit));
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const loose: THREE.InstancedMesh[] = [];
+  const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending });
   theme.props.forEach(([kind, total, band], n) => {
     const count = Math.max(1, Math.round(total * (len / 110))); // densidad pensada para ~110 u de largo
-    const inst = new THREE.InstancedMesh(merge(PROPS[kind]()), lit, count);
+    const inst = new THREE.InstancedMesh(merge(PROPS[kind]()), GLOW.has(kind) ? glow() : kind === "cloud" ? new THREE.MeshBasicMaterial({ vertexColors: true }) : lit, count);
     for (let i = 0; i < count; i++) {
       const k = n * 977 + i * 1.7, side = i % 2 ? 1 : -1;
-      const x = band === "in" ? (rnd(k) - 0.5) * half * 2 : side * (half + (band === "edge" ? 1.1 + rnd(k) * 2 : 3.6 + rnd(k) * (sides - 5)));
-      const z = 20 - ((i + rnd(k + 0.7)) / count) * len;
-      const size = (band === "in" ? 0.55 : 0.75) + rnd(k + 0.3) * 0.5;
-      const flat = kind === "house" || kind === "torii" || kind === "web"; // piezas con frente: poca rotación
-      inst.setMatrixAt(i, m.compose(p.set(x, 0, z), q.setFromAxisAngle(up, flat ? (rnd(k + 0.5) - 0.5) * 0.5 - side * 0.35 : rnd(k + 0.5) * 6.28), s.setScalar(size)));
+      let x = band === "in" ? (rnd(k) - 0.5) * half * 2 : side * (half + (band === "edge" ? 1.1 + rnd(k) * 2 : 3.6 + rnd(k) * (sides - 5)));
+      let z = 20 - ((i + rnd(k + 0.7)) / count) * len;
+      let size = (band === "in" ? 0.55 : 0.75) + rnd(k + 0.3) * 0.5;
+      const front = kind === "house" || kind === "torii" || kind === "web" || kind === "stall"; // piezas con frente: poca rotación
+      let turn = front ? (rnd(k + 0.5) - 0.5) * 0.5 - side * 0.35 : rnd(k + 0.5) * 6.28;
+      if (band === "wall") { x = side * (half + 2.2); z = 20 - (Math.floor(i / 2) + 0.5) * (len / Math.ceil(count / 2)); size = 1; turn = (-side * Math.PI) / 2; }
+      inst.setMatrixAt(i, m.compose(p.set(x, 0, z), q.setFromAxisAngle(up, turn), s.setScalar(size)));
     }
+    if (band === "in") loose.push(inst);
     scene.add(inst);
   });
 
+  if (theme.landmark) {
+    const [kind, size] = theme.landmark;
+    const big = new THREE.Mesh(merge(PROPS[kind]()), lit);
+    big.position.set(0, 0, -length - 4); big.scale.setScalar(size);
+    scene.add(big);
+  }
   if (theme.strip !== undefined) { // río, foso o lava a ambos lados
     const water = new THREE.MeshBasicMaterial({ color: theme.strip, transparent: true, opacity: 0.75, depthWrite: false });
     for (const side of [-1, 1]) {
@@ -119,13 +122,42 @@ export const buildScenery = (scene: THREE.Scene, stageId: string, length: number
       scene.add(strip);
     }
   }
-  if (theme.seal) { // el sello de Veldora, al fondo de la cámara
-    const seal = new THREE.MeshBasicMaterial({ color: 0x9d7bff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  if (theme.seal !== undefined) { // círculos mágicos al fondo de la cámara (el sello de Veldora, barreras...)
+    const seal = new THREE.MeshBasicMaterial({ color: theme.seal === true ? 0x9d7bff : Number(theme.seal), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     for (const r of [3, 5, 6.5]) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.18, 6 + Math.round(r) * 2), seal);
       ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.05, -length + 6);
       scene.add(ring);
     }
   }
-  return theme;
+
+  // Ambiente: dos copias apiladas de la misma nube de puntos que se desplazan en bloque (una draw call, sin tocar vértices).
+  let motes: THREE.Points | undefined;
+  const H = 9;
+  if (theme.motes) {
+    const points = new Float32Array(260 * 3);
+    for (let i = 0; i < 130; i++) {
+      const x = (rnd(i + 0.1) - 0.5) * 30, y = rnd(i + 0.2) * H, z = (rnd(i + 0.3) - 0.5) * 34;
+      points.set([x, y, z], i * 3); points.set([x, y + H, z], (i + 130) * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(points, 3));
+    motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: theme.motes[0], size: 0.13, transparent: true, opacity: 0.85, depthWrite: false }));
+    motes.frustumCulled = false;
+    scene.add(motes);
+  }
+
+  return {
+    theme,
+    /** `t` en segundos; `camZ` para que la nube acompañe a la cámara. */
+    tick: (t: number, camZ: number) => {
+      if (!motes) return;
+      const offset = (t * theme.motes![1]) % H;
+      motes.position.set(0, offset > 0 ? offset - H : offset, camZ - 16);
+    },
+    setLow: (low: boolean) => {
+      for (const inst of loose) inst.count = low ? Math.ceil(inst.instanceMatrix.count / 2) : inst.instanceMatrix.count;
+      if (motes) motes.visible = !low;
+    },
+  };
 };

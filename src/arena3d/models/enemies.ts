@@ -1,4 +1,4 @@
-// Un diseño por cada enemigo, jefe y élite de los capítulos 1-5.
+// Un diseño por cada enemigo, jefe y élite de los capítulos 1-5 (6-17 en campaign.ts).
 import { beetle, bat, ifrit, moth, rabbit, slime, snake, spider, wisp, wolf } from "./creatures";
 import { beard, cape, hair, helm, hood, hornOne, horns, humanoid, pauldrons, ponytail, quiver, shield, skeleton, tusks, weapons } from "./humanoids";
 import { ball, box, cone, cyl, egg, pair, part, ring, sheet, type Design, type Piece } from "./kit";

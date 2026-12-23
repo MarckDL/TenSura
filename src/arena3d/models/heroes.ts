@@ -10,8 +10,8 @@ export const wings = (c: number, bone: number, y = 1.08, s0 = 1): Part[] => [-1,
   [sheet([[0, 0], [s * 0.4 * s0, 0.55 * s0], [s * 1.15 * s0, 0.5 * s0], [s * 0.9 * s0, 0.08], [s * 0.68 * s0, 0.14], [s * 0.5 * s0, -0.24 * s0], [s * 0.26 * s0, -0.08]]), c],
   [cyl(0.04, 0.03, 0.68 * s0, 4), bone, s * 0.2 * s0, 0.27 * s0, 0, 0, 0, -s * 0.63], [cyl(0.03, 0.015, 0.76 * s0, 4), bone, s * 0.77 * s0, 0.53 * s0, 0, 0, 0, s * 1.64],
 ], [s * 0.14, y, -0.32]));
-const tail = (c: number, tip: number, y = 0.66): Part => part("tail", [[cone(0.13, 0.75, 6), c, 0, -0.14, -0.33, -P / 2 - 0.4], [cone(0.08, 0.3, 4), tip, 0, -0.32, -0.74, -P / 2 - 0.4]], [0, y, -0.2]);
-const halo = (c: number, y: number): Part => part("spin", [[ring(0.3, 0.028), c, 0, 0, 0, P / 2], ...[0, 1, 2, 3].map((i) => [ball(0.06), c, Math.cos((i * P) / 2) * 0.66, -0.35, Math.sin((i * P) / 2) * 0.66] as Piece)], [0, y, 0], 0, true);
+export const tail = (c: number, tip: number, y = 0.66): Part => part("tail", [[cone(0.13, 0.75, 6), c, 0, -0.14, -0.33, -P / 2 - 0.4], [cone(0.08, 0.3, 4), tip, 0, -0.32, -0.74, -P / 2 - 0.4]], [0, y, -0.2]);
+export const halo = (c: number, y: number): Part => part("spin", [[ring(0.3, 0.028), c, 0, 0, 0, P / 2], ...[0, 1, 2, 3].map((i) => [ball(0.06), c, Math.cos((i * P) / 2) * 0.66, -0.35, Math.sin((i * P) / 2) * 0.66] as Piece)], [0, y, 0], 0, true);
 
 /** Galas por nivel de evolución sobre un humanoide. */
 const evolve = (o: Humanoid, tier: number): Design => {
@@ -52,9 +52,13 @@ const dragon = (tier: number): Design => {
 };
 const shade2 = (c: number) => ((c >> 1) & 0x7f7f7f) + 0x303030;
 
-const nagaTail = (c: number, belly: number): Part[] => Array.from({ length: 8 }, (_, i) => {
-  const r = 0.3 - i * 0.03;
-  return part("seg", [[egg(r, r * 0.8, 0.24), i % 2 ? c : shade2(c)], [egg(r * 0.7, r * 0.3, 0.2), belly, 0, -r * 0.55, 0]], [Math.sin(i * 0.8) * 0.22, i ? r * 0.8 : 0.5, i ? 0.1 - i * 0.27 : 0], i * 0.8);
+const nagaTail = (c: number, belly: number): Part[] => Array.from({ length: 4 }, (_, j) => {
+  const at = (i: number): [number, number, number] => [Math.sin(i * 0.8) * 0.22, i ? (0.3 - i * 0.03) * 0.8 : 0.5, i ? 0.1 - i * 0.27 : 0];
+  const base = at(j * 2);
+  return part("seg", [0, 1].flatMap((n) => {
+    const i = j * 2 + n, r = 0.3 - i * 0.03, [x, y, z] = at(i).map((v, k) => v - base[k]);
+    return [[egg(r, r * 0.8, 0.24), i % 2 ? c : shade2(c), x, y, z] as Piece, [egg(r * 0.7, r * 0.3, 0.2), belly, x, y - r * 0.55, z] as Piece];
+  }), base, j * 1.6);
 });
 
 const families: Record<string, (tier: number) => Design> = {
@@ -100,7 +104,7 @@ const families: Record<string, (tier: number) => Design> = {
     return { ...top, parts: top.parts.filter((p) => p.role !== "leg") };
   },
 };
-const claws = (c: number): Piece[] => [-0.07, 0, 0.07].map((x) => [cone(0.03, 0.2, 4), c, x, -0.66, 0.06, P - 0.5] as Piece);
+export const claws = (c: number): Piece[] => [-0.07, 0, 0.07].map((x) => [cone(0.03, 0.2, 4), c, x, -0.66, 0.06, P - 0.5] as Piece);
 
 /** Raza base y número de evoluciones hasta llegar a raceId. */
 export const lineage = (raceId: string): { root: string; tier: number } => {

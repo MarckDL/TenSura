@@ -16,7 +16,8 @@ export const lying = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number,
 
 const SIDES: Record<string, number> = { ring: 32, star: 5, hex: 6, slash: 24, rune: 8, spiral: 24, pillar: 16, crescent: 24, bolt: 4, shield: 24, petals: 5, eye: 24, cross: 4, wave: 40, fang: 3, sigil: 7 };
 
-export const createFx = (scene: THREE.Scene, still: boolean) => {
+/** `detail.k` escala el número de partículas (calidad). */
+export const createFx = (scene: THREE.Scene, still: boolean, detail = { k: 1 }) => {
   const parts = particlePool(scene, 700);
   const live: { o: THREE.Mesh; t: number; life: number; opacity: number; grow: number; spin: number; rise: number }[] = [];
   const drop = (o: THREE.Mesh) => { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); };
@@ -27,7 +28,7 @@ export const createFx = (scene: THREE.Scene, still: boolean) => {
   };
 
   const burst = (x: number, y: number, z: number, color: number, n: number, speed = 4, size = 1) => {
-    for (let i = 0; i < (still ? Math.ceil(n / 3) : n); i++) {
+    for (let i = 0; i < Math.ceil((still ? n / 3 : n) * detail.k); i++) {
       const a = Math.random() * 6.283, s = speed * (0.4 + Math.random() * 0.6);
       parts.add(x, y, z, Math.cos(a) * s, Math.random() * speed, Math.sin(a) * s, color, 0.3 + Math.random() * 0.3, size);
     }
@@ -72,7 +73,7 @@ export const createFx = (scene: THREE.Scene, still: boolean) => {
     o.position.set(x + faceX * 0.6, v.shape === "shield" ? 0.2 : v.shape === "pillar" ? 1.75 : 2, z + faceZ * 0.6);
     mesh(o, life, { spin: still ? 0 : 5, grow: 0.3, rise: v.path === "rise" ? 1.2 : v.path === "fall" ? -1.2 : 0 });
 
-    const count = Math.round(v.count * (still ? 1 : 3));
+    const count = Math.round(v.count * (still ? 1 : 3) * detail.k);
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * 6.283 + Math.random() * 0.4, r = size * (0.3 + Math.random() * 0.7), color = i % 2 ? a : b;
       const cx = Math.cos(angle), cz = Math.sin(angle), t = life * (0.6 + Math.random() * 0.4);

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { usePersistenceStore } from "../../store/usePersistenceStore";
 import { usePlayerStore } from "../../store/usePlayerStore";
+import type { Quality } from "../../arena3d/quality";
 import { HUD_SCALES, useHudSettings } from "../../store/useHudSettings";
 import { useAudioSettings } from "../../store/useAudioSettings";
 import { audio } from "../../audio/audioEngine";
@@ -10,7 +11,7 @@ import { UpdatesSection } from "../UI/UpdatesSection";
 export function SettingsScreen() {
   const resetPlayer = usePlayerStore((state) => state.resetPlayer);
   const wipeAll = usePersistenceStore((state) => state.wipeAll);
-  const { scale, showHelp, combat3d, setScale, setShowHelp, setCombat3d } = useHudSettings();
+  const { scale, showHelp, combat3d, quality, setScale, setShowHelp, setCombat3d, setQuality } = useHudSettings();
   const sound = useAudioSettings();
   const sliders = [["master", "Volumen general"], ["sfx", "Efectos"], ["music", "Música"]] as const;
   const test = () => {
@@ -32,7 +33,12 @@ export function SettingsScreen() {
             </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!showHelp} onChange={(event) => setShowHelp(!event.target.checked)} /> Ocultar la ayuda de teclas al empezar</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={combat3d} onChange={(event) => setCombat3d(event.target.checked)} /> Combate 3D (cap. 1–5)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={combat3d} onChange={(event) => setCombat3d(event.target.checked)} /> Combate 3D</label>
+          <label className="flex items-center gap-2">Calidad 3D
+            <select value={quality} onChange={(event) => setQuality(event.target.value as Quality)} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-white">
+              <option value="auto">Auto</option><option value="low">Baja</option><option value="high">Alta</option>
+            </select>
+          </label>
         </div>
       </section>
       <section className="rounded-xl border border-slate-700 p-4" aria-label="Sonido">

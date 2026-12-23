@@ -1,14 +1,11 @@
 import Phaser from "phaser";
 import { useEffect, useRef, useState } from "react";
 import { ArenaScene, VIEW_H, VIEW_W } from "../../arena/ArenaScene";
-import { stages } from "../../data/stages";
 import { useHudSettings } from "../../store/useHudSettings";
 import { usePlayerStore } from "../../store/usePlayerStore";
 import type { CombatRewards } from "../../types/game";
 import { Arena3DCanvas } from "./Arena3DCanvas";
 import { createRunner } from "./createRunner";
-
-const MAX_3D_CHAPTER = 5;
 
 type ArenaCanvasProps = {
   stageId: string;
@@ -25,7 +22,7 @@ export function ArenaCanvas({ stageId, onFinish, onExit }: ArenaCanvasProps) {
 
   const combat3d = useHudSettings((state) => state.combat3d);
   const [no3d, setNo3d] = useState(false); // sin WebGL se vuelve al 2D
-  const three = combat3d && !no3d && (stages.find((candidate) => candidate.id === stageId)?.chapter ?? 99) <= MAX_3D_CHAPTER;
+  const three = combat3d && !no3d;
 
   useEffect(() => {
     if (three || !container.current) return undefined;

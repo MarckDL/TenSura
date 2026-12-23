@@ -134,13 +134,14 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
     radial-gradient(3px 3px at 65% 78%, #bef264, transparent),
     radial-gradient(2px 2px at 85% 30%, #fde68a, transparent),
     radial-gradient(2px 2px at 40% 35%, #a5f3fc, transparent);
-  animation: firefly 5s ease-in-out infinite alternate;
+  /* Sin animación: dos capas a pantalla completa parpadeando eran casi toda la CPU en reposo (WebKitGTK). */
+  opacity: .5;
 }
-.night-sky::after { animation-delay: -2.5s; transform: translate(6vw, -4vh); opacity: .6; }
-@keyframes firefly { from { opacity: .15; } to { opacity: .9; } }
-@media (prefers-reduced-motion: reduce) {
-  .night-sky::before, .night-sky::after { animation: none; opacity: .5; }
-}
+.night-sky::after { transform: translate(6vw, -4vh); opacity: .35; }
+
+/* Combate 3D a pantalla completa: lo que queda detrás no se pinta. */
+body.a3-full header { visibility: hidden; }
+body.a3-full .night-sky::before, body.a3-full .night-sky::after { display: none; }
 
 /* Barras de scroll discretas sobre fondo oscuro (paneles con scroll interno). */
 * { scrollbar-color: #475569 transparent; scrollbar-width: thin; }
@@ -151,3 +152,6 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 .sway { transform-origin: 50% 100%; animation: sway 2.6s ease-in-out infinite alternate; }
 .glow { animation: glow 1.4s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .sway, .glow { animation: none; } }
+
+/* Calidad 3D baja: el HUD sin desenfoques (cada uno repinta en WebKitGTK/GPU modestas). */
+.a3.a3-low, .a3.a3-low * { text-shadow: 1px 1px 0 #000 !important; box-shadow: none !important; }

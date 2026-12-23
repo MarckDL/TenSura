@@ -1,11 +1,12 @@
 // Aliados e invocaciones. Los aliados llevan un distintivo turquesa (bando de Rimuru) para no confundirse con enemigos.
 import { allyDefsById } from "../../data/allies";
+import { beast, coat, demon, hinata, knight, lizard, long, mage, man, scythe, snout, trident, vampire } from "./campaign";
 import { construct, stormDragon, wisp, wolf } from "./creatures";
-import { heroDesign } from "./heroes";
+import { claws, heroDesign, tail, wings } from "./heroes";
 import { beard, hair, horns, hornOne, humanoid, pauldrons, ponytail, scarf, shield, weapons, hood, tusks, helm } from "./humanoids";
 import { ball, box, cone, cyl, egg, pair, part, ring, sheet, type Design, type Piece } from "./kit";
 
-const P = Math.PI, TEAL = 0x4fe3d6, GOLD = 0xfbbf24, BONE = 0xf1e6cc, SKIN = 0xf2cba8, DARK = 0x1e1b3a;
+const P = Math.PI, TEAL = 0x4fe3d6, GOLD = 0xfbbf24, BONE = 0xf1e6cc, SKIN = 0xf2cba8, DARK = 0x1e1b3a, BLACK = 0x14101c;
 
 const gobta = (tier: number): Design => humanoid({ skin: 0xa6d64a, h: 1.45 + tier * 0.25, headSize: 1.2 - tier * 0.08, cloth: 0x2563eb, head: [[box(0.56, 0.1, 0.58), 0xf59e42, 0, 0.2, 0], ...hair(0x3f6212)], torso: [...scarf(TEAL), ...(tier > 1 ? pauldrons(0x94a3b8, 1) : [])], weapon: tier > 1 ? weapons.sword() : weapons.dagger(0x9fd8ff), off: tier > 1 ? shield(0x1d4ed8) : [] });
 const ranga = (tier: number): Design => wolf({
@@ -35,10 +36,32 @@ const byId: Record<string, () => Design> = {
   "orc-guardian": () => humanoid({ skin: 0xb5a07a, h: 2.2, w: 1.55, cloth: 0x1e3a5f, head: [[egg(0.16, 0.12, 0.1), 0xd9a3ae, 0, -0.05, 0.29], ...tusks(), ...helm(0x94a3b8, TEAL)], torso: [...scarf(TEAL), ...pauldrons(0x94a3b8, 1.55)], weapon: weapons.axe(), off: [...shield(0x1d4ed8, GOLD), [box(0.5, 0.75, 0.07), 0x1d4ed8, 0.06, -0.45, 0.2]] }),
   hakurou: () => humanoid({ skin: 0xd9a98c, h: 1.8, w: 0.9, robe: true, cloth: 0x475569, ears: "none", head: [...horns(BONE, 0.24), ...ponytail(0xf8fafc), ...beard(0xf1f5f9)], torso: scarf(TEAL), weapon: weapons.sword(0xe0f2fe, 1.1, DARK) }),
   kurobe: () => humanoid({ skin: 0xc9825c, h: 2, w: 1.35, muscle: true, cloth: 0x57534e, eye: DARK, head: [...horns(BONE, 0.24), ...beard(0x292524), [box(0.62, 0.1, 0.12), 0xf5f5f4, 0, 0.18, 0.2]], torso: [...scarf(TEAL), [box(0.46, 0.62, 0.08), 0x7c2d12, 0, 0.7, 0.42]], weapon: weapons.maul(0x44403c) }),
+  // --- Aliados de los capítulos 6 en adelante ---
+  "lizardman-guard": () => lizard(0x5eead4, { h: 1.85, torso: scarf(TEAL), weapon: weapons.spear(), off: shield(0x0f766e, GOLD) }),
+  "lizardman-warrior": () => lizard(0x0f766e, { h: 2, w: 1.25, torso: [...scarf(TEAL), ...pauldrons(0x94a3b8, 1.25)], weapon: trident(0x1d4ed8), off: shield(0x1d4ed8) }),
+  "dragonewt-guard": () => lizard(0x2dd4bf, { h: 2.2, w: 1.15, crest: GOLD, head: horns(BONE, 0.3, 0.2, 0.7), torso: [...scarf(TEAL), ...pauldrons(GOLD, 1.15)], weapon: weapons.spear(GOLD), extra: wings(0x0f766e, BONE) }),
+  gabil: () => lizard(0x0d9488, { h: 2.35, w: 1.25, crest: 0x7c3aed, head: horns(BONE, 0.3, 0.2, 0.7), torso: [...scarf(TEAL), ...pauldrons(GOLD, 1.25)], weapon: trident(0x7c3aed, GOLD), extra: wings(0x134e4a, BONE, 1.15, 0.9) }),
+  rigur: () => lizard(0x22d3ee, { h: 2, torso: [...scarf(TEAL), [box(0.08, 0.8, 0.6), 0x6b4423, 0, 0.93, 0, 0, 0, 0.6]], weapon: weapons.sword(), off: shield(0x1d4ed8) }),
+  "high-orc": () => man({ skin: 0x8fbf4a, h: 2.55, w: 1.6, cloth: 0x1e3a5f, ears: "point", head: [...snout(), ...helm(0x94a3b8, TEAL)], torso: [...scarf(TEAL), ...pauldrons(0x94a3b8, 1.6)], weapon: weapons.maul(0x94a3b8), off: shield(0x1d4ed8, GOLD) }),
+  "oni-kin": () => man({ skin: SKIN, h: 2.2, w: 1.1, cloth: 0xc2410c, pants: DARK, head: [...hair(0x1c1917), ...horns(0xf97316, 0.36, 0.13, 0.2)], torso: scarf(TEAL), weapon: weapons.sword(0xdbeafe, 1.15, DARK) }),
+  "beastman-kin": () => beast(0xd9a320, 0xfde68a, { torso: scarf(TEAL) }),
+  "beast-champion": () => beast(0xf59e0b, 0xfef3c7, { h: 2.4, w: 1.45, torso: [...scarf(TEAL), ...pauldrons(GOLD, 1.45)] }),
+  diablo: () => demon(SKIN, 0x1c1917, { h: 2.3, w: 0.95, eye: 0xfacc15, cloth: BLACK, head: long(0x1c1917).concat([[box(0.06, 0.3, 0.05), 0xdc2626, 0.14, 0.14, 0.29, 0, 0, -0.4]]), torso: [...coat(BLACK), ...scarf(TEAL), ...pair(() => box(0.14, 0.7, 0.05), BLACK, 0.14, 0.35, -0.34, 0.25)], weapon: claws(0x7c3aed), off: claws(0x7c3aed), extra: [tail(0x2e1065, 0x7c3aed)] }),
+  testarossa: () => vampire(0x991b1b, 0xf8fafc, { h: 2.05, w: 0.88, robe: true, cloth: 0xe2e8f0, torso: scarf(TEAL), weapon: weapons.sword(0xf8fafc, 1.1, DARK) }),
+  ultima: () => mage(0x6b21a8, 0xf0abfc, 0xe879f9, { h: 1.75, ears: "point", head: [...long(0xc084fc), ...pair(() => cone(0.12, 0.55, 5), 0xc084fc, 0.36, -0.2, -0.08, P), ...horns(DARK, 0.22, 0.2, 0.7)], torso: scarf(TEAL) }),
+  carrera: () => demon(SKIN, 0xfacc15, { h: 2.1, w: 0.92, ears: "none", cloth: 0x713f12, head: long(0xfde047), torso: [...coat(0x1c1917, 0.92), ...scarf(TEAL)], weapon: [[box(0.1, 0.18, 0.1), 0x6b4423, 0, -0.55, 0.06], [box(0.16, 0.2, 0.7), 0xeab308, 0, -0.45, 0.38], [cyl(0.07, 0.07, 0.3), BLACK, 0, -0.45, 0.85, P / 2]], off: [] }),
+  hinata: () => { const d = hinata(false); return { ...d, parts: d.parts.map((p) => (p.role === "body" && !p.glow ? { ...p, pieces: [...p.pieces, ...scarf(TEAL)] } : p)) }; },
 };
+
+// Evoluciones: el diseño de su forma base, más grande y con aro y orbes del color de la nueva forma.
+const EVOLVED = /-(kijin|oni|dragonewt|dragonoid|noir|primal|ascended)$/;
+const ascend = (base: Design, color: number, step: number): Design => ({ ...base, scale: base.scale * step, parts: [...base.parts,
+  part("spin", [[ring(0.3, 0.028), color, 0, 0, 0, P / 2], ...(step > 1.15 ? [0, 1, 2].map((i) => [ball(0.07), color, Math.cos((i * P * 2) / 3) * 0.75, -0.5, Math.sin((i * P * 2) / 3) * 0.75] as Piece) : [])], [0, 2.35, 0], 0, true)] });
 
 export const allyDesign = (defId: string): Design | undefined => {
   if (Object.hasOwn(byId, defId)) return byId[defId]();
+  const root = defId.replace(EVOLVED, "");
+  if (root !== defId && Object.hasOwn(byId, root) && Object.hasOwn(allyDefsById, defId)) return ascend(byId[root](), parseInt(allyDefsById[defId].shape.color.slice(1), 16), defId.endsWith("-oni") ? 1.2 : 1.1);
   const def = Object.hasOwn(allyDefsById, defId) ? allyDefsById[defId] : undefined;
   if (!def) return undefined;
   // Resto de aliados (capítulos posteriores): arquetipo según su silueta y color propios.
